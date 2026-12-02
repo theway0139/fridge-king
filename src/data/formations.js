@@ -10,27 +10,29 @@ import {
 // slotIndex: 0,1 为前排（靠近中线，优先承伤）；2,3,4 为后排（受前排保护）
 // ============================================================================
 export const ALLY_SLOTS = [
-  { slot: 0, row: 'front', label: '前排上', shortLabel: '前1', xPct: 35, yPct: 45 },
-  { slot: 1, row: 'front', label: '前排下', shortLabel: '前2', xPct: 35, yPct: 68 },
-  { slot: 2, row: 'back', label: '后排上', shortLabel: '后3', xPct: 14, yPct: 35 },
-  { slot: 3, row: 'back', label: '后排中', shortLabel: '后4', xPct: 16, yPct: 56 },
-  { slot: 4, row: 'back', label: '后排下', shortLabel: '后5', xPct: 14, yPct: 76 },
+  { slot: 0, row: 'front', label: '前排上', shortLabel: '前1', xPct: 36, yPct: 43, scale: 1.0, zIndex: 14 },
+  { slot: 1, row: 'front', label: '前排下', shortLabel: '前2', xPct: 36, yPct: 68, scale: 1.08, zIndex: 18 },
+  { slot: 2, row: 'back', label: '后排上', shortLabel: '后3', xPct: 14, yPct: 33, scale: 0.92, zIndex: 11 },
+  { slot: 3, row: 'back', label: '后排中', shortLabel: '后4', xPct: 16, yPct: 55, scale: 0.98, zIndex: 15 },
+  { slot: 4, row: 'back', label: '后排下', shortLabel: '后5', xPct: 14, yPct: 76, scale: 1.04, zIndex: 19 },
 ];
 
 export const ENEMY_SLOTS = [
-  { slot: 0, row: 'front', label: '前排上', xPct: 65, yPct: 45 },
-  { slot: 1, row: 'front', label: '前排下', xPct: 65, yPct: 68 },
-  { slot: 2, row: 'back', label: '后排上', xPct: 86, yPct: 35 },
-  { slot: 3, row: 'back', label: '后排中', xPct: 84, yPct: 56 },
-  { slot: 4, row: 'back', label: '后排下', xPct: 86, yPct: 76 },
+  { slot: 0, row: 'front', label: '前排上', xPct: 64, yPct: 43, scale: 1.0, zIndex: 14 },
+  { slot: 1, row: 'front', label: '前排下', xPct: 64, yPct: 68, scale: 1.08, zIndex: 18 },
+  { slot: 2, row: 'back', label: '后排上', xPct: 86, yPct: 33, scale: 0.92, zIndex: 11 },
+  { slot: 3, row: 'back', label: '后排中', xPct: 84, yPct: 55, scale: 0.98, zIndex: 15 },
+  { slot: 4, row: 'back', label: '后排下', xPct: 86, yPct: 76, scale: 1.04, zIndex: 19 },
 ];
 
 export const SOLO_BOSS_SLOT = {
   slot: 0,
   row: 'front',
   label: '中央主位',
-  xPct: 75,
+  xPct: 74,
   yPct: 54,
+  scale: 1.08,
+  zIndex: 16,
 };
 
 // ============================================================================
