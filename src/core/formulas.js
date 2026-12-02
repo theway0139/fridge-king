@@ -1,6 +1,7 @@
 import { HEROES, RARITY_STYLES } from '../data/heroes.js';
 import { ZONES } from '../data/stages.js';
 import { getMainMonsterForStage, getTowerMonsterForFloor } from '../data/monsters.js';
+import { getMainStageFormation, getTowerFloorFormation } from '../data/formations.js';
 
 // ============================================================================
 // 通用格式化与日期工具
@@ -33,7 +34,7 @@ const piecewisePow = (n, r1, r2, r3, r4, b1 = 50, b2 = 200, b3 = 500) => {
 };
 
 // ============================================================================
-// 数值公式模块 (FORMULAS — 咸鱼之王千关平滑模型)
+// 数值公式模块 (FORMULAS — 咸鱼之王千关平滑模型 + 多怪预算拆分)
 // ============================================================================
 export const FORMULAS = {
   getStageInfo(stage) {
@@ -43,12 +44,110 @@ export const FORMULAS = {
     const isMiniBoss = subStage === 5;
     const zone = ZONES[zoneIdx];
     const monster = getMainMonsterForStage(stage);
+    const formation = getMainStageFormation(stage);
     const name = monster.displayName;
-    return { zone, zoneIdx, subStage, isBoss, isMiniBoss, name, monster };
+    return {
+      zone,
+      zoneIdx,
+      subStage,
+      isBoss,
+      isMiniBoss,
+      name,
+      monster,
+      formationName: formation.formationName,
+      enemyCount: formation.units.length,
+    };
   },
   getTowerInfo(floor) {
     const monster = getTowerMonsterForFloor(floor);
-    return { floor, isBoss: monster.isBoss, name: monster.displayName, monster };
+    const formation = getTowerFloorFormation(floor);
+    return {
+      floor,
+      isBoss: monster.isBoss,
+      name: monster.displayName,
+      monster,
+      formationName: formation.formationName,
+      enemyCount: formation.units.length,
+    };
+  },
+
+  // 按本关总血量池 & 总攻击预算拆分生成多怪实例列表（绝不按人数倍增）
+  buildEnemySquad(mode, stageOrFloor, fallbackStage = 1) {
+    if (mode === 'dailyBoss') {
+      const def = Math.floor(this.getEnemyDef(fallbackStage) * 0.8);
+      const atk = this.getEnemyAtk(fallbackStage);
+      return {
+        formationName: '深夜饿死鬼单挑',
+        enemies: [
+          {
+            uid: 'daily_boss_0',
+            slot: 0,
+            centered: true,
+            monster: {
+              id: 'daily_hungry_ghost',
+              name: '深夜饿死鬼',
+              displayName: '深夜饿死鬼',
+              shape: 'dailyBoss',
+              trait: null,
+            },
+            hp: 999999999999,
+            maxHp: 999999999999,
+            def,
+            atk,
+            atb: 20,
+            alive: true,
+            isBoss: true,
+            isMiniBoss: false,
+            debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 },
+            burnDmg: 0,
+            poisonCap: 0,
+            defDownRatio: 0.4,
+            vulnBonus: 0.25,
+            traitTimer: 0,
+          },
+        ],
+      };
+    }
+
+    const isTower = mode === 'tower';
+    const formation = isTower
+      ? getTowerFloorFormation(stageOrFloor)
+      : getMainStageFormation(stageOrFloor);
+    const totalHp = isTower ? this.getTowerEnemyHp(stageOrFloor) : this.getEnemyHp(stageOrFloor);
+    const totalAtk = isTower ? this.getTowerEnemyAtk(stageOrFloor) : this.getEnemyAtk(stageOrFloor);
+    const baseDef = isTower ? this.getTowerEnemyDef(stageOrFloor) : this.getEnemyDef(stageOrFloor);
+
+    const enemies = formation.units.map((u, idx) => {
+      const maxHp = Math.max(1, Math.floor(totalHp * u.hpRatio));
+      const atk = Math.max(1, Math.floor(totalAtk * u.atkRatio));
+      const def = Math.floor(baseDef * (u.monster.trait?.id === 'armor' ? 1.6 : 1.0));
+      return {
+        uid: `e_${stageOrFloor}_${u.slot}_${idx}`,
+        slot: u.slot,
+        centered: false,
+        monster: u.monster,
+        hp: maxHp,
+        maxHp,
+        def,
+        atk,
+        // 初始错开 ATB，避免多怪同帧齐射卡顿
+        atb: Math.floor((idx * 23 + Math.random() * 18) % 55),
+        alive: true,
+        isBoss: Boolean(u.isBoss),
+        isMiniBoss: Boolean(u.isMiniBoss),
+        debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 },
+        burnDmg: 0,
+        poisonCap: 0,
+        defDownRatio: 0.4,
+        vulnBonus: 0.25,
+        traitTimer: 0,
+      };
+    });
+
+    return {
+      formationName: formation.formationName,
+      enemies,
+    };
   },
 
   // 分段平滑怪物血量：1-50(1.075) / 51-200(1.085) / 201-500(1.065) / 501+(1.045)

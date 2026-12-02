@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Lock, RotateCcw, Sparkles, Star, ArrowUpToLine } from 'lucide-react';
+import { LayoutGrid, Lock, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { FACTIONS, HEROES, RARITY_STYLES } from '../data/heroes';
+import { ALLY_SLOTS } from '../data/formations';
 import { FORMULAS, formatNum } from '../core/formulas';
-import { defaultEquip } from '../core/saveManager';
+import { defaultEquip, normalizeFormation } from '../core/saveManager';
 import { HeroAvatar } from './Avatars';
 
 const UPGRADE_MODES = [
@@ -15,15 +16,18 @@ const UPGRADE_MODES = [
 export default function HeroesTab({
   save,
   onAutoBestTeam,
+  onOpenFormation,
   onUpgradeEgg,
   onUpgradeHero,
   onStarUpOrUnlockHero,
   onToggleDeploy,
-  onSetFirstSlot,
   onRebirthHero,
 }) {
   const [upgradeMode, setUpgradeMode] = useState(10);
   const [rebirthConfirmId, setRebirthConfirmId] = useState(null);
+
+  const formation = normalizeFormation(save.formation, save.team, save.heroes);
+  const deployedCount = formation.filter(Boolean).length;
 
   const eggNeedsBt = FORMULAS.needsBreakthrough(save.eggLevel, save.eggBreakthrough);
   const eggCost = eggNeedsBt
@@ -35,15 +39,23 @@ export default function HeroesTab({
 
   return (
     <>
-      {/* 顶部布阵栏 + 快捷批量升级挡位切换 */}
+      {/* 顶部布阵栏 + 快捷入口 */}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-black text-sky-300">已上阵 {save.team.length}/5</span>
-        <button
-          onClick={onAutoBestTeam}
-          className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 active:scale-95 text-[11px] font-black flex items-center gap-1 shadow"
-        >
-          <Sparkles className="w-3 h-3" /> 一键最优布阵
-        </button>
+        <span className="text-xs font-black text-sky-300">已上阵 {deployedCount}/5</span>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={onOpenFormation}
+            className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-sky-500/60 text-sky-200 active:scale-95 text-[11px] font-black flex items-center gap-1"
+          >
+            <LayoutGrid className="w-3 h-3" /> 2-3 布阵
+          </button>
+          <button
+            onClick={onAutoBestTeam}
+            className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 active:scale-95 text-[11px] font-black flex items-center gap-1 shadow"
+          >
+            <Sparkles className="w-3 h-3" /> 一键最优
+          </button>
+        </div>
       </div>
 
       {/* 批量升级挡位切换条 */}
@@ -102,8 +114,9 @@ export default function HeroesTab({
       <div className="space-y-2 pb-2">
         {HEROES.map((cfg) => {
           const h = save.heroes[cfg.id] || { unlocked: false, level: 1, stars: 1, shards: 0, breakthrough: 0, equip: defaultEquip() };
-          const slotIdx = save.team.indexOf(cfg.id);
+          const slotIdx = formation.indexOf(cfg.id);
           const inTeam = slotIdx >= 0;
+          const slotDef = inTeam ? ALLY_SLOTS[slotIdx] : null;
           const rStyle = RARITY_STYLES[cfg.rarity];
           const fStyle = FACTIONS[cfg.faction];
           const needBt = h.unlocked && FORMULAS.needsBreakthrough(h.level, h.breakthrough);
@@ -125,11 +138,11 @@ export default function HeroesTab({
                   <div className={`relative w-11 h-11 rounded-xl bg-slate-950/80 border-2 ${rStyle.border} flex items-center justify-center shrink-0`}>
                     <HeroAvatar id={cfg.id} size={38} className={h.unlocked ? '' : 'grayscale opacity-50'} />
                     {!h.unlocked && <Lock className="w-4 h-4 text-slate-300 absolute" />}
-                    {inTeam && (
+                    {slotDef && (
                       <span className={`absolute -top-1.5 -left-1.5 text-[8px] font-black px-1 rounded shadow ${
-                        slotIdx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-sky-600 text-white'
+                        slotDef.row === 'front' ? 'bg-amber-400 text-slate-950' : 'bg-sky-600 text-white'
                       }`}>
-                        {slotIdx === 0 ? '1号位' : `#${slotIdx + 1}`}
+                        {slotDef.shortLabel}
                       </span>
                     )}
                   </div>
@@ -211,12 +224,12 @@ export default function HeroesTab({
 
                   <div className="flex items-center justify-between gap-1.5 flex-wrap">
                     <div className="flex items-center gap-1">
-                      {inTeam && slotIdx > 0 && (
+                      {slotDef && (
                         <button
-                          onClick={() => onSetFirstSlot(cfg.id)}
+                          onClick={onOpenFormation}
                           className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 text-[10px] font-bold flex items-center gap-0.5 active:scale-95"
                         >
-                          <ArrowUpToLine className="w-2.5 h-2.5" /> 设为1号位
+                          <LayoutGrid className="w-2.5 h-2.5" /> {slotDef.row === 'front' ? '🛡️' : '⚔️'}{slotDef.label}·调位
                         </button>
                       )}
                       {canRebirth && (

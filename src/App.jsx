@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Volume2, VolumeX, Swords, Package,
-  Settings, Layers, Wrench
+  Settings, Layers, Wrench, Users, X
 } from 'lucide-react';
 
 import { FORMULAS, formatNum } from './core/formulas';
@@ -11,12 +11,15 @@ import {
   saveToStorage,
   encodeSaveCode,
   decodeSaveCode,
+  formationToTeam,
 } from './core/saveManager';
 import { SFX } from './core/sound';
 import {
   BattleEngine,
-  computeBestTeam,
-  calcSetFirstSlot,
+  computeSmartFormation,
+  calcSwapOrMoveSlot,
+  calcAssignHeroToSlot,
+  calcRemoveFromSlot,
   calcUpgradeEgg,
   calcUpgradeHero,
   calcRebirthHero,
@@ -37,8 +40,15 @@ import BoxesTab from './ui/BoxesTab';
 import DungeonsTab from './ui/DungeonsTab';
 import Modals from './ui/Modals';
 
+const PANEL_TITLES = {
+  heroes: '食材养成与图鉴',
+  equip: '厨具装备强化',
+  boxes: '保鲜盒抽卡',
+  dungeons: '冰箱副本挑战',
+};
+
 // ============================================================================
-// 主应用容器 (UI 仅订阅引擎状态快照与触发动作)
+// 主应用容器 (9:16 全屏竖屏战场 + 底部抽屉式功能面板)
 // ============================================================================
 export default function App() {
   const initialLoad = useMemo(() => loadSave(), []);
@@ -46,8 +56,9 @@ export default function App() {
   const saveRef = useRef(save);
   saveRef.current = save;
 
-  // 导航与弹窗状态
-  const [activeTab, setActiveTab] = useState('heroes'); // heroes | equip | boxes | dungeons
+  // 导航、抽屉与布阵状态（activePanel === null 时为全屏沉浸战斗态）
+  const [activePanel, setActivePanel] = useState(null); // null | 'heroes' | 'equip' | 'boxes' | 'dungeons'
+  const [formationEditMode, setFormationEditMode] = useState(false);
   const [selectedEquipHero, setSelectedEquipHero] = useState(initialLoad.data.team[0] || 'withered_scallion');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [boxResultModal, setBoxResultModal] = useState(null);
@@ -100,7 +111,9 @@ export default function App() {
       case 'floater':
       case 'shake':
       case 'enemyHit':
+      case 'enemyLunge':
       case 'heroLunge':
+      case 'heroHit':
       case 'eggBounce':
       case 'hitStop':
         battleArenaRef.current?.handleVfxEvent(event);
@@ -194,9 +207,29 @@ export default function App() {
     if (res.toast) showToast(res.toast);
   }, [showToast, syncBattleSnapshot]);
 
-  // 战场交互动作
-  const handleStageTap = (clickPos) => {
-    const snap = engineRef.current.tapStage(saveRef.current, engineHooks, clickPos);
+  // 底部导航与抽屉控制
+  const handleSelectNavTab = (tabId) => {
+    if (tabId === 'battle') {
+      setActivePanel(null);
+      return;
+    }
+    setFormationEditMode(false);
+    setActivePanel((prev) => (prev === tabId ? null : tabId));
+  };
+
+  const handleToggleFormationMode = () => {
+    setActivePanel(null);
+    setFormationEditMode((prev) => !prev);
+  };
+
+  const handleOpenFormationFromHeroes = () => {
+    setActivePanel(null);
+    setFormationEditMode(true);
+  };
+
+  // 战场交互动作（支持直接点击某只怪物定点砸蛋）
+  const handleStageTap = (clickPos, targetEnemyUid = null) => {
+    const snap = engineRef.current.tapStage(saveRef.current, engineHooks, clickPos, targetEnemyUid);
     syncBattleSnapshot(snap);
   };
 
@@ -215,24 +248,29 @@ export default function App() {
     startBattleMode('main', bossStage);
   };
 
-  // 养成与开盒交互动作
-  const autoBestTeam = () => {
-    const unlocked = computeBestTeam(saveRef.current);
-    if (unlocked.length === 0) return;
-    const next = { ...saveRef.current, team: unlocked };
+  // 2-3 阵型布阵与智能配队动作
+  const autoSmartFormation = () => {
+    const nextFormation = computeSmartFormation(saveRef.current);
+    const nextTeam = formationToTeam(nextFormation);
+    if (nextTeam.length === 0) return;
+    const next = { ...saveRef.current, formation: nextFormation, team: nextTeam };
     saveRef.current = next;
     setSave(next);
     engineRef.current.resetHeroBattleStates(next);
     syncBattleSnapshot();
     SFX.levelUp();
-    showToast('已自动配置最强战力阵容！');
+    showToast('已智能配置最优 2-3 阵型！');
   };
 
+  const swapOrMoveSlot = (fromSlot, toSlot) => applySaveAction((prev) => calcSwapOrMoveSlot(prev, fromSlot, toSlot));
+  const assignHeroToSlot = (heroId, targetSlot) => applySaveAction((prev) => calcAssignHeroToSlot(prev, heroId, targetSlot));
+  const removeFromSlot = (slotIdx) => applySaveAction((prev) => calcRemoveFromSlot(prev, slotIdx));
+
+  // 养成与开盒交互动作
   const upgradeEgg = (modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeEgg(prev, modeOrTimes));
   const upgradeHero = (heroId, modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeHero(prev, heroId, modeOrTimes));
   const rebirthHero = (heroId) => applySaveAction((prev) => calcRebirthHero(prev, heroId));
   const rebirthEquip = (heroId) => applySaveAction((prev) => calcRebirthEquip(prev, heroId));
-  const setFirstSlot = (heroId) => applySaveAction((prev) => calcSetFirstSlot(prev, heroId));
   const starUpOrUnlockHero = (heroId) => applySaveAction((prev) => calcStarUpOrUnlockHero(prev, heroId));
   const toggleDeploy = (heroId) => applySaveAction((prev) => calcToggleDeploy(prev, heroId));
   const upgradeEquipSlot = (heroId, slotId, modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeEquipSlot(prev, heroId, slotId, modeOrTimes));
@@ -252,6 +290,12 @@ export default function App() {
 
   const claimMilestone = (m) => applySaveAction((prev) => calcClaimMilestone(prev, m));
 
+  const startTowerBattle = () => {
+    setActivePanel(null);
+    setFormationEditMode(false);
+    startBattleMode('tower', saveRef.current.towerFloor);
+  };
+
   const launchDailyBoss = () => {
     if (saveRef.current.dailyBoss.attemptsLeft <= 0) { showToast('今日挑战次数已用完'); return; }
     const next = {
@@ -260,6 +304,8 @@ export default function App() {
     };
     saveRef.current = next;
     setSave(next);
+    setActivePanel(null);
+    setFormationEditMode(false);
     startBattleMode('dailyBoss');
   };
 
@@ -280,6 +326,8 @@ export default function App() {
       setSave(migrated);
       saveToStorage(migrated);
       setBossFailTip('');
+      setActivePanel(null);
+      setFormationEditMode(false);
       startBattleMode('main', migrated.stage);
       showToast('存档导入成功！');
       setImportText('');
@@ -293,6 +341,8 @@ export default function App() {
     setSave(fresh);
     saveToStorage(fresh);
     setBossFailTip('');
+    setActivePanel(null);
+    setFormationEditMode(false);
     startBattleMode('main', 1);
     setResetConfirm(false);
     setShowSettingsModal(false);
@@ -301,6 +351,7 @@ export default function App() {
 
   const stageInfo = FORMULAS.getStageInfo(save.stage);
   const chapterNum = Math.floor((save.stage - 1) / 10) + 1;
+  const totalBoxesCount = Object.values(save.boxes).reduce((a, b) => a + b, 0);
 
   return (
     <div
@@ -310,8 +361,8 @@ export default function App() {
       {/* 9:16 移动端竖屏主容器 */}
       <div className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[880px] sm:max-w-[430px] bg-slate-900 sm:rounded-[32px] sm:border-4 sm:border-sky-900/80 shadow-2xl flex flex-col overflow-hidden">
 
-        {/* ================= 1. 顶部 HUD ================= */}
-        <header className="px-3 pt-2.5 pb-2 bg-slate-950/95 border-b border-sky-900/50 flex items-center justify-between gap-2 shrink-0 z-20">
+        {/* ================= 1. 顶部轻量 HUD (~48px) ================= */}
+        <header className="px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 bg-slate-950/95 border-b border-sky-900/50 flex items-center justify-between gap-2 shrink-0 z-30">
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
               <span className={`text-xs font-black truncate ${stageInfo.zone.accent}`}>{stageInfo.zone.name}</span>
@@ -335,110 +386,154 @@ export default function App() {
             <button
               onClick={() => setSave((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
               className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-90 text-slate-300"
+              aria-label="切换音效"
             >
               {save.soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-sky-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
             </button>
             <button
               onClick={() => setShowSettingsModal(true)}
               className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-90 text-slate-300"
+              aria-label="打开设置"
             >
               <Settings className="w-3.5 h-3.5 text-slate-200" />
             </button>
           </div>
         </header>
 
-        {/* ================= 2. 上半屏：核心挂机战场 (~39%) ================= */}
-        <BattleArena
-          ref={battleArenaRef}
-          battleMode={battleMode}
-          stageInfo={stageInfo}
-          save={save}
-          battleUI={battleUI}
-          platterBonus={platterBonus}
-          bossFailTip={bossFailTip}
-          onDismissFailTip={() => setBossFailTip('')}
-          onStageTap={handleStageTap}
-          onReturnMain={() => startBattleMode('main')}
-          onRetryBoss={handleRetryBoss}
-          onActivateMicrowave={activateMicrowave}
-        />
+        {/* ================= 2. 中央全屏战场 + 底部上滑功能抽屉 ================= */}
+        <div className="relative flex-1 flex flex-col overflow-hidden">
+          <BattleArena
+            ref={battleArenaRef}
+            battleMode={battleMode}
+            stageInfo={stageInfo}
+            save={save}
+            battleUI={battleUI}
+            platterBonus={platterBonus}
+            bossFailTip={bossFailTip}
+            drawerOpen={activePanel !== null}
+            formationEditMode={formationEditMode}
+            onToggleFormationMode={handleToggleFormationMode}
+            onSwapOrMoveSlot={swapOrMoveSlot}
+            onAssignHeroToSlot={assignHeroToSlot}
+            onRemoveFromSlot={removeFromSlot}
+            onAutoSmartFormation={autoSmartFormation}
+            onDismissFailTip={() => setBossFailTip('')}
+            onStageTap={handleStageTap}
+            onReturnMain={() => startBattleMode('main')}
+            onRetryBoss={handleRetryBoss}
+            onActivateMicrowave={activateMicrowave}
+            onCloseDrawer={() => setActivePanel(null)}
+          />
 
-        {/* ================= 3. 下半屏：4 大功能面板 ================= */}
-        <main className="flex-1 bg-slate-900 overflow-y-auto p-3 space-y-2.5">
-          {activeTab === 'heroes' && (
-            <HeroesTab
-              save={save}
-              onAutoBestTeam={autoBestTeam}
-              onUpgradeEgg={upgradeEgg}
-              onUpgradeHero={upgradeHero}
-              onStarUpOrUnlockHero={starUpOrUnlockHero}
-              onToggleDeploy={toggleDeploy}
-              onSetFirstSlot={setFirstSlot}
-              onRebirthHero={rebirthHero}
-            />
+          {/* 底部滑出功能抽屉（占中间区 66% 高度，顶部 34% 透出实时战场） */}
+          {activePanel && (
+            <aside
+              onClick={(e) => e.stopPropagation()}
+              className="absolute inset-x-0 bottom-0 h-[66%] z-40 flex flex-col bg-slate-900/98 backdrop-blur-md border-t-2 border-sky-700/60 rounded-t-3xl shadow-[0_-12px_36px_rgba(2,6,23,0.85)] animate-drawer-up overflow-hidden"
+            >
+              {/* 抽屉顶部拖拽把手与标题栏 */}
+              <div className="shrink-0 px-3.5 pt-2 pb-1.5 border-b border-slate-800/90 bg-slate-950/70">
+                <button
+                  type="button"
+                  onClick={() => setActivePanel(null)}
+                  className="mx-auto mb-1.5 block w-10 h-1 rounded-full bg-slate-600/80 hover:bg-slate-400"
+                  aria-label="收起面板"
+                />
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-sky-200 tracking-wide">
+                    {PANEL_TITLES[activePanel] || ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActivePanel(null)}
+                    className="p-1 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-300 active:scale-90"
+                    aria-label="关闭面板"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* 抽屉可滚动功能区 */}
+              <main className="flex-1 overflow-y-auto p-3 space-y-2.5">
+                {activePanel === 'heroes' && (
+                  <HeroesTab
+                    save={save}
+                    onAutoBestTeam={autoSmartFormation}
+                    onOpenFormation={handleOpenFormationFromHeroes}
+                    onUpgradeEgg={upgradeEgg}
+                    onUpgradeHero={upgradeHero}
+                    onStarUpOrUnlockHero={starUpOrUnlockHero}
+                    onToggleDeploy={toggleDeploy}
+                    onRebirthHero={rebirthHero}
+                  />
+                )}
+
+                {activePanel === 'equip' && (
+                  <EquipTab
+                    save={save}
+                    selectedEquipHero={selectedEquipHero}
+                    onSelectHero={setSelectedEquipHero}
+                    onUpgradeEquipSlot={upgradeEquipSlot}
+                    onUpgradeAllEquipEvenly={upgradeAllEquipEvenly}
+                    onRebirthEquip={rebirthEquip}
+                  />
+                )}
+
+                {activePanel === 'boxes' && (
+                  <BoxesTab
+                    save={save}
+                    onClaimMilestone={claimMilestone}
+                    onOpenBoxes={openBoxes}
+                  />
+                )}
+
+                {activePanel === 'dungeons' && (
+                  <DungeonsTab
+                    save={save}
+                    battleMode={battleMode}
+                    onToggleAutoTower={(checked) => setSave((p) => ({ ...p, autoTower: checked }))}
+                    onStartTower={startTowerBattle}
+                    onResetDailyTestAttempts={() => {
+                      setSave((p) => ({ ...p, dailyBoss: { ...p.dailyBoss, attemptsLeft: 3 } }));
+                      showToast('已刷新测试挑战次数 (3/3)');
+                    }}
+                    onLaunchDailyBoss={launchDailyBoss}
+                  />
+                )}
+              </main>
+            </aside>
           )}
+        </div>
 
-          {activeTab === 'equip' && (
-            <EquipTab
-              save={save}
-              selectedEquipHero={selectedEquipHero}
-              onSelectHero={setSelectedEquipHero}
-              onUpgradeEquipSlot={upgradeEquipSlot}
-              onUpgradeAllEquipEvenly={upgradeAllEquipEvenly}
-              onRebirthEquip={rebirthEquip}
-            />
-          )}
-
-          {activeTab === 'boxes' && (
-            <BoxesTab
-              save={save}
-              onClaimMilestone={claimMilestone}
-              onOpenBoxes={openBoxes}
-            />
-          )}
-
-          {activeTab === 'dungeons' && (
-            <DungeonsTab
-              save={save}
-              battleMode={battleMode}
-              onToggleAutoTower={(checked) => setSave((p) => ({ ...p, autoTower: checked }))}
-              onStartTower={() => startBattleMode('tower', save.towerFloor)}
-              onResetDailyTestAttempts={() => {
-                setSave((p) => ({ ...p, dailyBoss: { ...p.dailyBoss, attemptsLeft: 3 } }));
-                showToast('已刷新测试挑战次数 (3/3)');
-              }}
-              onLaunchDailyBoss={launchDailyBoss}
-            />
-          )}
-        </main>
-
-        {/* ================= 4. 底部 4 大导航栏 ================= */}
-        <nav className="grid grid-cols-4 bg-slate-950 border-t border-sky-900/50 shrink-0 pb-[env(safe-area-inset-bottom)]">
+        {/* ================= 3. 底部 5 格导航栏 ================= */}
+        <nav className="grid grid-cols-5 bg-slate-950 border-t border-sky-900/50 shrink-0 pb-[env(safe-area-inset-bottom)] z-40">
           {[
-            { id: 'heroes', label: '食材', icon: Swords },
+            { id: 'battle', label: '战斗', icon: Swords },
+            { id: 'heroes', label: '食材', icon: Users },
             { id: 'equip', label: '装备', icon: Wrench },
-            { id: 'boxes', label: '保鲜盒', icon: Package, badge: Object.values(save.boxes).reduce((a, b) => a + b, 0) },
+            { id: 'boxes', label: '保鲜盒', icon: Package, badge: totalBoxesCount },
             { id: 'dungeons', label: '副本', icon: Layers, dot: save.dailyBoss.attemptsLeft > 0 },
           ].map((tab) => {
             const Icon = tab.icon;
-            const active = activeTab === tab.id;
+            const active = tab.id === 'battle' ? activePanel === null : activePanel === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative py-2.5 flex flex-col items-center justify-center gap-0.5 transition ${
+                onClick={() => handleSelectNavTab(tab.id)}
+                className={`relative py-2 flex flex-col items-center justify-center gap-0.5 transition ${
                   active ? 'text-amber-400 bg-slate-900/80' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span className="text-[11px] font-black">{tab.label}</span>
+                <Icon className="w-4 h-4" />
+                <span className="text-[10px] font-black">{tab.label}</span>
                 {tab.badge > 0 && (
-                  <span className="absolute top-1 right-3 min-w-[16px] h-[16px] px-1 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center">
+                  <span className="absolute top-1 right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center">
                     {tab.badge > 99 ? '99+' : tab.badge}
                   </span>
                 )}
                 {tab.dot && (
-                  <span className="absolute top-1.5 right-5 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="absolute top-1.5 right-3.5 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                 )}
               </button>
             );

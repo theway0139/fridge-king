@@ -94,6 +94,8 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
       microwaveActive: false,
       enemyPos: null,
       enemyHeadPos: null,
+      stunHeadPositions: [],
+      burnPositions: [],
       berserkPos: null,
       colaPos: null,
     },
@@ -206,7 +208,15 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
 
   const hasAmbientWork = (rt) => {
     const a = rt.ambient;
-    return Boolean(a.stunActive || a.burnActive || a.microwaveActive || a.berserkPos || a.colaPos);
+    return Boolean(
+      a.stunActive ||
+      a.burnActive ||
+      (a.stunHeadPositions && a.stunHeadPositions.length > 0) ||
+      (a.burnPositions && a.burnPositions.length > 0) ||
+      a.microwaveActive ||
+      a.berserkPos ||
+      a.colaPos
+    );
   };
 
   const hasAnyActive = (rt) => {
@@ -340,19 +350,23 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
     const a = rt.ambient;
     const t = rt.ambientTimers;
 
-    // 灼烧火星
-    if (a.burnActive && a.enemyPos) {
+    // 灼烧火星（支持多只怪物同时灼烧）
+    const burnTargets = (a.burnPositions && a.burnPositions.length > 0)
+      ? a.burnPositions
+      : (a.burnActive && a.enemyPos ? [a.enemyPos] : []);
+    if (burnTargets.length > 0) {
       t.burn += dt;
-      if (t.burn >= 0.12) {
+      if (t.burn >= 0.14) {
         t.burn = 0;
+        const pick = burnTargets[Math.floor(Math.random() * burnTargets.length)];
         const p = allocParticle(rt);
         p.kind = 'spark';
-        p.x = a.enemyPos.x + (Math.random() - 0.5) * 52;
-        p.y = a.enemyPos.y + 14 + (Math.random() - 0.5) * 16;
-        p.vx = (Math.random() - 0.5) * 26;
-        p.vy = -(56 + Math.random() * 48);
-        p.size = 3.2 + Math.random() * 2.4;
-        p.life = 0.52 + Math.random() * 0.24;
+        p.x = pick.x + (Math.random() - 0.5) * 34;
+        p.y = pick.y + 8 + (Math.random() - 0.5) * 14;
+        p.vx = (Math.random() - 0.5) * 24;
+        p.vy = -(52 + Math.random() * 44);
+        p.size = 3.0 + Math.random() * 2.2;
+        p.life = 0.5 + Math.random() * 0.22;
         p.color = Math.random() < 0.5 ? '#fb923c' : '#ef4444';
       }
     }
@@ -862,38 +876,42 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
     }
   };
 
-  // 眩晕时敌方头顶旋转黄色小星
+  // 眩晕时敌方头顶旋转黄色小星（支持多怪同时眩晕）
   const drawStunStars = (rt, ctx) => {
-    if (!rt.ambient.stunActive || !rt.ambient.enemyHeadPos) return;
-    const { x, y } = rt.ambient.enemyHeadPos;
+    const heads = (rt.ambient.stunHeadPositions && rt.ambient.stunHeadPositions.length > 0)
+      ? rt.ambient.stunHeadPositions
+      : (rt.ambient.stunActive && rt.ambient.enemyHeadPos ? [rt.ambient.enemyHeadPos] : []);
+    if (heads.length === 0) return;
     const t = rt.ambientClock * 4.4;
 
     ctx.save();
-    for (let i = 0; i < 3; i++) {
-      const a = t + (i * Math.PI * 2) / 3;
-      const sx = x + Math.cos(a) * 30;
-      const sy = y + Math.sin(a) * 8;
-      const r = 5.8 + Math.sin(a) * 1.5;
+    heads.forEach(({ x, y }) => {
+      for (let i = 0; i < 3; i++) {
+        const a = t + (i * Math.PI * 2) / 3;
+        const sx = x + Math.cos(a) * 22;
+        const sy = y + Math.sin(a) * 6;
+        const r = 4.6 + Math.sin(a) * 1.1;
 
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(t * 1.5);
-      ctx.beginPath();
-      for (let k = 0; k < 5; k++) {
-        const oa = (k * 2 * Math.PI) / 5 - Math.PI / 2;
-        const ia = oa + Math.PI / 5;
-        if (k === 0) ctx.moveTo(Math.cos(oa) * r, Math.sin(oa) * r);
-        else ctx.lineTo(Math.cos(oa) * r, Math.sin(oa) * r);
-        ctx.lineTo(Math.cos(ia) * r * 0.45, Math.sin(ia) * r * 0.45);
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(t * 1.5);
+        ctx.beginPath();
+        for (let k = 0; k < 5; k++) {
+          const oa = (k * 2 * Math.PI) / 5 - Math.PI / 2;
+          const ia = oa + Math.PI / 5;
+          if (k === 0) ctx.moveTo(Math.cos(oa) * r, Math.sin(oa) * r);
+          else ctx.lineTo(Math.cos(oa) * r, Math.sin(oa) * r);
+          ctx.lineTo(Math.cos(ia) * r * 0.45, Math.sin(ia) * r * 0.45);
+        }
+        ctx.closePath();
+        ctx.fillStyle = '#fde047';
+        ctx.fill();
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = '#b45309';
+        ctx.stroke();
+        ctx.restore();
       }
-      ctx.closePath();
-      ctx.fillStyle = '#fde047';
-      ctx.fill();
-      ctx.lineWidth = 1.2;
-      ctx.strokeStyle = '#b45309';
-      ctx.stroke();
-      ctx.restore();
-    }
+    });
     ctx.restore();
   };
 
@@ -1114,17 +1132,23 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
           wave.kind = 'oil_wave';
           wave.life = 0.78;
 
-          for (let i = 0; i < 12; i++) {
-            const p = allocParticle(rt);
-            p.kind = 'spark';
-            p.x = tx + (Math.random() - 0.5) * 56;
-            p.y = ty + 14 + (Math.random() - 0.5) * 20;
-            p.vx = (Math.random() - 0.5) * 48;
-            p.vy = -(64 + Math.random() * 72);
-            p.size = 3.4 + Math.random() * 2.6;
-            p.life = 0.56 + Math.random() * 0.25;
-            p.color = i % 2 === 0 ? '#fb923c' : '#ef4444';
-          }
+          const targets = Array.isArray(options.targets) && options.targets.length > 0
+            ? options.targets
+            : [{ x: tx, y: ty }];
+          const sparksPerTarget = Math.max(3, Math.floor(14 / targets.length));
+          targets.forEach((pos) => {
+            for (let i = 0; i < sparksPerTarget; i++) {
+              const p = allocParticle(rt);
+              p.kind = 'spark';
+              p.x = pos.x + (Math.random() - 0.5) * 36;
+              p.y = pos.y + 10 + (Math.random() - 0.5) * 16;
+              p.vx = (Math.random() - 0.5) * 44;
+              p.vy = -(58 + Math.random() * 68);
+              p.size = 3.2 + Math.random() * 2.4;
+              p.life = 0.54 + Math.random() * 0.24;
+              p.color = i % 2 === 0 ? '#fb923c' : '#ef4444';
+            }
+          });
           break;
         }
 
@@ -1377,7 +1401,8 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
       f.type = floaterType;
       const baseX = pos?.x ?? rt.width * 0.5;
       const baseY = pos?.y ?? rt.height * 0.36;
-      f.x = clamp(baseX + (Math.random() - 0.5) * 64, 36, Math.max(36, rt.width - 36));
+      const safeMarginX = (floaterType === 'crit' || floaterType === 'ult') ? 78 : 44;
+      f.x = clamp(baseX + (Math.random() - 0.5) * 48, safeMarginX, Math.max(safeMarginX, rt.width - safeMarginX));
       f.y = floaterType === 'ult'
         ? Math.max(26, baseY - 26)
         : clamp(baseY + (Math.random() - 0.5) * 20, 28, Math.max(28, rt.height - 40));
