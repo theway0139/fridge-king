@@ -2,7 +2,7 @@ import { HEROES } from '../data/heroes.js';
 import { getTodayKey } from './formulas.js';
 
 // ============================================================================
-// SAVE MANAGER v4 WITH SEAMLESS v1/v2/v3 -> v4 MIGRATION
+// SAVE MANAGER v5 WITH SEAMLESS v1/v2/v3/v4 -> v5 MIGRATION
 // ============================================================================
 export const SAVE_KEY = 'fridge_king_save_v1';
 
@@ -63,7 +63,7 @@ export const formationToTeam = (formation) => (Array.isArray(formation) ? format
 export const createInitialSave = () => {
   const formation = defaultFormation();
   return {
-    saveVersion: 4,
+    saveVersion: 5,
     lastActiveAt: Date.now(),
     stage: 1,
     maxStage: 1,
@@ -89,6 +89,7 @@ export const createInitialSave = () => {
       bestDamage: 0,
     },
     soundEnabled: true,
+    bgmEnabled: true,
   };
 };
 
@@ -119,10 +120,13 @@ export const migrateSave = (raw) => {
     ? { ...base.dailyBoss, ...prevDaily }
     : { date: today, attemptsLeft: 3, bestDamage: prevDaily.bestDamage || 0 };
 
+  const soundEnabled = raw.soundEnabled !== undefined ? Boolean(raw.soundEnabled) : true;
+  const bgmEnabled = raw.bgmEnabled !== undefined ? Boolean(raw.bgmEnabled) : soundEnabled;
+
   return {
     ...base,
     ...raw,
-    saveVersion: 4,
+    saveVersion: 5,
     heroes,
     formation,
     team,
@@ -133,6 +137,8 @@ export const migrateSave = (raw) => {
     towerFloor: raw.towerFloor ?? 1,
     autoTower: Boolean(raw.autoTower),
     dailyBoss,
+    soundEnabled,
+    bgmEnabled,
   };
 };
 

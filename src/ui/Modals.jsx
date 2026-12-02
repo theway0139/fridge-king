@@ -1,11 +1,16 @@
 import React from 'react';
-import { AlertTriangle, Copy, Trash2, Upload, X } from 'lucide-react';
+import { AlertTriangle, Copy, Music, Trash2, Upload, Volume2, VolumeX, X } from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
 import { formatNum } from '../core/formulas';
 import { HeroAvatar } from './Avatars';
 
 export default function Modals({
   saveVersion,
+  bgmEnabled,
+  soundEnabled,
+  currentTrackName,
+  onToggleBgm,
+  onToggleSound,
   boxResultModal,
   onCloseBoxResult,
   dailyResultModal,
@@ -111,6 +116,37 @@ export default function Modals({
             <div className="flex items-center justify-between">
               <span className="font-black text-sm text-sky-300">⚙️ 存档与设置 (Save v{saveVersion})</span>
               <button onClick={onCloseSettings} className="p-1 text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+            </div>
+            {/* 音乐与音效独立控制区 */}
+            <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="font-bold text-slate-400">当前配乐</span>
+                <span className="font-black text-amber-300">🎵 {currentTrackName || '冰箱深夜奇遇'}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onToggleBgm}
+                  className={`py-1.5 px-2 rounded-lg border text-xs font-black flex items-center justify-center gap-1 active:scale-95 transition ${
+                    bgmEnabled
+                      ? 'bg-amber-500/20 border-amber-400/70 text-amber-200'
+                      : 'bg-slate-900 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  <Music className="w-3.5 h-3.5" /> 音乐: {bgmEnabled ? '开' : '关'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleSound}
+                  className={`py-1.5 px-2 rounded-lg border text-xs font-black flex items-center justify-center gap-1 active:scale-95 transition ${
+                    soundEnabled
+                      ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
+                      : 'bg-slate-900 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />} 音效: {soundEnabled ? '开' : '关'}
+                </button>
+              </div>
             </div>
             <textarea
               value={importText}

@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Volume2, VolumeX, Swords, Package,
-  Settings, Layers, Wrench, Users, X
+  Settings, Layers, Wrench, Users, X, Music
 } from 'lucide-react';
 
+import { BGM_TRACKS } from './data/bgmTracks';
 import { FORMULAS, formatNum } from './core/formulas';
 import {
   createInitialSave,
@@ -148,10 +149,41 @@ export default function App() {
     syncBattleSnapshot();
   }, [initialLoad.data, syncBattleSnapshot]);
 
-  // 同步音效开关
+  // 同步音效与 BGM 开关
   useEffect(() => {
     SFX.enabled = save.soundEnabled;
   }, [save.soundEnabled]);
+
+  useEffect(() => {
+    SFX.setBgmEnabled(save.bgmEnabled);
+  }, [save.bgmEnabled]);
+
+  // 首次用户交互解锁移动端浏览器音频策略并启动 BGM
+  useEffect(() => {
+    const unlock = () => {
+      SFX.unlockAndStartBgm();
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      SFX.stopBgmScheduler();
+    };
+  }, []);
+
+  // 根据战局实时切换动态 BGM（微波炉暴走 > Boss/爬塔/饿死鬼 > 主线日常）
+  const activeBgmTrack = battleUI.microwaveActive > 0
+    ? 'fever'
+    : (battleMode === 'dailyBoss' || battleMode === 'tower' || (battleMode === 'main' && save.stage % 10 === 0 && !save.bossFailed))
+    ? 'boss'
+    : 'main';
+
+  useEffect(() => {
+    SFX.setBgmTrack(activeBgmTrack);
+  }, [activeBgmTrack]);
 
   // 离线收益弹窗（超过 60 秒触发，上限 8 小时）
   useEffect(() => {
@@ -159,20 +191,28 @@ export default function App() {
     if (reward) setOfflineModal(reward);
   }, [initialLoad.offlineSeconds, initialLoad.data.stage]);
 
-  // 自动存档
+  // 自动存档 + 切后台静音暂停 BGM / 回前台自动恢复
   const persistSave = useCallback(() => {
     saveToStorage(saveRef.current);
   }, []);
 
   useEffect(() => {
     const timer = setInterval(persistSave, 5000);
-    const onHide = () => persistSave();
-    window.addEventListener('beforeunload', onHide);
-    document.addEventListener('visibilitychange', onHide);
+    const onBeforeUnload = () => persistSave();
+    const onVisibility = () => {
+      if (document.hidden) {
+        persistSave();
+        SFX.setBackgroundPaused(true);
+      } else {
+        SFX.setBackgroundPaused(false);
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       clearInterval(timer);
-      window.removeEventListener('beforeunload', onHide);
-      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [persistSave]);
 
@@ -379,13 +419,26 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
             <div className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded-full border border-slate-700 text-xs font-bold">
               <span>🧂</span><span>{formatNum(save.salt)}</span>
             </div>
             <div className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded-full border border-slate-700 text-xs font-bold">
               <span>🎞️</span><span>{formatNum(save.wraps)}</span>
             </div>
+            <button
+              onClick={() => {
+                const next = !save.bgmEnabled;
+                setSave((p) => ({ ...p, bgmEnabled: next }));
+                if (next) SFX.unlockAndStartBgm();
+                showToast(next ? `🎵 背景音乐已开启 (${BGM_TRACKS[activeBgmTrack]?.name})` : '背景音乐已关闭');
+              }}
+              className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-90 text-slate-300"
+              aria-label="切换背景音乐"
+              title={save.bgmEnabled ? `音乐开：${BGM_TRACKS[activeBgmTrack]?.name}` : '背景音乐已关闭'}
+            >
+              <Music className={`w-3.5 h-3.5 ${save.bgmEnabled ? 'text-amber-400' : 'text-slate-500'}`} />
+            </button>
             <button
               onClick={() => setSave((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
               className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-90 text-slate-300"
@@ -549,6 +602,15 @@ export default function App() {
         {/* ================= 弹窗集合 ================= */}
         <Modals
           saveVersion={save.saveVersion}
+          bgmEnabled={save.bgmEnabled}
+          soundEnabled={save.soundEnabled}
+          currentTrackName={BGM_TRACKS[activeBgmTrack]?.name || '冰箱深夜奇遇'}
+          onToggleBgm={() => {
+            const next = !save.bgmEnabled;
+            setSave((p) => ({ ...p, bgmEnabled: next }));
+            if (next) SFX.unlockAndStartBgm();
+          }}
+          onToggleSound={() => setSave((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
           boxResultModal={boxResultModal}
           onCloseBoxResult={() => setBoxResultModal(null)}
           dailyResultModal={dailyResultModal}
