@@ -250,7 +250,7 @@ export class BattleEngine {
       text: (isCrit ? '暴击 ' : '') + formatNum(dmg),
       floaterType: isCrit ? 'crit' : 'normal',
     });
-    if (isCrit) hooks.onEvent({ type: 'shake', heavy: false });
+    if (isCrit) this.emitShake(hooks, false);
 
     if (isClick) {
       hooks.onEvent({ type: 'sfx', sound: isCrit ? 'crit' : 'tap' });
@@ -260,6 +260,13 @@ export class BattleEngine {
       this.handleEnemyDeath(save, hooks);
     }
     return dmg;
+  }
+
+  // 仅在微波炉暴走期间触发战场微震屏
+  emitShake(hooks, heavy = false) {
+    if (this.state.microwaveActive > 0) {
+      hooks.onEvent({ type: 'shake', heavy, duringMicrowave: true });
+    }
   }
 
   // 点击战场砸蛋
@@ -278,7 +285,7 @@ export class BattleEngine {
     eng.microwaveEnergy = 0;
     eng.microwaveActive = 10;
     hooks.onEvent({ type: 'sfx', sound: 'microwaveDing' });
-    hooks.onEvent({ type: 'shake', heavy: true });
+    this.emitShake(hooks, true);
     hooks.onEvent({ type: 'floater', text: '叮！微波炉高火暴走 10s', floaterType: 'ult' });
     return true;
   }
@@ -375,7 +382,7 @@ export class BattleEngine {
             if (targetId === 'half_onion') {
               eng.debuffs.stun = 2.5;
               hooks.onEvent({ type: 'vfx', vfxType: 'onion_death', heroId: 'half_onion' });
-              hooks.onEvent({ type: 'shake', heavy: true });
+              this.emitShake(hooks, true);
               hooks.onEvent({ type: 'floater', text: '🧅 洋葱阵亡爆催泪弹！眩晕', floaterType: 'ult' });
             } else if (targetId === 'withered_scallion') {
               eng.scallionBuff = true;
@@ -423,7 +430,7 @@ export class BattleEngine {
             hooks.onEvent({ type: 'sfx', sound: 'ult' });
             hooks.onEvent({ type: 'vfx', vfxType: 'cola_ult', heroId: 'shaken_cola' });
             hooks.onEvent({ type: 'hitStop', durationMs: 50 });
-            hooks.onEvent({ type: 'shake', heavy: true });
+            this.emitShake(hooks, true);
             hooks.onEvent({ type: 'floater', text: '🥤【开盖喷射】420%爆发!', floaterType: 'ult' });
             this.applyDamage(save, effAtk * 4.2, false, stats.crit, 1.9, hooks);
             return;
@@ -433,7 +440,7 @@ export class BattleEngine {
         if (st.energy >= 100) {
           st.energy = 0;
           hooks.onEvent({ type: 'sfx', sound: 'ult' });
-          hooks.onEvent({ type: 'shake', heavy: isRed });
+          this.emitShake(hooks, isRed);
           hooks.onEvent({ type: 'floater', text: `【${cfg.ultName}】`, floaterType: 'ult' });
 
           if (heroId === 'zombie_meat') {

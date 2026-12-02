@@ -82,7 +82,8 @@ const BattleArena = forwardRef(function BattleArena(
     return getRelCenter(el, fallbackRx, 0.86);
   };
 
-  const triggerArenaShake = (heavy = false) => {
+  const triggerArenaShake = (heavy = false, duringMicrowave = false) => {
+    if (!duringMicrowave && (battleUI.microwaveActive || 0) <= 0) return;
     const cls = heavy ? 'animate-arena-shake-heavy' : 'animate-arena-shake';
     restartCssAnim(arenaRef.current, cls, ['animate-arena-shake', 'animate-arena-shake-heavy']);
   };
@@ -155,7 +156,7 @@ const BattleArena = forwardRef(function BattleArena(
           break;
         }
         case 'shake': {
-          triggerArenaShake(Boolean(event.heavy));
+          triggerArenaShake(Boolean(event.heavy), Boolean(event.duringMicrowave));
           break;
         }
         case 'hitStop': {
