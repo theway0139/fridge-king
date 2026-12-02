@@ -1,6 +1,7 @@
 import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
 import { ArrowLeft, Check, Clock, Crown, Flame, LayoutGrid, Sparkles, X } from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
+import { DUNGEON_BG_IMAGES } from '../data/stages';
 import { ALLY_SLOTS, ENEMY_SLOTS, SOLO_BOSS_SLOT } from '../data/formations';
 import { FORMULAS, formatNum } from '../core/formulas';
 import { normalizeFormation } from '../core/saveManager';
@@ -421,6 +422,11 @@ const BattleArena = forwardRef(function BattleArena(
   };
 
   const showBossBanner = battleMode !== 'main' || (stageInfo.isBoss && !save.bossFailed);
+  const activeBgImage = battleMode === 'dailyBoss'
+    ? DUNGEON_BG_IMAGES.dailyBoss
+    : battleMode === 'tower'
+    ? DUNGEON_BG_IMAGES.tower
+    : stageInfo.zone?.bgImage;
 
   return (
     <section
@@ -442,11 +448,23 @@ const BattleArena = forwardRef(function BattleArena(
           : stageInfo.zone.bg
       } overflow-hidden select-none cursor-pointer`}
     >
-      {/* ================= 冰箱层架环境背景层（含 5 大温区专属微光氛围） ================= */}
+      {/* ================= 冰箱层架手绘战斗场景层（5 大温区 + 双副本专属背景） ================= */}
       <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-        {/* 顶部冷气 / 温区氛围光晕 */}
+        {activeBgImage && (
+          <img
+            key={activeBgImage}
+            src={activeBgImage}
+            alt=""
+            draggable={false}
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-85 transition-opacity duration-500"
+          />
+        )}
+        {/* 对比度暗角遮罩：保障顶部 HUD、角色立绘、血条与伤害飘字清晰锐利 */}
+        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/50 via-slate-950/15 to-slate-950/55" />
+
+        {/* 顶部温区氛围微光 */}
         <div
-          className="absolute -top-12 left-1/2 -translate-x-1/2 w-[135%] h-44 rounded-full opacity-35 blur-2xl"
+          className="absolute -top-12 left-1/2 -translate-x-1/2 w-[135%] h-40 rounded-full opacity-25 blur-2xl"
           style={{
             background:
               battleMode === 'dailyBoss'
@@ -462,37 +480,26 @@ const BattleArena = forwardRef(function BattleArena(
                 : 'radial-gradient(circle, rgba(125,211,252,0.5) 0%, rgba(15,23,42,0) 72%)',
           }}
         />
-        {/* 透视冰箱玻璃层架地板 + 温区细节 */}
-        <svg className="absolute inset-0 w-full h-full opacity-35" viewBox="0 0 390 600" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="shelfGlass" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#bae6fd" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#0f172a" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-          {/* 后墙反光格栅 */}
-          <line x1="0" y1="148" x2="390" y2="148" stroke="#7dd3fc" strokeWidth="1" strokeOpacity="0.38" />
-          {/* 玻璃层架台面 */}
-          <polygon points="0,148 390,148 390,545 0,545" fill="url(#shelfGlass)" />
-          {/* 透视中线（左右阵营分界） */}
-          <line x1="195" y1="156" x2="195" y2="515" stroke="#38bdf8" strokeWidth="1.2" strokeDasharray="6 6" strokeOpacity="0.32" />
-          {/* 层架横向深度辅助线 */}
-          <line x1="16" y1="242" x2="374" y2="242" stroke="#bae6fd" strokeWidth="0.8" strokeOpacity="0.18" />
-          <line x1="8" y1="348" x2="382" y2="348" stroke="#bae6fd" strokeWidth="0.9" strokeOpacity="0.22" />
-          <line x1="0" y1="468" x2="390" y2="468" stroke="#bae6fd" strokeWidth="1.2" strokeOpacity="0.28" />
-          {/* 低温温区寒霜微粒点缀（零度微冻层 / 极寒冷冻室） */}
-          {battleMode === 'main' && stageInfo.zoneIdx >= 3 && (
-            <g fill="#e0f2fe" opacity="0.55">
-              <circle cx="48" cy="185" r="2" />
-              <circle cx="132" cy="212" r="1.5" />
-              <circle cx="268" cy="176" r="2.2" />
-              <circle cx="342" cy="228" r="1.8" />
-              <circle cx="204" cy="272" r="1.6" />
-              <circle cx="88" cy="390" r="1.5" />
-              <circle cx="315" cy="412" r="2" />
-            </g>
-          )}
-        </svg>
+
+        {/* 布阵战术中线与低温区寒霜点缀 */}
+        {(formationEditMode || (battleMode === 'main' && stageInfo.zoneIdx >= 3)) && (
+          <svg className="absolute inset-0 w-full h-full opacity-45" viewBox="0 0 390 600" preserveAspectRatio="none">
+            {formationEditMode && (
+              <line x1="195" y1="156" x2="195" y2="515" stroke="#38bdf8" strokeWidth="1.5" strokeDasharray="6 6" strokeOpacity="0.6" />
+            )}
+            {battleMode === 'main' && stageInfo.zoneIdx >= 3 && (
+              <g fill="#e0f2fe" opacity="0.6">
+                <circle cx="48" cy="185" r="2" />
+                <circle cx="132" cy="212" r="1.5" />
+                <circle cx="268" cy="176" r="2.2" />
+                <circle cx="342" cy="228" r="1.8" />
+                <circle cx="204" cy="272" r="1.6" />
+                <circle cx="88" cy="390" r="1.5" />
+                <circle cx="315" cy="412" r="2" />
+              </g>
+            )}
+          </svg>
+        )}
       </div>
 
       {/* 微波炉暴走氛围边框 */}
