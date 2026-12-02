@@ -9,7 +9,7 @@ const MAX_EFFECTS = 24;
 
 const createParticleSlot = () => ({
   active: false,
-  kind: 'circle', // 'triangle' | 'yolk' | 'circle' | 'steam' | 'spark' | 'bubble' | 'foam' | 'dust' | 'scallion' | 'lifesteal' | 'poisonBubble'
+  kind: 'circle', // 'triangle' | 'yolk' | 'circle' | 'steam' | 'spark' | 'hitSpark' | 'bubble' | 'foam' | 'dust' | 'scallion' | 'lifesteal' | 'poisonBubble'
   x: 0,
   y: 0,
   vx: 0,
@@ -48,7 +48,7 @@ const createFloaterSlot = () => ({
 
 const createEffectSlot = () => ({
   active: false,
-  kind: 'slash', // 'slash' | 'dual_claw' | 'oil_wave' | 'tear_ripple' | 'cola_beam' | 'poison_orb' | 'ring'
+  kind: 'slash', // 'slash' | 'dual_claw' | 'strike_trail' | 'oil_wave' | 'tear_ripple' | 'cola_beam' | 'poison_orb' | 'ring'
   x: 0,
   y: 0,
   tx: 0,
@@ -199,6 +199,7 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
     for (let i = 0; i < MAX_FLOATERS; i++) rt.floaters[i].active = false;
     for (let i = 0; i < MAX_EFFECTS; i++) rt.effects[i].active = false;
     if (rt.ctx) {
+      rt.ctx.setTransform(rt.dpr, 0, 0, rt.dpr, 0, 0);
       rt.ctx.clearRect(0, 0, rt.width, rt.height);
     }
   };
@@ -218,15 +219,47 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
 
   // ---------- 辅助特效生成 ----------
   const spawnGoldBuffRing = (rt, x, y) => {
-    const ef = allocEffect(rt);
-    ef.kind = 'ring';
-    ef.x = x;
-    ef.y = y;
-    ef.life = 0.42;
-    ef.color = '#fbbf24';
-    ef.secondaryColor = '#fef08a';
-    ef.radius = 6;
-    ef.maxRadius = 30;
+    for (let i = 0; i < 2; i++) {
+      const ef = allocEffect(rt);
+      ef.kind = 'ring';
+      ef.x = x;
+      ef.y = y;
+      ef.delay = i * 0.07;
+      ef.life = 0.45;
+      ef.color = i === 0 ? '#fbbf24' : '#fef08a';
+      ef.secondaryColor = '#fef08a';
+      ef.radius = 8;
+      ef.maxRadius = 36 + i * 8;
+    }
+  };
+
+  const spawnHitSparks = (rt, x, y, color, count = 4) => {
+    for (let i = 0; i < count; i++) {
+      const p = allocParticle(rt);
+      const a = Math.random() * Math.PI * 2;
+      const spd = 85 + Math.random() * 115;
+      p.kind = 'hitSpark';
+      p.x = x + (Math.random() - 0.5) * 12;
+      p.y = y + (Math.random() - 0.5) * 12;
+      p.vx = Math.cos(a) * spd;
+      p.vy = Math.sin(a) * spd;
+      p.g = 90;
+      p.size = 6 + Math.random() * 5;
+      p.life = 0.24 + Math.random() * 0.12;
+      p.color = i % 2 === 0 ? '#ffffff' : color;
+    }
+  };
+
+  const spawnStrikeTrail = (rt, fx, fy, tx, ty, color, goldOutline) => {
+    const tr = allocEffect(rt);
+    tr.kind = 'strike_trail';
+    tr.x = fx;
+    tr.y = fy - 12;
+    tr.tx = tx;
+    tr.ty = ty;
+    tr.life = 0.2;
+    tr.color = color;
+    tr.goldOutline = goldOutline;
   };
 
   const spawnPoisonBurst = (rt, x, y) => {
@@ -234,15 +267,15 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
     for (let i = 0; i < count; i++) {
       const p = allocParticle(rt);
       p.kind = 'poisonBubble';
-      p.x = x + (Math.random() - 0.5) * 34;
-      p.y = y + (Math.random() - 0.5) * 20;
-      p.vx = (Math.random() - 0.5) * 14;
-      p.vy = -(22 + Math.random() * 26);
-      p.size = 3 + Math.random() * 2;
-      p.endSize = 10 + Math.random() * 5;
-      p.life = 0.48 + Math.random() * 0.22;
-      p.color = i % 2 === 0 ? '#a855f7' : '#c084fc';
-      p.strokeColor = '#e9d5ff';
+      p.x = x + (Math.random() - 0.5) * 42;
+      p.y = y + (Math.random() - 0.5) * 26;
+      p.vx = (Math.random() - 0.5) * 18;
+      p.vy = -(28 + Math.random() * 32);
+      p.size = 5 + Math.random() * 2.5;
+      p.endSize = 15 + Math.random() * 6;
+      p.life = 0.55 + Math.random() * 0.22;
+      p.color = i % 2 === 0 ? '#a855f7' : '#d946ef';
+      p.strokeColor = '#f3e8ff';
     }
   };
 
@@ -280,6 +313,7 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
       updateFloaters(rt, simDt);
 
       // 绘制
+      ctx.setTransform(rt.dpr, 0, 0, rt.dpr, 0, 0);
       ctx.clearRect(0, 0, rt.width, rt.height);
       drawMicrowaveEdgeGlow(rt, ctx);
       drawEffects(rt, ctx);
@@ -309,16 +343,16 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
     // 灼烧火星
     if (a.burnActive && a.enemyPos) {
       t.burn += dt;
-      if (t.burn >= 0.14) {
+      if (t.burn >= 0.12) {
         t.burn = 0;
         const p = allocParticle(rt);
         p.kind = 'spark';
-        p.x = a.enemyPos.x + (Math.random() - 0.5) * 44;
-        p.y = a.enemyPos.y + 12 + (Math.random() - 0.5) * 14;
-        p.vx = (Math.random() - 0.5) * 24;
-        p.vy = -(48 + Math.random() * 42);
-        p.size = 2.2 + Math.random() * 2.2;
-        p.life = 0.45 + Math.random() * 0.25;
+        p.x = a.enemyPos.x + (Math.random() - 0.5) * 52;
+        p.y = a.enemyPos.y + 14 + (Math.random() - 0.5) * 16;
+        p.vx = (Math.random() - 0.5) * 26;
+        p.vy = -(56 + Math.random() * 48);
+        p.size = 3.2 + Math.random() * 2.4;
+        p.life = 0.52 + Math.random() * 0.24;
         p.color = Math.random() < 0.5 ? '#fb923c' : '#ef4444';
       }
     }
@@ -326,53 +360,53 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
     // 僵尸肉狂暴：周围冒血红蒸汽粒子
     if (a.berserkPos) {
       t.berserk += dt;
-      if (t.berserk >= 0.18) {
+      if (t.berserk >= 0.15) {
         t.berserk = 0;
         const p = allocParticle(rt);
         p.kind = 'steam';
-        p.x = a.berserkPos.x + (Math.random() - 0.5) * 26;
+        p.x = a.berserkPos.x + (Math.random() - 0.5) * 28;
         p.y = a.berserkPos.y + (Math.random() - 0.5) * 14;
-        p.vx = (Math.random() - 0.5) * 14;
-        p.vy = -(24 + Math.random() * 22);
-        p.size = 4;
-        p.endSize = 11;
-        p.life = 0.55 + Math.random() * 0.2;
-        p.color = Math.random() < 0.5 ? '#dc2626' : '#ef4444';
+        p.vx = (Math.random() - 0.5) * 16;
+        p.vy = -(28 + Math.random() * 26);
+        p.size = 5.5;
+        p.endSize = 14;
+        p.life = 0.6 + Math.random() * 0.2;
+        p.color = Math.random() < 0.5 ? '#dc2626' : '#f87171';
       }
     }
 
     // 摇晃过的冰可乐：叠气压阶段偶尔冒棕色小气泡
     if (a.colaPos) {
       t.cola += dt;
-      if (t.cola >= 0.32) {
+      if (t.cola >= 0.26) {
         t.cola = 0;
         const p = allocParticle(rt);
         p.kind = 'bubble';
-        p.x = a.colaPos.x + (Math.random() - 0.5) * 22;
-        p.y = a.colaPos.y - 6;
-        p.vx = (Math.random() - 0.5) * 12;
-        p.vy = -(22 + Math.random() * 18);
-        p.size = 2.5 + Math.random() * 2.5;
-        p.life = 0.55 + Math.random() * 0.2;
+        p.x = a.colaPos.x + (Math.random() - 0.5) * 24;
+        p.y = a.colaPos.y - 8;
+        p.vx = (Math.random() - 0.5) * 14;
+        p.vy = -(28 + Math.random() * 22);
+        p.size = 3.6 + Math.random() * 2.8;
+        p.life = 0.6 + Math.random() * 0.2;
         p.color = '#b45309';
-        p.strokeColor = '#fcd34d';
+        p.strokeColor = '#fde68a';
       }
     }
 
     // 微波炉暴走：温热光尘粒子缓慢飘动
     if (a.microwaveActive) {
       t.microwave += dt;
-      if (t.microwave >= 0.16) {
+      if (t.microwave >= 0.13) {
         t.microwave = 0;
         const p = allocParticle(rt);
         p.kind = 'dust';
         p.x = Math.random() * rt.width;
-        p.y = rt.height - Math.random() * 40;
-        p.vx = (Math.random() - 0.5) * 18;
-        p.vy = -(18 + Math.random() * 24);
-        p.size = 1.8 + Math.random() * 2.4;
-        p.life = 1.2 + Math.random() * 0.7;
-        p.color = Math.random() < 0.5 ? '#fde68a' : '#fb923c';
+        p.y = rt.height - Math.random() * 48;
+        p.vx = (Math.random() - 0.5) * 22;
+        p.vy = -(22 + Math.random() * 28);
+        p.size = 2.6 + Math.random() * 2.6;
+        p.life = 1.25 + Math.random() * 0.7;
+        p.color = Math.random() < 0.5 ? '#fef08a' : '#fb923c';
       }
     }
   };
@@ -388,7 +422,7 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
         continue;
       }
       ef.age += dt;
-      if (ef.kind === 'poison_orb' && !ef.triggeredImpact && ef.age >= ef.life * 0.92) {
+      if (ef.kind === 'poison_orb' && !ef.triggeredImpact && ef.age >= ef.life * 0.9) {
         ef.triggeredImpact = true;
         spawnPoisonBurst(rt, ef.tx, ef.ty);
       }
@@ -444,11 +478,10 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
     const pulse = 0.55 + 0.45 * Math.sin(rt.ambientClock * 6.5);
     const w = rt.width;
     const h = rt.height;
-    const edge = 28;
+    const edge = 42;
 
     ctx.save();
-    // 顶部、底部、左侧、右侧暗橙色脉冲内发光晕
-    const alpha = 0.34 * pulse;
+    const alpha = 0.48 * pulse;
     const gTop = ctx.createLinearGradient(0, 0, 0, edge);
     gTop.addColorStop(0, `rgba(234, 88, 12, ${alpha})`);
     gTop.addColorStop(1, 'rgba(234, 88, 12, 0)');
@@ -476,36 +509,44 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
   };
 
   const drawCrescentSlash = (ctx, x, y, angle, scale, progress, color, secondaryColor, goldOutline) => {
-    const alpha = progress < 0.25 ? progress / 0.25 : 1 - (progress - 0.25) / 0.75;
-    const sweep = clamp(progress * 1.6, 0, 1);
-    const radius = 34 * scale;
+    const alpha = progress < 0.16 ? 0.55 + (progress / 0.16) * 0.45 : 1 - (progress - 0.16) / 0.84;
+    const sweep = clamp(0.28 + progress * 1.65, 0, 1);
+    const radius = 48 * scale;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.globalAlpha = clamp(alpha, 0, 1);
 
-    const startA = -Math.PI * 0.65;
-    const endA = startA + Math.PI * 1.15 * sweep;
+    const startA = -Math.PI * 0.72;
+    const endA = startA + Math.PI * 1.32 * sweep;
 
-    // 弯月刀光主体路径
+    // 饱满弯月刀光主体路径
     ctx.beginPath();
     ctx.arc(0, 0, radius, startA, endA);
-    ctx.arc(4 * scale, 3 * scale, radius * 0.74, endA, startA, true);
+    ctx.arc(7 * scale, 5 * scale, radius * 0.64, endA, startA, true);
     ctx.closePath();
 
-    if (goldOutline) {
-      ctx.lineWidth = 3.2;
-      ctx.strokeStyle = '#fbbf24';
-      ctx.stroke();
-    }
+    // 刀光外层柔和辉光
+    ctx.lineWidth = goldOutline ? 5.2 : 3.0;
+    ctx.strokeStyle = goldOutline ? '#fbbf24' : color;
+    ctx.stroke();
 
     const grad = ctx.createLinearGradient(-radius, -radius, radius, radius);
     grad.addColorStop(0, secondaryColor);
     grad.addColorStop(0.55, color);
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    grad.addColorStop(1, secondaryColor);
     ctx.fillStyle = grad;
     ctx.fill();
+
+    // 内侧锐利高光刃线
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.94, startA + 0.08, endA - 0.04);
+    ctx.lineWidth = goldOutline ? 2.6 : 2.2;
+    ctx.strokeStyle = goldOutline ? '#fef08a' : '#ffffff';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
     ctx.restore();
   };
 
@@ -515,19 +556,47 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
       if (!ef.active || ef.delay > 0) continue;
       const u = clamp(ef.age / ef.life, 0, 1);
 
-      if (ef.kind === 'slash') {
+      if (ef.kind === 'strike_trail') {
+        // 从出击英雄飞向敌人的高亮轨迹线
+        const headU = clamp(u * 2.2, 0, 1);
+        const tailU = clamp(u * 2.2 - 0.65, 0, 1);
+        const hx = ef.x + (ef.tx - ef.x) * headU;
+        const hy = ef.y + (ef.ty - ef.y) * headU;
+        const tx = ef.x + (ef.tx - ef.x) * tailU;
+        const ty = ef.y + (ef.ty - ef.y) * tailU;
+        const alpha = (1 - u) * 0.85;
+
+        ctx.save();
+        ctx.globalAlpha = clamp(alpha, 0, 1);
+        ctx.lineCap = 'round';
+        if (ef.goldOutline) {
+          ctx.beginPath();
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(hx, hy);
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(hx, hy);
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = ef.color;
+        ctx.stroke();
+        ctx.restore();
+      } else if (ef.kind === 'slash') {
         drawCrescentSlash(ctx, ef.x, ef.y, ef.angle, ef.scale, u, ef.color, ef.secondaryColor, ef.goldOutline);
       } else if (ef.kind === 'dual_claw') {
-        // 双道暗红爪痕
-        drawCrescentSlash(ctx, ef.x - 10, ef.y - 7, ef.angle, ef.scale, u, '#991b1b', '#f87171', ef.goldOutline);
-        drawCrescentSlash(ctx, ef.x + 10, ef.y + 7, ef.angle + 0.14, ef.scale * 0.96, clamp(u * 1.08, 0, 1), '#dc2626', '#fca5a5', ef.goldOutline);
+        // 僵尸肉狂暴：双道暗红爪痕
+        drawCrescentSlash(ctx, ef.x - 13, ef.y - 9, ef.angle, ef.scale * 1.08, u, '#b91c1c', '#fca5a5', ef.goldOutline);
+        drawCrescentSlash(ctx, ef.x + 13, ef.y + 9, ef.angle + 0.16, ef.scale * 1.02, clamp(u * 1.08, 0, 1), '#dc2626', '#fecaca', ef.goldOutline);
       } else if (ef.kind === 'oil_wave') {
         // 老干妈女帝：底部向上翻涌半透明红油波浪
         const w = rt.width;
         const h = rt.height;
         const rise = 1 - Math.pow(1 - Math.min(1, u * 1.35), 2);
-        const crestY = h - rise * (h * 0.72);
-        const alpha = u < 0.7 ? 0.44 : 0.44 * (1 - (u - 0.7) / 0.3);
+        const crestY = h - rise * (h * 0.78);
+        const alpha = u < 0.7 ? 0.6 : 0.6 * (1 - (u - 0.7) / 0.3);
 
         ctx.save();
         ctx.globalAlpha = clamp(alpha, 0, 1);
@@ -536,22 +605,23 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
         const steps = 16;
         for (let s = 0; s <= steps; s++) {
           const px = (s / steps) * w;
-          const wave = Math.sin(s * 0.9 + u * 11) * 9 + Math.cos(s * 1.5 - u * 8) * 4;
+          const wave = Math.sin(s * 0.9 + u * 11) * 11 + Math.cos(s * 1.5 - u * 8) * 5;
           ctx.lineTo(px, crestY + wave);
         }
         ctx.lineTo(w, h);
         ctx.closePath();
 
-        const grad = ctx.createLinearGradient(0, crestY - 12, 0, h);
-        grad.addColorStop(0, '#f97316');
-        grad.addColorStop(0.25, '#dc2626');
+        const grad = ctx.createLinearGradient(0, crestY - 14, 0, h);
+        grad.addColorStop(0, '#fb923c');
+        grad.addColorStop(0.22, '#ef4444');
+        grad.addColorStop(0.65, '#b91c1c');
         grad.addColorStop(1, '#7f1d1d');
         ctx.fillStyle = grad;
         ctx.fill();
 
         // 波峰油光高光线
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = 'rgba(253, 186, 116, 0.85)';
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = 'rgba(254, 215, 170, 0.95)';
         ctx.stroke();
         ctx.restore();
       } else if (ef.kind === 'tear_ripple') {
@@ -559,26 +629,28 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
         const curX = ef.x + (ef.tx - ef.x) * u;
         const curY = ef.y + (ef.ty - ef.y) * u;
         const r = ef.radius + (ef.maxRadius - ef.radius) * (1 - Math.pow(1 - u, 2));
-        const alpha = (1 - u) * 0.72;
+        const alpha = (1 - u) * 0.88;
 
         ctx.save();
         ctx.globalAlpha = clamp(alpha, 0, 1);
         ctx.beginPath();
         ctx.arc(curX, curY, r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(192, 132, 252, 0.14)';
+        ctx.fill();
         ctx.strokeStyle = ef.color;
-        ctx.lineWidth = 3.5 * (1 - u * 0.5);
+        ctx.lineWidth = 5 * (1 - u * 0.45);
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(curX, curY, r * 0.72, 0, Math.PI * 2);
         ctx.strokeStyle = ef.secondaryColor;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 3;
         ctx.stroke();
         ctx.restore();
       } else if (ef.kind === 'cola_beam') {
         // 摇晃过的冰可乐：高压棕色碳酸气柱光束
-        const alpha = u < 0.2 ? u / 0.2 : 1 - (u - 0.2) / 0.8;
-        const width = (1 - u * 0.45) * 18;
+        const alpha = u < 0.18 ? 0.6 + (u / 0.18) * 0.4 : 1 - (u - 0.18) / 0.82;
+        const width = (1 - u * 0.4) * 26;
         const dx = ef.tx - ef.x;
         const dy = ef.ty - ef.y;
         const len = Math.hypot(dx, dy) || 1;
@@ -589,42 +661,47 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
         ctx.rotate(angle);
         ctx.globalAlpha = clamp(alpha, 0, 1);
 
-        // 外层棕色气柱
-        const grad = ctx.createLinearGradient(0, -width, 0, width);
+        const grad = ctx.createLinearGradient(0, -width * 0.6, 0, width * 0.6);
         grad.addColorStop(0, 'rgba(120, 53, 15, 0.15)');
-        grad.addColorStop(0.25, '#92400e');
-        grad.addColorStop(0.5, '#f59e0b');
-        grad.addColorStop(0.75, '#92400e');
+        grad.addColorStop(0.22, '#92400e');
+        grad.addColorStop(0.5, '#fbbf24');
+        grad.addColorStop(0.78, '#92400e');
         grad.addColorStop(1, 'rgba(120, 53, 15, 0.15)');
         ctx.fillStyle = grad;
         ctx.fillRect(0, -width * 0.5, len, width);
 
-        // 中央白色高压气泡核心
-        ctx.fillStyle = 'rgba(254, 243, 199, 0.88)';
-        ctx.fillRect(0, -width * 0.16, len, width * 0.32);
+        // 中央高压碳酸白芯
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.95)';
+        ctx.fillRect(0, -width * 0.18, len, width * 0.36);
         ctx.restore();
       } else if (ef.kind === 'poison_orb') {
         // 发芽土豆：抛物线飞行荧光绿毒球
         const inv = 1 - u;
-        const cx = (ef.x + ef.tx) * 0.5 + (ef.x < ef.tx ? -24 : 24);
-        const cy = Math.min(ef.y, ef.ty) - 52;
+        const cx = (ef.x + ef.tx) * 0.5 + (ef.x < ef.tx ? -28 : 28);
+        const cy = Math.min(ef.y, ef.ty) - 58;
         const px = inv * inv * ef.x + 2 * inv * u * cx + u * u * ef.tx;
         const py = inv * inv * ef.y + 2 * inv * u * cy + u * u * ef.ty;
-        const r = 6.5 * ef.scale;
+        const r = 8.5 * ef.scale;
 
         ctx.save();
-        // 拖尾
-        const prevU = Math.max(0, u - 0.12);
+        // 荧光尾迹
+        const prevU = Math.max(0, u - 0.18);
         const pinv = 1 - prevU;
         const tx = pinv * pinv * ef.x + 2 * pinv * prevU * cx + prevU * prevU * ef.tx;
         const ty = pinv * pinv * ef.y + 2 * pinv * prevU * cy + prevU * prevU * ef.ty;
         ctx.beginPath();
         ctx.moveTo(tx, ty);
         ctx.lineTo(px, py);
-        ctx.strokeStyle = 'rgba(163, 230, 53, 0.55)';
-        ctx.lineWidth = r * 1.1;
+        ctx.strokeStyle = 'rgba(163, 230, 53, 0.72)';
+        ctx.lineWidth = r * 1.25;
         ctx.lineCap = 'round';
         ctx.stroke();
+
+        // 毒球外发光
+        ctx.beginPath();
+        ctx.arc(px, py, r * 1.45, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(163, 230, 53, 0.32)';
+        ctx.fill();
 
         // 毒球本体
         ctx.beginPath();
@@ -636,18 +713,18 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.arc(px - r * 0.28, py - r * 0.28, r * 0.32, 0, Math.PI * 2);
-        ctx.fillStyle = '#ecfccb';
+        ctx.arc(px - r * 0.28, py - r * 0.28, r * 0.36, 0, Math.PI * 2);
+        ctx.fillStyle = '#f7fee7';
         ctx.fill();
         ctx.restore();
       } else if (ef.kind === 'ring') {
-        const r = ef.radius + (ef.maxRadius - ef.radius) * u;
+        const r = ef.radius + (ef.maxRadius - ef.radius) * (1 - Math.pow(1 - u, 2));
         ctx.save();
         ctx.globalAlpha = clamp(1 - u, 0, 1);
         ctx.beginPath();
         ctx.arc(ef.x, ef.y, r, 0, Math.PI * 2);
         ctx.strokeStyle = ef.color;
-        ctx.lineWidth = 3 * (1 - u * 0.5);
+        ctx.lineWidth = 4 * (1 - u * 0.5);
         ctx.stroke();
         ctx.restore();
       }
@@ -671,78 +748,98 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
         const s = p.size;
         ctx.beginPath();
         ctx.moveTo(0, -s);
-        ctx.lineTo(s * 0.9, s * 0.75);
-        ctx.lineTo(-s * 0.85, s * 0.55);
+        ctx.lineTo(s * 0.95, s * 0.8);
+        ctx.lineTo(-s * 0.88, s * 0.58);
         ctx.closePath();
         ctx.fillStyle = p.color;
         ctx.fill();
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = '#92400e';
         ctx.stroke();
       } else if (p.kind === 'yolk') {
         // 临期鸡蛋：金黄蛋液飞溅
         ctx.translate(p.x, p.y);
         ctx.rotate(Math.atan2(p.vy, p.vx));
         ctx.beginPath();
-        ctx.ellipse(0, 0, p.size * 1.35, p.size * 0.85, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, p.size * 1.4, p.size * 0.95, 0, 0, Math.PI * 2);
         ctx.fillStyle = '#facc15';
         ctx.fill();
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#b45309';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(-p.size * 0.35, -p.size * 0.25, p.size * 0.32, 0, Math.PI * 2);
+        ctx.fillStyle = '#fef9c3';
+        ctx.fill();
+      } else if (p.kind === 'hitSpark') {
+        // 命中高光飞溅星芒短线
+        ctx.translate(p.x, p.y);
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        const len = p.size * (1 - u * 0.4);
+        ctx.beginPath();
+        ctx.moveTo(-len, 0);
+        ctx.lineTo(len, 0);
+        ctx.lineWidth = 2.6 * (1 - u * 0.5);
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = p.color;
         ctx.stroke();
       } else if (p.kind === 'steam') {
         // 血红蒸汽粒子
         const r = p.size + (p.endSize - p.size) * u;
-        ctx.globalAlpha = clamp((1 - u) * 0.45, 0, 1);
+        ctx.globalAlpha = clamp((1 - u) * 0.58, 0, 1);
         ctx.beginPath();
         ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
       } else if (p.kind === 'spark' || p.kind === 'dust') {
+        const r = p.size * (1 - u * 0.3);
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (1 - u * 0.35), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, r * 1.7, 0, Math.PI * 2);
+        ctx.fillStyle = p.kind === 'dust' ? 'rgba(253, 224, 71, 0.28)' : 'rgba(251, 146, 60, 0.32)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
       } else if (p.kind === 'lifesteal') {
         // 翠绿吸血光点
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * 1.5, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.32)';
+        ctx.arc(p.x, p.y, p.size * 1.9, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.38)';
         ctx.fill();
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = '#34d399';
+        ctx.fillStyle = '#6ee7b7';
         ctx.fill();
       } else if (p.kind === 'bubble' || p.kind === 'foam') {
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * (p.kind === 'foam' ? 1 - u * 0.25 : 1), 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.size * (p.kind === 'foam' ? 1 - u * 0.2 : 1), 0, Math.PI * 2);
         ctx.fillStyle = p.color;
         ctx.fill();
         if (p.strokeColor) {
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = 1.5;
           ctx.strokeStyle = p.strokeColor;
           ctx.stroke();
         }
       } else if (p.kind === 'poisonBubble') {
         // 膨胀破裂的紫色毒气泡
         const r = p.size + (p.endSize - p.size) * u;
-        if (u > 0.82) {
-          // 破裂瞬间的放射短线
-          ctx.strokeStyle = p.strokeColor || '#e9d5ff';
-          ctx.lineWidth = 1.5;
-          for (let k = 0; k < 5; k++) {
-            const a = (k / 5) * Math.PI * 2;
+        if (u > 0.8) {
+          ctx.strokeStyle = p.strokeColor || '#f3e8ff';
+          ctx.lineWidth = 2;
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
             ctx.beginPath();
-            ctx.moveTo(p.x + Math.cos(a) * r * 0.7, p.y + Math.sin(a) * r * 0.7);
-            ctx.lineTo(p.x + Math.cos(a) * r * 1.25, p.y + Math.sin(a) * r * 1.25);
+            ctx.moveTo(p.x + Math.cos(a) * r * 0.65, p.y + Math.sin(a) * r * 0.65);
+            ctx.lineTo(p.x + Math.cos(a) * r * 1.35, p.y + Math.sin(a) * r * 1.35);
             ctx.stroke();
           }
         } else {
           ctx.beginPath();
           ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(168, 85, 247, 0.38)';
+          ctx.fillStyle = 'rgba(168, 85, 247, 0.45)';
           ctx.fill();
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = 2.2;
           ctx.strokeStyle = p.color;
           ctx.stroke();
         }
@@ -751,10 +848,10 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
         ctx.translate(p.x, p.y);
         ctx.rotate(p.angle);
         ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size, -p.size * 0.42, p.size * 2, p.size * 0.84);
+        ctx.fillRect(-p.size, -p.size * 0.46, p.size * 2, p.size * 0.92);
         ctx.strokeStyle = '#dcfce7';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(-p.size, -p.size * 0.42, p.size * 2, p.size * 0.84);
+        ctx.lineWidth = 1.3;
+        ctx.strokeRect(-p.size, -p.size * 0.46, p.size * 2, p.size * 0.92);
       } else {
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
@@ -769,14 +866,14 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
   const drawStunStars = (rt, ctx) => {
     if (!rt.ambient.stunActive || !rt.ambient.enemyHeadPos) return;
     const { x, y } = rt.ambient.enemyHeadPos;
-    const t = rt.ambientClock * 4.2;
+    const t = rt.ambientClock * 4.4;
 
     ctx.save();
     for (let i = 0; i < 3; i++) {
       const a = t + (i * Math.PI * 2) / 3;
-      const sx = x + Math.cos(a) * 26;
-      const sy = y + Math.sin(a) * 7;
-      const r = 4.2 + Math.sin(a) * 1.2;
+      const sx = x + Math.cos(a) * 30;
+      const sy = y + Math.sin(a) * 8;
+      const r = 5.8 + Math.sin(a) * 1.5;
 
       ctx.save();
       ctx.translate(sx, sy);
@@ -792,7 +889,7 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
       ctx.closePath();
       ctx.fillStyle = '#fde047';
       ctx.fill();
-      ctx.lineWidth = 1;
+      ctx.lineWidth = 1.2;
       ctx.strokeStyle = '#b45309';
       ctx.stroke();
       ctx.restore();
@@ -810,7 +907,7 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
       const f = rt.floaters[i];
       if (!f.active) continue;
       const u = clamp(f.age / f.life, 0, 1);
-      const lift = f.type === 'ult' ? 38 : 46;
+      const lift = f.type === 'ult' ? 40 : 48;
       const curY = f.y - lift * (1 - Math.pow(1 - u, 2));
       const curX = f.x + f.vx * u;
       const alpha = u < 0.7 ? 1 : 1 - (u - 0.7) / 0.3;
@@ -822,15 +919,15 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
       if (f.type === 'crit') {
         // 暴击：放大 1.45 倍、金红渐变、先弹大后回缩曲线
         const popScale = u < 0.16
-          ? 0.75 + (u / 0.16) * 0.78 // 0.75 -> 1.53
+          ? 0.75 + (u / 0.16) * 0.78
           : u < 0.34
-          ? 1.53 - ((u - 0.16) / 0.18) * 0.53 // 1.53 -> 1.0
+          ? 1.53 - ((u - 0.16) / 0.18) * 0.53
           : 1.0;
         ctx.scale(popScale, popScale);
-        const fontSize = Math.round(13 * 1.45); // ~19px
+        const fontSize = Math.round(13 * 1.45);
         ctx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`;
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.lineWidth = 3.6;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.94)';
         ctx.strokeText(f.text, 0, 0);
 
         const grad = ctx.createLinearGradient(0, -fontSize * 0.5, 0, fontSize * 0.5);
@@ -908,22 +1005,31 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
 
       switch (type) {
         case 'egg_tap': {
-          // 4~6 片白色三角形碎蛋壳 + 1 滴金黄蛋液飞溅
+          // 点击落点处瞬时白金冲击波环 + 4~6 片旋转白色三角碎蛋壳 + 1 滴金黄蛋液飞溅
+          const ring = allocEffect(rt);
+          ring.kind = 'ring';
+          ring.x = tx;
+          ring.y = ty;
+          ring.radius = 6;
+          ring.maxRadius = 36;
+          ring.life = 0.22;
+          ring.color = '#fde047';
+
           const shellCount = 4 + Math.floor(Math.random() * 3);
           for (let i = 0; i < shellCount; i++) {
             const p = allocParticle(rt);
-            const a = -Math.PI * 0.85 + Math.random() * Math.PI * 0.7 + (Math.random() - 0.5) * 0.9;
-            const spd = 75 + Math.random() * 95;
+            const a = -Math.PI * 0.9 + (i / shellCount) * Math.PI * 1.1 + (Math.random() - 0.5) * 0.5;
+            const spd = 85 + Math.random() * 105;
             p.kind = 'triangle';
-            p.x = tx + (Math.random() - 0.5) * 8;
-            p.y = ty + (Math.random() - 0.5) * 8;
+            p.x = tx + (Math.random() - 0.5) * 10;
+            p.y = ty + (Math.random() - 0.5) * 10;
             p.vx = Math.cos(a) * spd;
-            p.vy = Math.sin(a) * spd - 35;
-            p.g = 420;
-            p.size = 4.2 + Math.random() * 2.8;
+            p.vy = Math.sin(a) * spd - 45;
+            p.g = 430;
+            p.size = 7 + Math.random() * 4;
             p.angle = Math.random() * Math.PI * 2;
-            p.vAngle = (Math.random() - 0.5) * 14;
-            p.life = 0.42 + Math.random() * 0.18;
+            p.vAngle = (Math.random() - 0.5) * 16;
+            p.life = 0.48 + Math.random() * 0.18;
             p.color = i % 2 === 0 ? '#ffffff' : '#fef3c7';
           }
           // 1 滴金黄蛋液
@@ -932,40 +1038,41 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
           yolk.kind = 'yolk';
           yolk.x = tx;
           yolk.y = ty;
-          yolk.vx = Math.cos(ya) * (65 + Math.random() * 45);
-          yolk.vy = Math.sin(ya) * (85 + Math.random() * 40) - 20;
-          yolk.g = 380;
-          yolk.size = 4.5;
-          yolk.life = 0.46;
+          yolk.vx = Math.cos(ya) * (75 + Math.random() * 45);
+          yolk.vy = Math.sin(ya) * (95 + Math.random() * 40) - 25;
+          yolk.g = 360;
+          yolk.size = 7.2;
+          yolk.life = 0.54;
           break;
         }
 
         case 'zombie_slash': {
+          spawnStrikeTrail(rt, fx, fy, tx, ty, '#38bdf8', goldOutline);
           const ef = allocEffect(rt);
           ef.kind = 'slash';
-          ef.x = tx + (Math.random() - 0.5) * 14;
+          ef.x = tx + (Math.random() - 0.5) * 12;
           ef.y = ty + (Math.random() - 0.5) * 10;
-          ef.angle = -Math.PI * 0.25 + (Math.random() - 0.5) * 0.3;
-          ef.scale = options.heavy ? 1.35 : 1.0;
-          ef.life = options.heavy ? 0.34 : 0.26;
+          ef.angle = -Math.PI * 0.25 + (Math.random() - 0.5) * 0.28;
+          ef.scale = options.heavy ? 1.38 : 1.08;
+          ef.life = options.heavy ? 0.42 : 0.34;
           ef.color = '#38bdf8';
           ef.secondaryColor = '#e0f2fe';
           ef.goldOutline = goldOutline;
+          spawnHitSparks(rt, tx, ty, '#7dd3fc', options.heavy ? 6 : 4);
           break;
         }
 
         case 'zombie_berserk': {
-          // 触发解冻狂暴瞬间爆发血红蒸汽
-          for (let i = 0; i < 8; i++) {
+          for (let i = 0; i < 10; i++) {
             const p = allocParticle(rt);
             p.kind = 'steam';
-            p.x = fx + (Math.random() - 0.5) * 20;
-            p.y = fy + (Math.random() - 0.5) * 12;
-            p.vx = (Math.random() - 0.5) * 42;
-            p.vy = -(35 + Math.random() * 45);
-            p.size = 5;
-            p.endSize = 14;
-            p.life = 0.55 + Math.random() * 0.2;
+            p.x = fx + (Math.random() - 0.5) * 24;
+            p.y = fy + (Math.random() - 0.5) * 14;
+            p.vx = (Math.random() - 0.5) * 48;
+            p.vy = -(40 + Math.random() * 52);
+            p.size = 6.5;
+            p.endSize = 17;
+            p.life = 0.62 + Math.random() * 0.22;
             p.color = i % 2 === 0 ? '#dc2626' : '#f87171';
           }
           break;
@@ -973,14 +1080,16 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
 
         case 'zombie_berserk_slash': {
           // 狂暴升级：双道暗红爪痕 + 2~3 颗翠绿吸血光点弧线飞回僵尸肉
+          spawnStrikeTrail(rt, fx, fy, tx, ty, '#ef4444', goldOutline);
           const ef = allocEffect(rt);
           ef.kind = 'dual_claw';
           ef.x = tx;
           ef.y = ty;
           ef.angle = -Math.PI * 0.22 + (Math.random() - 0.5) * 0.25;
-          ef.scale = options.heavy ? 1.35 : 1.08;
-          ef.life = 0.32;
+          ef.scale = options.heavy ? 1.38 : 1.14;
+          ef.life = 0.4;
           ef.goldOutline = goldOutline;
+          spawnHitSparks(rt, tx, ty, '#f87171', 5);
 
           const orbCount = 2 + (Math.random() < 0.5 ? 1 : 0);
           for (let i = 0; i < orbCount; i++) {
@@ -992,36 +1101,34 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
             p.tx = fx;
             p.ty = fy;
             const side = i % 2 === 0 ? -1 : 1;
-            p.cx = (p.sx + p.tx) * 0.5 + side * (36 + Math.random() * 26);
-            p.cy = (p.sy + p.ty) * 0.5 - 12;
-            p.size = 3.6;
-            p.life = 0.42 + i * 0.06;
+            p.cx = (p.sx + p.tx) * 0.5 + side * (42 + Math.random() * 28);
+            p.cy = (p.sy + p.ty) * 0.5 - 14;
+            p.size = 5.2;
+            p.life = 0.48 + i * 0.07;
           }
           break;
         }
 
         case 'laoganma_ult': {
-          // 底部向上翻涌半透明红油波浪 + 敌方位置火星爆发
           const wave = allocEffect(rt);
           wave.kind = 'oil_wave';
-          wave.life = 0.68;
+          wave.life = 0.78;
 
-          for (let i = 0; i < 10; i++) {
+          for (let i = 0; i < 12; i++) {
             const p = allocParticle(rt);
             p.kind = 'spark';
-            p.x = tx + (Math.random() - 0.5) * 46;
-            p.y = ty + 14 + (Math.random() - 0.5) * 18;
-            p.vx = (Math.random() - 0.5) * 40;
-            p.vy = -(55 + Math.random() * 65);
-            p.size = 2.4 + Math.random() * 2.4;
-            p.life = 0.5 + Math.random() * 0.25;
+            p.x = tx + (Math.random() - 0.5) * 56;
+            p.y = ty + 14 + (Math.random() - 0.5) * 20;
+            p.vx = (Math.random() - 0.5) * 48;
+            p.vy = -(64 + Math.random() * 72);
+            p.size = 3.4 + Math.random() * 2.6;
+            p.life = 0.56 + Math.random() * 0.25;
             p.color = i % 2 === 0 ? '#fb923c' : '#ef4444';
           }
           break;
         }
 
         case 'onion_ult': {
-          // 从洋葱向敌方扩散 2 道淡紫/黄绿半透明同心圆催泪波纹
           for (let i = 0; i < 2; i++) {
             const ef = allocEffect(rt);
             ef.kind = 'tear_ripple';
@@ -1029,18 +1136,17 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
             ef.y = fy;
             ef.tx = tx;
             ef.ty = ty;
-            ef.radius = 10;
-            ef.maxRadius = 64;
-            ef.life = 0.48;
-            ef.delay = i * 0.11;
+            ef.radius = 12;
+            ef.maxRadius = 82;
+            ef.life = 0.56;
+            ef.delay = i * 0.12;
             ef.color = i === 0 ? '#c084fc' : '#bef264';
-            ef.secondaryColor = i === 0 ? '#bef264' : '#d8b4fe';
+            ef.secondaryColor = i === 0 ? '#bef264' : '#e9d5ff';
           }
           break;
         }
 
         case 'onion_death': {
-          // 阵亡被动：原地炸开更大范围催泪波纹
           for (let i = 0; i < 3; i++) {
             const ef = allocEffect(rt);
             ef.kind = 'tear_ripple';
@@ -1048,9 +1154,9 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
             ef.y = fy;
             ef.tx = fx;
             ef.ty = fy;
-            ef.radius = 12;
-            ef.maxRadius = 115;
-            ef.life = 0.58;
+            ef.radius = 14;
+            ef.maxRadius = 140;
+            ef.life = 0.65;
             ef.delay = i * 0.08;
             ef.color = i % 2 === 0 ? '#c084fc' : '#bef264';
             ef.secondaryColor = '#e9d5ff';
@@ -1059,65 +1165,71 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
         }
 
         case 'cola_bubble': {
-          for (let i = 0; i < 2; i++) {
+          for (let i = 0; i < 3; i++) {
             const p = allocParticle(rt);
             p.kind = 'bubble';
-            p.x = fx + (Math.random() - 0.5) * 20;
-            p.y = fy - 4;
-            p.vx = (Math.random() - 0.5) * 14;
-            p.vy = -(24 + Math.random() * 20);
-            p.size = 2.6 + Math.random() * 2;
-            p.life = 0.48;
+            p.x = fx + (Math.random() - 0.5) * 22;
+            p.y = fy - 6;
+            p.vx = (Math.random() - 0.5) * 16;
+            p.vy = -(30 + Math.random() * 24);
+            p.size = 3.8 + Math.random() * 2.5;
+            p.life = 0.54;
             p.color = '#92400e';
-            p.strokeColor = '#fcd34d';
+            p.strokeColor = '#fde68a';
           }
           break;
         }
 
         case 'cola_ult': {
-          // 高压棕色碳酸气柱光束 + 命中点白色泡沫圆粒 + 50ms 顿帧
           const beam = allocEffect(rt);
           beam.kind = 'cola_beam';
           beam.x = fx;
-          beam.y = fy - 8;
+          beam.y = fy - 10;
           beam.tx = tx;
           beam.ty = ty;
-          beam.life = 0.34;
+          beam.life = 0.42;
 
-          for (let i = 0; i < 12; i++) {
+          const impactRing = allocEffect(rt);
+          impactRing.kind = 'ring';
+          impactRing.x = tx;
+          impactRing.y = ty;
+          impactRing.radius = 10;
+          impactRing.maxRadius = 52;
+          impactRing.life = 0.34;
+          impactRing.color = '#fef3c7';
+
+          for (let i = 0; i < 14; i++) {
             const p = allocParticle(rt);
             const a = Math.random() * Math.PI * 2;
-            const spd = 45 + Math.random() * 95;
+            const spd = 55 + Math.random() * 110;
             p.kind = 'foam';
-            p.x = tx + (Math.random() - 0.5) * 10;
-            p.y = ty + (Math.random() - 0.5) * 10;
+            p.x = tx + (Math.random() - 0.5) * 12;
+            p.y = ty + (Math.random() - 0.5) * 12;
             p.vx = Math.cos(a) * spd;
-            p.vy = Math.sin(a) * spd - 20;
+            p.vy = Math.sin(a) * spd - 24;
             p.g = 110;
-            p.size = 3.2 + Math.random() * 4.5;
-            p.life = 0.42 + Math.random() * 0.2;
+            p.size = 4.8 + Math.random() * 5.2;
+            p.life = 0.48 + Math.random() * 0.22;
             p.color = '#ffffff';
-            p.strokeColor = '#e2e8f0';
+            p.strokeColor = '#cbd5e1';
           }
           rt.hitStopRemaining = 0.05;
           break;
         }
 
         case 'potato_poison': {
-          // 抛物线飞行荧光绿毒球，命中后自动爆出 3~4 个膨胀破裂的紫色毒气泡
           const orb = allocEffect(rt);
           orb.kind = 'poison_orb';
           orb.x = fx;
-          orb.y = fy - 6;
+          orb.y = fy - 8;
           orb.tx = tx;
           orb.ty = ty;
-          orb.scale = options.heavy ? 1.25 : 1.0;
-          orb.life = 0.28;
+          orb.scale = options.heavy ? 1.3 : 1.05;
+          orb.life = 0.34;
           break;
         }
 
         case 'scallion_sacrifice': {
-          // 8~10 段绿色葱花抛物线散落向存活队友，并触发金色增益光环
           const targets = Array.isArray(options.targets) && options.targets.length > 0
             ? options.targets
             : [{ x: rt.width * 0.5, y: rt.height * 0.86 }];
@@ -1127,43 +1239,44 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
             const p = allocParticle(rt);
             p.kind = 'scallion';
             p.curved = true;
-            p.sx = fx + (Math.random() - 0.5) * 10;
+            p.sx = fx + (Math.random() - 0.5) * 12;
             p.sy = fy;
             p.tx = target.x + (Math.random() - 0.5) * 12;
             p.ty = target.y;
             p.cx = (p.sx + p.tx) * 0.5;
-            p.cy = Math.min(p.sy, p.ty) - (38 + Math.random() * 34);
-            p.size = 4.2;
+            p.cy = Math.min(p.sy, p.ty) - (46 + Math.random() * 36);
+            p.size = 6.2;
             p.angle = Math.random() * Math.PI;
-            p.vAngle = (Math.random() - 0.5) * 14;
-            p.life = 0.36 + Math.random() * 0.14;
+            p.vAngle = (Math.random() - 0.5) * 16;
+            p.life = 0.42 + Math.random() * 0.16;
             p.color = i % 2 === 0 ? '#22c55e' : '#4ade80';
-            // 每个队友由第一片落下的葱花触发金色光环
             if (i < targets.length) p.onArrive = 'gold_ring';
           }
           break;
         }
 
         case 'yogurt_ult': {
+          spawnStrikeTrail(rt, fx, fy, tx, ty, '#38bdf8', goldOutline);
           const ef = allocEffect(rt);
           ef.kind = 'slash';
           ef.x = tx;
           ef.y = ty;
           ef.angle = -Math.PI * 0.3;
-          ef.scale = 1.1;
-          ef.life = 0.28;
+          ef.scale = 1.18;
+          ef.life = 0.36;
           ef.color = '#38bdf8';
           ef.secondaryColor = '#f0f9ff';
           ef.goldOutline = goldOutline;
+          spawnHitSparks(rt, tx, ty, '#7dd3fc', 5);
           const targets = Array.isArray(options.targets) ? options.targets : [];
           targets.forEach((pos) => {
             const ring = allocEffect(rt);
             ring.kind = 'ring';
             ring.x = pos.x;
             ring.y = pos.y;
-            ring.radius = 6;
-            ring.maxRadius = 26;
-            ring.life = 0.42;
+            ring.radius = 8;
+            ring.maxRadius = 32;
+            ring.life = 0.48;
             ring.color = '#34d399';
           });
           break;
@@ -1171,16 +1284,19 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
 
         case 'normal_slash':
         default: {
+          const slashColor = options.color || '#38bdf8';
+          spawnStrikeTrail(rt, fx, fy, tx, ty, slashColor, goldOutline);
           const ef = allocEffect(rt);
           ef.kind = 'slash';
-          ef.x = tx + (Math.random() - 0.5) * 16;
+          ef.x = tx + (Math.random() - 0.5) * 14;
           ef.y = ty + (Math.random() - 0.5) * 12;
-          ef.angle = (Math.random() < 0.5 ? -0.55 : 0.45) + (Math.random() - 0.5) * 0.35;
-          ef.scale = options.heavy ? 1.25 : 0.88;
-          ef.life = 0.22;
-          ef.color = options.color || '#f8fafc';
+          ef.angle = (Math.random() < 0.5 ? -0.58 : 0.48) + (Math.random() - 0.5) * 0.32;
+          ef.scale = options.heavy ? 1.32 : 1.02;
+          ef.life = options.heavy ? 0.4 : 0.32;
+          ef.color = slashColor;
           ef.secondaryColor = '#ffffff';
           ef.goldOutline = goldOutline;
+          spawnHitSparks(rt, tx, ty, slashColor, options.heavy ? 6 : 4);
           break;
         }
       }
