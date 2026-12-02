@@ -1282,6 +1282,71 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
           break;
         }
 
+        case 'enemy_freeze': {
+          // ❄️ 极寒冰封：从敌方射向我方英雄的寒冰束 + 冰晶霜环 + 碎冰渣
+          spawnStrikeTrail(rt, fx, fy, tx, ty, '#38bdf8', false);
+          for (let i = 0; i < 2; i++) {
+            const ring = allocEffect(rt);
+            ring.kind = 'ring';
+            ring.x = tx;
+            ring.y = ty;
+            ring.delay = i * 0.08;
+            ring.radius = 6;
+            ring.maxRadius = 34 + i * 8;
+            ring.life = 0.45;
+            ring.color = i === 0 ? '#7dd3fc' : '#e0f2fe';
+          }
+          for (let i = 0; i < 7; i++) {
+            const p = allocParticle(rt);
+            const a = Math.random() * Math.PI * 2;
+            const spd = 40 + Math.random() * 65;
+            p.kind = 'triangle';
+            p.x = tx + (Math.random() - 0.5) * 14;
+            p.y = ty + (Math.random() - 0.5) * 14;
+            p.vx = Math.cos(a) * spd;
+            p.vy = Math.sin(a) * spd - 20;
+            p.g = 220;
+            p.size = 4.5 + Math.random() * 3;
+            p.angle = Math.random() * Math.PI * 2;
+            p.vAngle = (Math.random() - 0.5) * 12;
+            p.life = 0.48;
+            p.color = i % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+          }
+          break;
+        }
+
+        case 'enemy_regen': {
+          // 💚 油腻再生：敌方绿色脉冲环 + 上升回血光泡
+          const ring = allocEffect(rt);
+          ring.kind = 'ring';
+          ring.x = tx;
+          ring.y = ty;
+          ring.radius = 12;
+          ring.maxRadius = 48;
+          ring.life = 0.46;
+          ring.color = '#34d399';
+          for (let i = 0; i < 6; i++) {
+            const p = allocParticle(rt);
+            p.kind = 'bubble';
+            p.x = tx + (Math.random() - 0.5) * 44;
+            p.y = ty + 14 + (Math.random() - 0.5) * 14;
+            p.vx = (Math.random() - 0.5) * 16;
+            p.vy = -(36 + Math.random() * 34);
+            p.size = 3.5 + Math.random() * 2.5;
+            p.life = 0.52;
+            p.color = 'rgba(52, 211, 153, 0.55)';
+            p.strokeColor = '#a7f3d0';
+          }
+          break;
+        }
+
+        case 'enemy_spicy': {
+          // 🔥 辛辣反呛：敌方辣油火星飞溅至受击我方角色
+          spawnStrikeTrail(rt, fx, fy, tx, ty, '#f97316', false);
+          spawnHitSparks(rt, tx, ty, '#fb923c', 5);
+          break;
+        }
+
         case 'normal_slash':
         default: {
           const slashColor = options.color || '#38bdf8';

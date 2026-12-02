@@ -1,5 +1,6 @@
 import { HEROES, RARITY_STYLES } from '../data/heroes.js';
 import { ZONES } from '../data/stages.js';
+import { getMainMonsterForStage, getTowerMonsterForFloor } from '../data/monsters.js';
 
 // ============================================================================
 // 通用格式化与日期工具
@@ -41,9 +42,13 @@ export const FORMULAS = {
     const isBoss = subStage === 10;
     const isMiniBoss = subStage === 5;
     const zone = ZONES[zoneIdx];
-    const baseName = isBoss ? zone.boss : zone.mobs[(stage - 1) % zone.mobs.length];
-    const name = isMiniBoss ? `精英·${baseName}` : baseName;
-    return { zone, zoneIdx, subStage, isBoss, isMiniBoss, name };
+    const monster = getMainMonsterForStage(stage);
+    const name = monster.displayName;
+    return { zone, zoneIdx, subStage, isBoss, isMiniBoss, name, monster };
+  },
+  getTowerInfo(floor) {
+    const monster = getTowerMonsterForFloor(floor);
+    return { floor, isBoss: monster.isBoss, name: monster.displayName, monster };
   },
 
   // 分段平滑怪物血量：1-50(1.075) / 51-200(1.085) / 201-500(1.065) / 501+(1.045)

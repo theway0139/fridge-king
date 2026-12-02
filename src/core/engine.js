@@ -5,9 +5,13 @@ import { FORMULAS, formatNum } from './formulas.js';
 import { defaultEquip } from './saveManager.js';
 
 // ============================================================================
-// 战败智能诊断生成（减少卡关挫败感，引导极限单核与献祭流）
+// 战败智能诊断生成（减少卡关挫败感，引导极限单核、献祭流与特性克制）
 // ============================================================================
-export const buildBossFailHint = (save, reason = 'timeout') => {
+export const buildBossFailHint = (save, reason = 'timeout', monsterTrait = null) => {
+  if (monsterTrait?.counterTip) {
+    return `💡 Boss特性【${monsterTrait.icon}${monsterTrait.name}】：${monsterTrait.counterTip}`;
+  }
+
   const highLvHeroes = Object.entries(save.heroes || {})
     .filter(([, h]) => h && h.unlocked && (h.level || 1) >= 15);
   const hasSacrifice = save.team.includes('half_onion') || save.team.includes('withered_scallion');
@@ -42,6 +46,7 @@ export const buildBossFailHint = (save, reason = 'timeout') => {
 export class BattleEngine {
   constructor(initialStage = 1) {
     const hp = FORMULAS.getEnemyHp(initialStage);
+    const stageInfo = FORMULAS.getStageInfo(initialStage);
     this.mode = 'main'; // 'main' | 'tower' | 'dailyBoss'
     this.state = {
       enemyHp: hp,
@@ -50,7 +55,7 @@ export class BattleEngine {
       dailyDamage: 0,
       microwaveEnergy: 40,
       microwaveActive: 0,
-      heroStates: {}, // { [id]: { hp, maxHp, atb, energy, alive, berserked, colaStacks } }
+      heroStates: {}, // { [id]: { hp, maxHp, atb, energy, alive, berserked, colaStacks, frozen } }
       debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 },
       burnDmg: 0,
       poisonCap: 0,
@@ -58,6 +63,8 @@ export class BattleEngine {
       vulnBonus: 0.25,
       scallionBuff: false, // 干瘪小葱阵亡永久光环
       scallionLv: 1,
+      monsterTrait: stageInfo.monster?.trait || null,
+      traitTimer: 0,
       enemyAtb: 0,
       tickCount: 0,
       lungingHero: null,
@@ -79,6 +86,7 @@ export class BattleEngine {
       microwaveActive: this.state.microwaveActive,
       heroStates: heroStatesCopy,
       debuffs: { ...this.state.debuffs },
+      monsterTrait: this.state.monsterTrait,
       teamDeadBuff: this.state.scallionBuff,
       lungingHero: this.state.lungingHero,
     };
@@ -101,12 +109,14 @@ export class BattleEngine {
         alive: true,
         berserked: false,
         colaStacks: 0,
+        frozen: 0,
       };
     });
     this.state.heroStates = states;
     this.state.scallionBuff = false;
     this.state.scallionLv = save.heroes?.withered_scallion?.level || 1;
     this.state.enemyAtb = 0;
+    this.state.traitTimer = 0;
   }
 
   // 切换战斗模式
@@ -117,24 +127,30 @@ export class BattleEngine {
     eng.dailyDamage = 0;
     eng.defDownRatio = 0.4;
     eng.vulnBonus = 0.25;
+    eng.traitTimer = 0;
     this.resetHeroBattleStates(save);
 
     if (mode === 'main') {
       const st = customStageOrFloor ?? save.stage;
       const hp = FORMULAS.getEnemyHp(st);
+      const info = FORMULAS.getStageInfo(st);
       eng.enemyHp = hp;
       eng.enemyMaxHp = hp;
       eng.timer = 30;
+      eng.monsterTrait = info.monster?.trait || null;
     } else if (mode === 'tower') {
       const fl = customStageOrFloor ?? save.towerFloor;
       const hp = FORMULAS.getTowerEnemyHp(fl);
+      const tInfo = FORMULAS.getTowerInfo(fl);
       eng.enemyHp = hp;
       eng.enemyMaxHp = hp;
       eng.timer = 45;
+      eng.monsterTrait = tInfo.monster?.trait || null;
     } else if (mode === 'dailyBoss') {
       eng.enemyHp = 999999999999;
       eng.enemyMaxHp = 999999999999;
       eng.timer = 30;
+      eng.monsterTrait = null;
     }
 
     if (emit) emit({ type: 'modeChange', mode });
@@ -241,11 +257,14 @@ export class BattleEngine {
       }));
 
       const nextHp = FORMULAS.getEnemyHp(nextStage);
+      const nextInfo = FORMULAS.getStageInfo(nextStage);
       const eng = this.state;
       eng.enemyHp = nextHp;
       eng.enemyMaxHp = nextHp;
       eng.timer = 30;
       eng.debuffs = { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 };
+      eng.monsterTrait = nextInfo.monster?.trait || null;
+      eng.traitTimer = 0;
       this.resetHeroBattleStates({ ...save, stage: nextStage });
 
       if (dropGlass > 0) hooks.onEvent({ type: 'floater', text: '掉落 玻璃保鲜盒!', floaterType: 'ult' });
@@ -274,6 +293,8 @@ export class BattleEngine {
       ? FORMULAS.getEnemyDef(save.stage) * 0.8
       : FORMULAS.getEnemyDef(save.stage);
 
+    // 特性：🛡️ 硬壳高防（防御力 +60%）
+    if (eng.monsterTrait?.id === 'armor') def *= 1.6;
     if (eng.debuffs.defDown > 0) def *= (1 - (eng.defDownRatio || 0.4));
 
     const dmgMult = 1 + (eng.debuffs.vuln > 0 ? (eng.vulnBonus || 0.25) : 0);
@@ -340,7 +361,7 @@ export class BattleEngine {
   // Boss 战败统一处理（退回刷小怪 + 智能诊断引导）
   handleMainBossFailure(save, hooks, reason) {
     const fallback = Math.max(1, save.stage - 1);
-    const tip = buildBossFailHint(save, reason);
+    const tip = buildBossFailHint(save, reason, this.state.monsterTrait);
     hooks.onSaveUpdate((prev) => ({ ...prev, stage: fallback, bossFailed: true }));
     this.startBattleMode('main', save, fallback, hooks.onEvent);
     hooks.onEvent({
@@ -358,10 +379,13 @@ export class BattleEngine {
     eng.tickCount += 1;
     const dt = 0.1;
 
-    // 1. 状态衰减
+    // 1. 状态衰减（含我方冰冻时间衰减）
     if (eng.microwaveActive > 0) eng.microwaveActive = Math.max(0, eng.microwaveActive - dt);
     ['burn', 'poison', 'defDown', 'stun', 'vuln'].forEach((k) => {
       if (eng.debuffs[k] > 0) eng.debuffs[k] = Math.max(0, eng.debuffs[k] - dt);
+    });
+    Object.values(eng.heroStates).forEach((st) => {
+      if (st && st.frozen > 0) st.frozen = Math.max(0, st.frozen - dt);
     });
 
     // 2. 倒计时逻辑
@@ -409,9 +433,41 @@ export class BattleEngine {
       }
     }
 
-    // 4. 敌人反击（每 2.2 秒攻击一名存活英雄，触发僵尸肉防秒杀锁血狂暴 / 洋葱1级完整献祭 / 小葱1级完整献祭）
+    // 3.5 怪物周期性特性技能（💚油腻再生 / ❄️极寒冰封，眩晕期间读条暂停）
+    if (mode !== 'dailyBoss' && eng.enemyHp > 0 && eng.debuffs.stun <= 0 && eng.monsterTrait) {
+      const traitId = eng.monsterTrait.id;
+      if (traitId === 'regen') {
+        eng.traitTimer += dt;
+        if (eng.traitTimer >= 5.0) {
+          eng.traitTimer = 0;
+          if (eng.enemyHp < eng.enemyMaxHp) {
+            const heal = Math.max(1, Math.floor(eng.enemyMaxHp * 0.04));
+            eng.enemyHp = Math.min(eng.enemyMaxHp, eng.enemyHp + heal);
+            hooks.onEvent({ type: 'vfx', vfxType: 'enemy_regen' });
+            hooks.onEvent({ type: 'floater', text: `💚 再生 +${formatNum(heal)}`, floaterType: 'heal' });
+          }
+        }
+      } else if (traitId === 'freeze') {
+        eng.traitTimer += dt;
+        if (eng.traitTimer >= 6.0) {
+          eng.traitTimer = 0;
+          const aliveIds = save.team.filter((id) => eng.heroStates[id]?.alive);
+          if (aliveIds.length > 0) {
+            const unfrozen = aliveIds.filter((id) => (eng.heroStates[id]?.frozen || 0) <= 0);
+            const pool = unfrozen.length > 0 ? unfrozen : aliveIds;
+            const pickedId = pool[Math.floor(Math.random() * pool.length)];
+            eng.heroStates[pickedId].frozen = 1.5;
+            hooks.onEvent({ type: 'vfx', vfxType: 'enemy_freeze', heroId: pickedId });
+            hooks.onEvent({ type: 'floater', text: '❄️ 冰封 1.5s!', floaterType: 'box', heroId: pickedId });
+          }
+        }
+      }
+    }
+
+    // 4. 敌人反击（特性 ⚡狂躁速攻 提升 35% 攻速，🔥辛辣反呛 附加 22% 辛辣重击）
     if (eng.debuffs.stun <= 0 && (mode === 'dailyBoss' || eng.enemyHp > 0)) {
-      eng.enemyAtb += 4.5;
+      const enemySpdMult = eng.monsterTrait?.id === 'swift' ? 1.35 : 1.0;
+      eng.enemyAtb += 4.5 * enemySpdMult;
       if (eng.enemyAtb >= 100) {
         eng.enemyAtb = 0;
         const aliveIds = save.team.filter((id) => eng.heroStates[id]?.alive);
@@ -424,9 +480,14 @@ export class BattleEngine {
           const st = eng.heroStates[targetId];
           const hSave = save.heroes[targetId];
           const hStats = FORMULAS.getHeroStats(targetId, hSave);
-          const rawEnemyAtk = mode === 'tower'
+          const isSpicy = eng.monsterTrait?.id === 'spicy';
+          const rawEnemyAtk = (mode === 'tower'
             ? FORMULAS.getTowerEnemyAtk(save.towerFloor)
-            : FORMULAS.getEnemyAtk(save.stage);
+            : FORMULAS.getEnemyAtk(save.stage)) * (isSpicy ? 1.22 : 1.0);
+
+          if (isSpicy) {
+            hooks.onEvent({ type: 'vfx', vfxType: 'enemy_spicy', heroId: targetId });
+          }
 
           // 百分比减伤 + 小葱减伤 + 僵尸肉狂暴 25% 减伤
           const scallionRed = eng.scallionBuff ? (eng.scallionLv >= 300 ? 0.75 : 0.80) : 1.0;
@@ -440,6 +501,7 @@ export class BattleEngine {
           // 每场首次血量跌破 30%（即使原本致死）强制锁血 10% 并瞬间回血 35%，触发解冻狂暴
           if (targetId === 'zombie_meat' && !st.berserked && nextHp < st.maxHp * 0.3) {
             st.berserked = true;
+            st.frozen = 0; // 彻底解冻同时解除冰封！
             const lockedHp = Math.max(1, Math.floor(st.maxHp * 0.1));
             const healAmt = Math.floor(st.maxHp * 0.35);
             st.hp = Math.min(st.maxHp, lockedHp + healAmt);
@@ -454,6 +516,7 @@ export class BattleEngine {
           // 英雄阵亡触发亡语（1 级即可 100% 触发完整被动效果）
           if (st.hp <= 0) {
             st.alive = false;
+            st.frozen = 0;
             if (targetId === 'half_onion') {
               const onionLv = hSave?.level || 1;
               eng.debuffs.stun = Math.max(eng.debuffs.stun, onionLv >= 300 ? 2.9 : 2.5);
@@ -504,10 +567,10 @@ export class BattleEngine {
 
       if (!eng.heroStates[heroId]) {
         const stats = FORMULAS.getHeroStats(heroId, hSave);
-        eng.heroStates[heroId] = { hp: stats.hp, maxHp: stats.hp, atb: 20, energy: 25, alive: true, berserked: false, colaStacks: 0 };
+        eng.heroStates[heroId] = { hp: stats.hp, maxHp: stats.hp, atb: 20, energy: 25, alive: true, berserked: false, colaStacks: 0, frozen: 0 };
       }
       const st = eng.heroStates[heroId];
-      if (!st.alive) return;
+      if (!st.alive || (st.frozen || 0) > 0) return;
 
       const stats = FORMULAS.getHeroStats(heroId, hSave);
       const heroLv = hSave.level || 1;

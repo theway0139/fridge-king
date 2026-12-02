@@ -1,7 +1,7 @@
-import React, { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
+import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
 import { ArrowLeft, Clock, Crown, Flame } from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
-import { formatNum } from '../core/formulas';
+import { FORMULAS, formatNum } from '../core/formulas';
 import { HeroAvatar, EnemyAvatar } from './Avatars';
 import BattleVfxCanvas from './BattleVfxCanvas';
 
@@ -35,6 +35,19 @@ const BattleArena = forwardRef(function BattleArena(
   const vfxRef = useRef(null);
   const hitStopTimerRef = useRef(0);
   const tapStreakRef = useRef({ lastTapAt: 0, count: 0 });
+  const [showTraitTip, setShowTraitTip] = useState(false);
+
+  const towerInfo = battleMode === 'tower' ? FORMULAS.getTowerInfo(save.towerFloor) : null;
+  const activeMonster = battleMode === 'tower'
+    ? towerInfo?.monster
+    : battleMode === 'main'
+    ? stageInfo.monster
+    : null;
+  const activeTrait = battleMode === 'dailyBoss' ? null : (activeMonster?.trait || battleUI.monsterTrait || null);
+
+  useEffect(() => {
+    setShowTraitTip(false);
+  }, [activeMonster?.id, battleMode]);
 
   const hpPct = battleMode === 'dailyBoss'
     ? 100
@@ -180,8 +193,13 @@ const BattleArena = forwardRef(function BattleArena(
         case 'vfx': {
           if (!canvas) return;
           const enemyPos = getEnemyCenter();
-          const fromPos = event.heroId ? getHeroCenter(event.heroId) : getHeroCenter('egg');
-          const toPos = event.vfxType === 'egg_tap' && event.clickPos ? event.clickPos : enemyPos;
+          const isEnemyToHero = event.vfxType === 'enemy_freeze' || event.vfxType === 'enemy_spicy';
+          const fromPos = isEnemyToHero
+            ? enemyPos
+            : (event.heroId ? getHeroCenter(event.heroId) : getHeroCenter('egg'));
+          const toPos = isEnemyToHero
+            ? getHeroCenter(event.heroId)
+            : (event.vfxType === 'egg_tap' && event.clickPos ? event.clickPos : enemyPos);
           const options = {
             heavy: Boolean(event.heavy),
             color: event.color,
@@ -317,21 +335,43 @@ const BattleArena = forwardRef(function BattleArena(
           </div>
         )}
 
-        {/* 敌人名称 + Debuff */}
-        <div className="flex items-center gap-1 mb-1">
+        {/* 敌人名称 + 特性胶囊 + Debuff */}
+        <div className="flex items-center justify-center flex-wrap gap-1 mb-1">
           <span className="text-xs font-black text-white drop-shadow">
             {battleMode === 'dailyBoss'
               ? '👻 深夜饿死鬼 (累计伤害模式)'
               : battleMode === 'tower'
-              ? `🧹 过期杂物 第${save.towerFloor}层`
+              ? `${towerInfo?.isBoss ? '👑 ' : '🧹 '}${towerInfo?.name || '过期杂物'} · 第${save.towerFloor}层`
               : `${stageInfo.isBoss ? '👑 ' : stageInfo.isMiniBoss ? '⚔️ ' : ''}${stageInfo.name}`}
           </span>
+          {activeTrait && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowTraitTip((v) => !v);
+              }}
+              className={`relative z-30 text-[9px] font-black px-1.5 py-0.5 rounded-full border ${activeTrait.badgeClass} active:scale-95`}
+              title={`${activeTrait.desc}｜${activeTrait.counterTip}`}
+            >
+              {activeTrait.icon} {activeTrait.name}
+            </button>
+          )}
           {battleUI.debuffs.burn > 0 && <span className="text-[9px] bg-red-600 px-1 rounded">🔥</span>}
           {battleUI.debuffs.poison > 0 && <span className="text-[9px] bg-lime-600 px-1 rounded">☠️</span>}
           {battleUI.debuffs.defDown > 0 && <span className="text-[9px] bg-sky-600 px-1 rounded">💧</span>}
           {battleUI.debuffs.stun > 0 && <span className="text-[9px] bg-purple-600 px-1 rounded">💫</span>}
           {battleUI.debuffs.vuln > 0 && <span className="text-[9px] bg-rose-600 px-1 rounded">💔</span>}
         </div>
+
+        {/* 点击特性胶囊展开的一句话克制提示 */}
+        {showTraitTip && activeTrait && (
+          <div
+            onClick={(e) => { e.stopPropagation(); setShowTraitTip(false); }}
+            className="relative z-30 mb-1 px-2 py-0.5 rounded-md bg-slate-950/90 border border-sky-500/50 text-[9px] text-sky-200 font-bold max-w-[92%] text-center shadow"
+          >
+            {activeTrait.desc} · {activeTrait.counterTip}
+          </div>
+        )}
 
         {/* 血条或累计伤害条 */}
         {battleMode === 'dailyBoss' ? (
@@ -359,7 +399,8 @@ const BattleArena = forwardRef(function BattleArena(
             mode={battleMode}
             zoneIdx={battleMode === 'tower' ? save.towerFloor : stageInfo.zoneIdx}
             isBoss={battleMode === 'dailyBoss' || stageInfo.isBoss || stageInfo.isMiniBoss || (battleMode === 'tower' && save.towerFloor % 10 === 0)}
-            size={battleMode === 'dailyBoss' ? 86 : 70}
+            size={battleMode === 'dailyBoss' ? 86 : (stageInfo.isBoss || towerInfo?.isBoss ? 78 : 70)}
+            monster={activeMonster}
           />
         </div>
       </div>
@@ -381,8 +422,9 @@ const BattleArena = forwardRef(function BattleArena(
         <div className="flex items-center gap-1 flex-1 justify-center">
           {save.team.map((hid) => {
             const cfg = HEROES.find((h) => h.id === hid);
-            const st = battleUI.heroStates[hid] || { hp: 100, maxHp: 100, energy: 0, alive: true, berserked: false };
+            const st = battleUI.heroStates[hid] || { hp: 100, maxHp: 100, energy: 0, alive: true, berserked: false, frozen: 0 };
             const rStyle = RARITY_STYLES[cfg.rarity];
+            const isFrozen = st.alive && (st.frozen || 0) > 0;
             return (
               <div
                 key={hid}
@@ -393,8 +435,19 @@ const BattleArena = forwardRef(function BattleArena(
                 onAnimationEnd={(e) => e.currentTarget.classList.remove('animate-hero-lunge')}
                 className={`flex flex-col items-center ${!st.alive ? 'opacity-35 grayscale' : ''}`}
               >
-                <div className={`relative w-9 h-9 rounded-lg border-2 ${st.berserked ? 'border-orange-400 shadow-orange-500/60 shadow-md' : rStyle.border} bg-slate-900/90 flex items-center justify-center overflow-hidden`}>
-                  <HeroAvatar id={hid} size={32} />
+                <div className={`relative w-9 h-9 rounded-lg border-2 ${
+                  isFrozen
+                    ? 'border-cyan-300 shadow-cyan-400/70 shadow-md'
+                    : st.berserked
+                    ? 'border-orange-400 shadow-orange-500/60 shadow-md'
+                    : rStyle.border
+                } bg-slate-900/90 flex items-center justify-center overflow-hidden`}>
+                  <HeroAvatar id={hid} size={32} className={isFrozen ? 'opacity-80' : ''} />
+                  {isFrozen && (
+                    <div className="absolute inset-0 bg-cyan-400/35 flex items-center justify-center text-xs">
+                      ❄️
+                    </div>
+                  )}
                 </div>
                 {/* 血条 */}
                 <div className="w-9 h-1 bg-slate-950 rounded-full mt-0.5 overflow-hidden">
