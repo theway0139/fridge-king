@@ -198,3 +198,31 @@ export const EQUIP_RESONANCE_TIERS = [
     badgeClass: 'bg-rose-600/30 border-rose-400/90 text-rose-100',
   },
 ];
+
+// 4. 厨具精炼洗炼词条系统（Lv.50 / 史诗Lv.100 / 传说Lv.200 分别解锁 1/2/3 号词条槽）
+export const EQUIP_REFINE_UNLOCKS = [
+  { slotIdx: 0, minLv: 50, minTier: 0, label: 'Lv.50 精良解锁' },
+  { slotIdx: 1, minLv: 100, minTier: 1, label: '史诗 Lv.100 解锁' },
+  { slotIdx: 2, minLv: 200, minTier: 2, label: '传说 Lv.200 解锁' },
+];
+
+export const REFINE_BASE_WRAP_COST = 2;
+export const REFINE_LOCK_EXTRA_COST = 2;
+
+export const AFFIX_RARITIES = [
+  { id: 'rare', label: '蓝', weight: 45, rangeMult: [0.35, 0.55], pillClass: 'bg-sky-950/90 border-sky-500/60 text-sky-200' },
+  { id: 'epic', label: '紫', weight: 32, rangeMult: [0.56, 0.75], pillClass: 'bg-purple-950/90 border-purple-400/70 text-purple-200' },
+  { id: 'legendary', label: '橙', weight: 17, rangeMult: [0.76, 0.90], pillClass: 'bg-amber-950/90 border-amber-400/80 text-amber-200' },
+  { id: 'mythic', label: '红', weight: 6, rangeMult: [0.91, 1.0], pillClass: 'bg-rose-950/95 border-rose-400 text-rose-200 shadow-[0_0_8px_rgba(244,63,94,0.35)]' },
+];
+
+export const AFFIX_POOL = [
+  { key: 'atkPct', label: '攻击', maxVal: 0.18, isPct: true },
+  { key: 'hpPct', label: '生命', maxVal: 0.22, isPct: true },
+  { key: 'defPct', label: '防御', maxVal: 0.25, isPct: true },
+  { key: 'crit', label: '暴击', maxVal: 0.10, isPct: true },
+  { key: 'critDmg', label: '暴伤', maxVal: 0.28, isPct: true },
+  { key: 'spd', label: '攻速', maxVal: 0.12, isPct: true },
+  { key: 'dmgReduce', label: '减伤', maxVal: 0.10, isPct: true },
+  { key: 'startEnergy', label: '初怒', maxVal: 16, isPct: false },
+];

@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeftRight, BookOpen, LayoutGrid, Lock, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, ChevronDown, ChevronUp, GitBranch, LayoutGrid, Link2, Lock, RotateCcw, Sparkles } from 'lucide-react';
 import { FACTIONS, HEROES, RARITY_STYLES } from '../data/heroes';
+import { HERO_TALENT_TIERS } from '../data/talents';
 import { ALLY_SLOTS } from '../data/formations';
 import { FORMULAS, formatNum } from '../core/formulas';
-import { defaultEquip, defaultEquipTier, normalizeFormation } from '../core/saveManager';
+import { defaultEquip, defaultEquipTier, defaultTalents, normalizeFormation } from '../core/saveManager';
 import { HeroAvatar } from './Avatars';
 
 const UPGRADE_MODES = [
@@ -22,10 +23,12 @@ const FACTION_FILTERS = [
 ];
 
 const RARITY_RANK = { red: 3, orange: 2, purple: 1 };
+const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]));
 
 export default function HeroesTab({
   save,
   collectionBonus,
+  bondBonus,
   onAutoBestTeam,
   onOpenFormation,
   onUpgradeEgg,
@@ -34,15 +37,19 @@ export default function HeroesTab({
   onToggleDeploy,
   onRebirthHero,
   onInheritHero,
+  onSelectHeroTalent,
 }) {
   const [upgradeMode, setUpgradeMode] = useState(10);
   const [factionFilter, setFactionFilter] = useState('all');
   const [rebirthConfirmId, setRebirthConfirmId] = useState(null);
   const [inheritSourceId, setInheritSourceId] = useState(null);
+  const [talentHeroId, setTalentHeroId] = useState(null);
+  const [showBonds, setShowBonds] = useState(false);
 
   const formation = normalizeFormation(save.formation, save.team, save.heroes);
   const deployedCount = formation.filter(Boolean).length;
   const colInfo = collectionBonus || FORMULAS.getCollectionBonus(save.heroes);
+  const activeBond = bondBonus || FORMULAS.getBondBonuses(save.heroes);
 
   const eggPreview = FORMULAS.previewHeroUpgrade(
     save.eggLevel,
@@ -51,7 +58,7 @@ export default function HeroesTab({
     save.wraps,
     upgradeMode
   );
-  const eggTap = FORMULAS.getEggTapDamage(save);
+  const eggTap = FORMULAS.getEggTapDamage(save, activeBond);
 
   const modeLabel = upgradeMode === 'breakthrough' ? '至突破' : `+${upgradeMode}`;
 
@@ -87,16 +94,101 @@ export default function HeroesTab({
 
   return (
     <>
-      {/* 冰箱图鉴收集全局加成条 */}
-      <div className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-sky-950/80 border border-sky-700/50 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-black text-sky-200 min-w-0">
-          <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-          <span className="truncate">冰箱图鉴 {colInfo.unlockedCount}/{colInfo.totalCount}</span>
-          <span className="text-[10px] text-slate-400 font-bold">({colInfo.totalStars}★)</span>
+      {/* 冰箱图鉴收集 + 羁绊全局加成条 */}
+      <div className="rounded-xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-sky-950/80 border border-sky-700/50 overflow-hidden">
+        <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-black text-sky-200 min-w-0">
+            <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="truncate">图鉴 {colInfo.unlockedCount}/{colInfo.totalCount}</span>
+            <span className="text-[10px] text-amber-200 font-bold shrink-0">+{Math.round(colInfo.bonus * 100)}%</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowBonds((p) => !p)}
+            className={`shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full border flex items-center gap-1 active:scale-95 transition ${
+              activeBond.activeCount > 0
+                ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                : 'bg-slate-800/90 border-slate-600 text-slate-300'
+            }`}
+          >
+            <Link2 className="w-3 h-3" />
+            <span>羁绊 {activeBond.activeCount}/{activeBond.totalCount}</span>
+            {showBonds ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
         </div>
-        <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200">
-          全队攻血 +{Math.round(colInfo.bonus * 100)}%
-        </span>
+
+        {/* 可展开：8 组冰箱羁绊图鉴（解锁即永久生效，无需同时上阵） */}
+        {showBonds && (
+          <div className="px-2.5 pb-2.5 pt-1.5 border-t border-sky-800/60 space-y-1.5 bg-slate-950/60">
+            <div className="flex items-center justify-between text-[9px] text-slate-400">
+              <span>收集对应食材即永久全局生效，随全员最低星级升阶 (1★/3★/6★)</span>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5">
+              {activeBond.items.map((bond) => {
+                const isActive = bond.level > 0;
+                return (
+                  <div
+                    key={bond.id}
+                    className={`p-2 rounded-lg border space-y-1 ${
+                      isActive
+                        ? 'bg-amber-950/25 border-amber-500/50'
+                        : 'bg-slate-900/70 border-slate-800 opacity-80'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span className="text-xs">{bond.icon}</span>
+                        <span className={`text-[11px] font-black truncate ${isActive ? 'text-amber-200' : 'text-slate-300'}`}>
+                          {bond.name}
+                        </span>
+                        <span className={`text-[9px] px-1.5 py-[1px] rounded font-black shrink-0 ${
+                          bond.level >= 3
+                            ? 'bg-rose-600 text-white'
+                            : bond.level === 2
+                            ? 'bg-amber-500 text-slate-950'
+                            : bond.level === 1
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-800 text-slate-400'
+                        }`}>
+                          {isActive ? `Lv.${bond.level}` : `${bond.unlockedNum}/${bond.totalNum}`}
+                        </span>
+                      </div>
+                      <span className={`text-[9px] font-bold shrink-0 ${isActive ? 'text-emerald-300' : 'text-slate-400'}`}>
+                        {bond.desc}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-1 flex-wrap">
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {bond.heroes.map((hid) => {
+                          const hCfg = HERO_BY_ID[hid];
+                          const hSave = save.heroes[hid];
+                          const un = Boolean(hSave?.unlocked);
+                          return (
+                            <span
+                              key={hid}
+                              className={`text-[9px] px-1.5 py-[1px] rounded border font-bold ${
+                                un
+                                  ? 'bg-emerald-950/70 border-emerald-500/50 text-emerald-200'
+                                  : 'bg-slate-950 border-slate-800 text-slate-500'
+                              }`}
+                            >
+                              {hCfg?.shortName || hid}{un ? ` ${hSave.stars || 1}★` : ''}
+                            </span>
+                          );
+                        })}
+                      </div>
+                      {isActive && bond.nextStarLevel && (
+                        <span className="text-[9px] text-sky-300 font-bold">
+                          全员≥{bond.nextStarLevel.minStars}★ → Lv.{bond.nextStarLevel.level}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* 顶部布阵栏 + 快捷入口 */}
@@ -216,6 +308,7 @@ export default function HeroesTab({
             breakthrough: 0,
             equip: defaultEquip(),
             equipTier: defaultEquipTier(),
+            talents: defaultTalents(),
           };
           const slotIdx = formation.indexOf(cfg.id);
           const inTeam = slotIdx >= 0;
@@ -234,7 +327,15 @@ export default function HeroesTab({
           const totalRefundSalt = lvRefund.salt + eqRefund.salt;
           const totalRefundWraps = lvRefund.wraps + eqRefund.wraps;
           const canRebirth = h.unlocked && ((h.level || 1) > 1 || (h.breakthrough || 0) > 0 || eqRefund.salt > 0 || eqRefund.wraps > 0);
-          const stats = h.unlocked ? FORMULAS.getHeroStats(cfg.id, h, colInfo.bonus) : null;
+          const stats = h.unlocked ? FORMULAS.getHeroStats(cfg.id, h, colInfo.bonus, activeBond) : null;
+
+          // 觉醒天赋待选提示（达到 Lv.50/150/300 且尚未选择该层分支）
+          const hasUnpickedTalent = h.unlocked && HERO_TALENT_TIERS.some(
+            (t) => (h.level || 1) >= t.unlockLv && !h.talents?.[t.key]
+          );
+          const pickedTalentCount = h.unlocked
+            ? HERO_TALENT_TIERS.filter((t) => (h.level || 1) >= t.unlockLv && Boolean(h.talents?.[t.key])).length
+            : 0;
 
           return (
             <div key={cfg.id} className={`p-2.5 rounded-xl bg-gradient-to-r ${rStyle.bg} border ${h.unlocked ? rStyle.border : 'border-slate-700/80 opacity-85'} space-y-1.5`}>
@@ -366,10 +467,30 @@ export default function HeroesTab({
                           <LayoutGrid className="w-2.5 h-2.5" /> {slotDef.row === 'front' ? '🛡️' : '⚔️'}{slotDef.label}·调位
                         </button>
                       )}
+                      {onSelectHeroTalent && (
+                        <button
+                          onClick={() => {
+                            setInheritSourceId(null);
+                            setRebirthConfirmId(null);
+                            setTalentHeroId((prev) => (prev === cfg.id ? null : cfg.id));
+                          }}
+                          className={`relative px-1.5 py-0.5 rounded border text-[10px] font-bold flex items-center gap-0.5 active:scale-95 ${
+                            talentHeroId === cfg.id
+                              ? 'bg-purple-600 border-purple-300 text-white'
+                              : hasUnpickedTalent
+                              ? 'bg-emerald-600/90 border-emerald-300 text-white animate-pulse'
+                              : 'bg-slate-800/90 hover:bg-slate-700 border-purple-500/45 text-purple-200'
+                          }`}
+                        >
+                          <GitBranch className="w-2.5 h-2.5" />
+                          <span>天赋{pickedTalentCount > 0 ? `(${pickedTalentCount}/3)` : ''}</span>
+                        </button>
+                      )}
                       {onInheritHero && unlockedHeroes.length >= 2 && (
                         <button
                           onClick={() => {
                             setRebirthConfirmId(null);
+                            setTalentHeroId(null);
                             setInheritSourceId((prev) => (prev === cfg.id ? null : cfg.id));
                           }}
                           className={`px-1.5 py-0.5 rounded border text-[10px] font-bold flex items-center gap-0.5 active:scale-95 ${
@@ -407,6 +528,7 @@ export default function HeroesTab({
                           <button
                             onClick={() => {
                               setInheritSourceId(null);
+                              setTalentHeroId(null);
                               setRebirthConfirmId(cfg.id);
                             }}
                             className="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-0.5 active:scale-95"
@@ -427,12 +549,75 @@ export default function HeroesTab({
                     </button>
                   </div>
 
+                  {/* 食材觉醒天赋树面板（Lv.50 / 150 / 300 免费自由切换 A/B 流派） */}
+                  {talentHeroId === cfg.id && (
+                    <div className="p-2 rounded-lg bg-slate-950/90 border border-purple-500/60 space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-black text-purple-200">
+                          觉醒天赋树（免费随时切换流派 · {cfg.frontPref ? '前排推荐右路生存' : '输出推荐左路爆发'}）
+                        </span>
+                        <button
+                          onClick={() => setTalentHeroId(null)}
+                          className="text-slate-400 hover:text-white font-bold px-1 shrink-0"
+                        >
+                          收起
+                        </button>
+                      </div>
+                      <div className="space-y-1.5">
+                        {HERO_TALENT_TIERS.map((tier) => {
+                          const unlockedTier = (h.level || 1) >= tier.unlockLv;
+                          const picked = h.talents?.[tier.key] || null;
+                          const recChoice = cfg.frontPref ? 'b' : 'a';
+                          return (
+                            <div key={tier.key} className="space-y-1">
+                              <div className="flex items-center justify-between text-[9px]">
+                                <span className={`font-black ${unlockedTier ? 'text-amber-300' : 'text-slate-500'}`}>
+                                  {tier.title} (Lv.{tier.unlockLv})
+                                </span>
+                                {!unlockedTier && <span className="text-slate-500">🔒 未达等级</span>}
+                              </div>
+                              <div className="grid grid-cols-2 gap-1.5">
+                                {['a', 'b'].map((choice) => {
+                                  const br = tier.branches[choice];
+                                  const selected = unlockedTier && picked === choice;
+                                  return (
+                                    <button
+                                      key={choice}
+                                      type="button"
+                                      disabled={!unlockedTier}
+                                      onClick={() => onSelectHeroTalent?.(cfg.id, tier.key, choice)}
+                                      className={`text-left p-1.5 rounded-lg border transition ${
+                                        !unlockedTier
+                                          ? 'border-slate-800 bg-slate-900/50 text-slate-500 cursor-not-allowed'
+                                          : selected
+                                          ? `${br.style} ring-1 ring-amber-300 shadow`
+                                          : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:border-slate-500 active:scale-95'
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span className="text-[10px] font-black">{br.name}</span>
+                                        <span className="text-[8px] px-1 rounded bg-slate-950/60 font-bold">
+                                          {selected ? '已选' : (recChoice === choice ? '推荐' : br.tag)}
+                                        </span>
+                                      </div>
+                                      <div className="text-[9px] opacity-90 mt-0.5 leading-tight">{br.desc}</div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* 一键无损继承选择面板 */}
                   {inheritSourceId === cfg.id && (
                     <div className="p-2 rounded-lg bg-slate-950/90 border border-sky-500/60 space-y-1.5">
                       <div className="flex items-center justify-between text-[10px]">
                         <span className="font-black text-sky-200">
-                          与哪位食材无损互换等级/突破/厨具？（各自星级保留）
+                          与哪位食材无损互换等级/突破/厨具/词条？（星级保留）
                         </span>
                         <button
                           onClick={() => setInheritSourceId(null)}

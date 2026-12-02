@@ -1,15 +1,21 @@
 import { HEROES } from '../data/heroes.js';
+import { AFFIX_POOL, AFFIX_RARITIES } from '../data/equipment.js';
 import { getTodayKey } from './formulas.js';
 
 // ============================================================================
-// SAVE MANAGER v6 WITH SEAMLESS v1~v5 -> v6 MIGRATION
+// SAVE MANAGER v7 WITH SEAMLESS v1~v6 -> v7 MIGRATION
 // ============================================================================
 export const SAVE_KEY = 'fridge_king_save_v1';
 
 export const defaultEquip = () => ({ knife: 0, wrap: 0, foil: 0, icepack: 0 });
 export const defaultEquipTier = () => ({ knife: 0, wrap: 0, foil: 0, icepack: 0 });
+export const defaultEquipAffixes = () => ({ knife: [], wrap: [], foil: [], icepack: [] });
+export const defaultTalents = () => ({ t1: null, t2: null, t3: null });
 export const defaultFormation = () => ['withered_scallion', null, null, null, null];
 export const defaultWishlist = () => ({ red: null, orange: null });
+
+const VALID_AFFIX_KEYS = new Set(AFFIX_POOL.map((a) => a.key));
+const VALID_AFFIX_RARITIES = new Set(AFFIX_RARITIES.map((r) => r.id));
 
 // 兼容老存档：若装备等级已超过 100/200/400 且缺少 equipTier，自动推断已突破阶数避免卡死
 const inferEquipTier = (equip = {}, rawTier = {}) => {
@@ -19,6 +25,35 @@ const inferEquipTier = (equip = {}, rawTier = {}) => {
     const inferred = lv > 400 ? 3 : lv > 200 ? 2 : lv > 100 ? 1 : 0;
     const saved = Number(rawTier?.[slot]);
     out[slot] = Number.isFinite(saved) ? Math.max(inferred, Math.max(0, saved)) : inferred;
+  });
+  return out;
+};
+
+// 规范化厨具精炼词条数组（最多 3 槽，过滤非法项）
+export const normalizeEquipAffixes = (raw) => {
+  const out = defaultEquipAffixes();
+  if (!raw || typeof raw !== 'object') return out;
+  ['knife', 'wrap', 'foil', 'icepack'].forEach((slot) => {
+    const arr = Array.isArray(raw[slot]) ? raw[slot].slice(0, 3) : [];
+    out[slot] = arr.map((item) => {
+      if (!item || typeof item !== 'object') return null;
+      if (!VALID_AFFIX_KEYS.has(item.key)) return null;
+      const rarity = VALID_AFFIX_RARITIES.has(item.rarity) ? item.rarity : 'rare';
+      const val = Number(item.val);
+      if (!Number.isFinite(val) || val <= 0) return null;
+      return { key: item.key, rarity, val, locked: Boolean(item.locked) };
+    });
+  });
+  return out;
+};
+
+// 规范化食材觉醒天赋（每层仅允许 'a' | 'b' | null）
+export const normalizeTalents = (raw) => {
+  const out = defaultTalents();
+  if (!raw || typeof raw !== 'object') return out;
+  ['t1', 't2', 't3'].forEach((k) => {
+    const v = raw[k];
+    out[k] = v === 'a' || v === 'b' ? v : null;
   });
   return out;
 };
@@ -76,7 +111,7 @@ export const formationToTeam = (formation) => (Array.isArray(formation) ? format
 export const createInitialSave = () => {
   const formation = defaultFormation();
   return {
-    saveVersion: 6,
+    saveVersion: 7,
     lastActiveAt: Date.now(),
     stage: 1,
     maxStage: 1,
@@ -94,6 +129,8 @@ export const createInitialSave = () => {
         breakthrough: 0,
         equip: defaultEquip(),
         equipTier: defaultEquipTier(),
+        equipAffixes: defaultEquipAffixes(),
+        talents: defaultTalents(),
       },
     },
     formation,
@@ -130,6 +167,8 @@ export const migrateSave = (raw) => {
       ...heroes[hid],
       equip,
       equipTier: inferEquipTier(equip, heroes[hid]?.equipTier),
+      equipAffixes: normalizeEquipAffixes(heroes[hid]?.equipAffixes),
+      talents: normalizeTalents(heroes[hid]?.talents),
     };
   });
 
@@ -149,7 +188,7 @@ export const migrateSave = (raw) => {
   return {
     ...base,
     ...raw,
-    saveVersion: 6,
+    saveVersion: 7,
     heroes,
     formation,
     team,

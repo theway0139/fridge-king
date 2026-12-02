@@ -1,8 +1,20 @@
 import { HEROES } from '../data/heroes.js';
+import { AFFIX_POOL, AFFIX_RARITIES } from '../data/equipment.js';
+import { HERO_TALENT_TIERS } from '../data/talents.js';
 import { DAILY_BOSS_TIERS } from '../data/stages.js';
 import { BOXES, BOX_MILESTONES } from '../data/boxes.js';
 import { FORMULAS, formatNum } from './formulas.js';
-import { defaultEquip, defaultEquipTier, formationToTeam, normalizeFormation, normalizeWishlist } from './saveManager.js';
+import {
+  defaultEquip,
+  defaultEquipTier,
+  defaultEquipAffixes,
+  defaultTalents,
+  normalizeEquipAffixes,
+  normalizeTalents,
+  formationToTeam,
+  normalizeFormation,
+  normalizeWishlist,
+} from './saveManager.js';
 
 // ============================================================================
 // 通用阵型索敌规则（前排 slot 0,1 优先；支持切后排与随机多段斩击）
@@ -266,13 +278,14 @@ const HERO_ULT_HANDLERS = {
       engine.applyDamageToEnemy(save, target, effAtk * 1.3, false, stats.crit, 1.65, hooks, st);
     }
     const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
+    const bondBonus = FORMULAS.getBondBonuses(save.heroes);
     const aliveAllies = Object.values(engine.state.heroStates).filter((h) => h.alive);
     const others = aliveAllies.filter((h) => h.id !== 'half_soysauce');
     const pool = others.length > 0 ? others : aliveAllies;
     if (pool.length > 0) {
       pool.sort((a, b) => {
-        const atkA = FORMULAS.getHeroStats(a.id, save.heroes[a.id], colBonus).atk;
-        const atkB = FORMULAS.getHeroStats(b.id, save.heroes[b.id], colBonus).atk;
+        const atkA = FORMULAS.getHeroStats(a.id, save.heroes[a.id], colBonus, bondBonus).atk;
+        const atkB = FORMULAS.getHeroStats(b.id, save.heroes[b.id], colBonus, bondBonus).atk;
         return atkB - atkA;
       });
       const ally = pool[0];
@@ -506,13 +519,14 @@ export class BattleEngine {
     const activeTeam = formationToTeam(formation);
     const platter = FORMULAS.getPlatterBonus(activeTeam);
     const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
+    const bondBonus = FORMULAS.getBondBonuses(save.heroes);
     const states = {};
 
     formation.forEach((hid, slotIdx) => {
       if (!hid) return;
       const hSave = save.heroes[hid];
       if (!hSave || !hSave.unlocked) return;
-      const stats = FORMULAS.getHeroStats(hid, hSave, colBonus);
+      const stats = FORMULAS.getHeroStats(hid, hSave, colBonus, bondBonus);
       const maxHp = Math.floor(stats.hp * (1 + platter.bonus));
       states[hid] = createHeroBattleState(hid, slotIdx, maxHp, stats.startEnergy, stats.critDmgBonus);
     });
@@ -800,6 +814,7 @@ export class BattleEngine {
     eng.tickCount += 1;
     const dt = 0.1;
     const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
+    const bondBonus = FORMULAS.getBondBonuses(save.heroes);
 
     // 1. 状态衰减（微波炉 + 我方状态/护盾/增益 + 敌方全套 Debuff）
     if (eng.microwaveActive > 0) eng.microwaveActive = Math.max(0, eng.microwaveActive - dt);
@@ -853,8 +868,20 @@ export class BattleEngine {
       }
     }
 
-    // 3. 每秒结算每只存活怪的持续伤害 (灼烧 / 微毒)
+    // 3. 每秒结算每只存活怪的持续伤害 (灼烧 / 微毒) + 我方三阶「不死冷链」每秒自愈
     if (eng.tickCount % 10 === 0) {
+      Object.values(eng.heroStates).forEach((st) => {
+        if (!st || !st.alive || st.hp >= st.maxHp) return;
+        const hSave = save.heroes?.[st.id];
+        if (!hSave?.unlocked) return;
+        const hStats = FORMULAS.getHeroStats(st.id, hSave, colBonus, bondBonus);
+        if ((hStats.regenPct || 0) > 0) {
+          const heal = Math.max(1, Math.floor(st.maxHp * hStats.regenPct));
+          st.hp = Math.min(st.maxHp, st.hp + heal);
+          hooks.onEvent({ type: 'floater', text: `+${formatNum(heal)}`, floaterType: 'heal', heroId: st.id });
+        }
+      });
+
       eng.enemies.forEach((enemy) => {
         if (!enemy.alive) return;
         if (enemy.debuffs.burn > 0 && enemy.burnDmg > 0) {
@@ -947,7 +974,7 @@ export class BattleEngine {
 
         const targetId = targetAlly.id;
         const hSave = save.heroes[targetId];
-        const hStats = FORMULAS.getHeroStats(targetId, hSave, colBonus);
+        const hStats = FORMULAS.getHeroStats(targetId, hSave, colBonus, bondBonus);
         const isSpicy = traitId === 'spicy';
         const silenceAtkMult = isSilenced ? 0.75 : 1.0;
         const atkDownMult = (enemy.debuffs.atkDown || 0) > 0 ? (1 - (enemy.atkDownRatio || 0.15)) : 1.0;
@@ -962,8 +989,9 @@ export class BattleEngine {
         const scallionRed = eng.scallionBuff ? (eng.scallionLv >= 300 ? 0.75 : 0.80) : 1.0;
         const berserkRed = (targetId === 'zombie_meat' && targetAlly.berserked) ? 0.75 : 1.0;
         const coldRiceRed = targetId === 'cold_rice' ? ((hSave?.level || 1) >= 300 ? 0.72 : 0.80) : 1.0;
+        const affixTalentRed = Math.max(0.55, 1 - (hStats.dmgReduce || 0));
         const defRed = 1000 / (1000 + Math.max(0, hStats.def));
-        const taken = Math.max(1, Math.floor(rawEnemyAtk * defRed * scallionRed * berserkRed * coldRiceRed));
+        const taken = Math.max(1, Math.floor(rawEnemyAtk * defRed * scallionRed * berserkRed * coldRiceRed * affixTalentRed));
 
         // 护盾反伤结算（如三天老卤猪蹄肉冻盾）
         if (targetAlly.reflectTimer > 0 && targetAlly.reflectRatio > 0 && enemy.alive) {
@@ -1078,14 +1106,14 @@ export class BattleEngine {
       if (!hSave || !hSave.unlocked || !cfg) continue;
 
       if (!eng.heroStates[heroId]) {
-        const stats = FORMULAS.getHeroStats(heroId, hSave, colBonus);
+        const stats = FORMULAS.getHeroStats(heroId, hSave, colBonus, bondBonus);
         eng.heroStates[heroId] = createHeroBattleState(heroId, slotIdx, stats.hp, stats.startEnergy, stats.critDmgBonus);
       }
       const st = eng.heroStates[heroId];
       st.slot = slotIdx;
       if (!st.alive || (st.frozen || 0) > 0) continue;
 
-      const stats = FORMULAS.getHeroStats(heroId, hSave, colBonus);
+      const stats = FORMULAS.getHeroStats(heroId, hSave, colBonus, bondBonus);
       st.critDmgBonus = stats.critDmgBonus || 0;
       const heroLv = hSave.level || 1;
       st.atb += stats.spd * 10 * globalSpd;
@@ -1226,11 +1254,12 @@ const syncFormationOnSave = (prev, nextFormation) => {
 // 智能一键最优 2-3 布阵（高坦/献祭位放前排 0,1；刺客/主输出/辅助放后排 2,3,4）
 export const computeSmartFormation = (save) => {
   const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
+  const bondBonus = FORMULAS.getBondBonuses(save.heroes);
   const unlocked = HEROES
     .filter((h) => save.heroes[h.id]?.unlocked)
     .map((h) => ({
       id: h.id,
-      stats: FORMULAS.getHeroStats(h.id, save.heroes[h.id], colBonus),
+      stats: FORMULAS.getHeroStats(h.id, save.heroes[h.id], colBonus, bondBonus),
       isFrontPref: Boolean(h.frontPref),
     }));
 
@@ -1466,7 +1495,7 @@ export const calcRebirthEquip = (prev, heroId) => {
   };
 };
 
-// 一键无损换将继承（无损互换两名已解锁食材的等级、突破、四件套装备与品阶；保留各自星级与碎片）
+// 一键无损换将继承（无损互换两名已解锁食材的等级、突破、四件套装备/品阶/精炼词条；保留各自星级与碎片）
 export const calcInheritHero = (prev, sourceHeroId, targetHeroId) => {
   if (!sourceHeroId || !targetHeroId || sourceHeroId === targetHeroId) {
     return { nextSave: prev, changed: false };
@@ -1485,6 +1514,7 @@ export const calcInheritHero = (prev, sourceHeroId, targetHeroId) => {
       breakthrough: dst.breakthrough || 0,
       equip: { ...defaultEquip(), ...(dst.equip || {}) },
       equipTier: { ...defaultEquipTier(), ...(dst.equipTier || {}) },
+      equipAffixes: normalizeEquipAffixes(dst.equipAffixes),
     },
     [targetHeroId]: {
       ...dst,
@@ -1492,6 +1522,7 @@ export const calcInheritHero = (prev, sourceHeroId, targetHeroId) => {
       breakthrough: src.breakthrough || 0,
       equip: { ...defaultEquip(), ...(src.equip || {}) },
       equipTier: { ...defaultEquipTier(), ...(src.equipTier || {}) },
+      equipAffixes: normalizeEquipAffixes(src.equipAffixes),
     },
   };
 
@@ -1532,6 +1563,8 @@ export const calcStarUpOrUnlockHero = (prev, heroId) => {
     breakthrough: 0,
     equip: defaultEquip(),
     equipTier: defaultEquipTier(),
+    equipAffixes: defaultEquipAffixes(),
+    talents: defaultTalents(),
   };
   const need = h.unlocked ? FORMULAS.getStarUpShards(h.stars) : cfg.unlockShards;
   if (h.shards < need) {
@@ -1548,6 +1581,8 @@ export const calcStarUpOrUnlockHero = (prev, heroId) => {
         stars: 1,
         equip: h.equip || defaultEquip(),
         equipTier: h.equipTier || defaultEquipTier(),
+        equipAffixes: normalizeEquipAffixes(h.equipAffixes),
+        talents: normalizeTalents(h.talents),
       };
   const nextTier = FORMULAS.getStarTierInfo(updated.stars);
   const crossedTier = h.unlocked && nextTier.id !== prevTier.id;
@@ -1710,7 +1745,149 @@ export const calcUpgradeAllEquipEvenly = (prev, heroId) => {
   return { nextSave: prev, changed: false, toast: '食盐或保鲜膜不足以继续强化' };
 };
 
-// 检测「食材」导航栏红点（存在可解锁 / 可升星 / 上阵可突破）
+// 随机抽取单条精炼词条（按蓝/紫/橙/红权重）
+const rollSingleAffix = () => {
+  const totalWeight = AFFIX_RARITIES.reduce((sum, r) => sum + r.weight, 0);
+  let r = Math.random() * totalWeight;
+  let pickedRarity = AFFIX_RARITIES[0];
+  for (let i = 0; i < AFFIX_RARITIES.length; i++) {
+    r -= AFFIX_RARITIES[i].weight;
+    if (r <= 0) {
+      pickedRarity = AFFIX_RARITIES[i];
+      break;
+    }
+  }
+  const attr = AFFIX_POOL[Math.floor(Math.random() * AFFIX_POOL.length)];
+  const [minM, maxM] = pickedRarity.rangeMult;
+  const raw = attr.maxVal * (minM + Math.random() * (maxM - minM));
+  const val = attr.isPct
+    ? Math.max(0.01, Math.round(raw * 100) / 100)
+    : Math.max(1, Math.round(raw));
+  return {
+    key: attr.key,
+    rarity: pickedRarity.id,
+    val,
+    locked: false,
+  };
+};
+
+// 厨具精炼洗炼（消耗保鲜膜洗炼所有已解锁且未锁定的词条槽）
+export const calcRollEquipAffixes = (prev, heroId, slotId) => {
+  const h = prev.heroes[heroId];
+  if (!h || !h.unlocked) return { nextSave: prev, changed: false };
+  const lv = h.equip?.[slotId] || 0;
+  const tierVal = h.equipTier?.[slotId] || 0;
+  const unlockedSlots = FORMULAS.getEquipRefineSlotCount(lv, tierVal);
+  if (unlockedSlots <= 0) {
+    return { nextSave: prev, changed: false, toast: '厨具达到 Lv.50 解锁首条精炼词条' };
+  }
+
+  const allAffixes = normalizeEquipAffixes(h.equipAffixes);
+  const curList = [...(allAffixes[slotId] || [])];
+  const { cost, canRoll } = FORMULAS.getEquipRefineCost(curList, unlockedSlots);
+  if (!canRoll) {
+    return { nextSave: prev, changed: false, toast: '所有词条均已锁定，请至少解锁 1 条再洗炼' };
+  }
+  if ((prev.wraps || 0) < cost) {
+    return { nextSave: prev, changed: false, toast: `保鲜膜不足 (${prev.wraps || 0}/${cost})` };
+  }
+
+  let bestRarityRank = 0;
+  const rankMap = { rare: 1, epic: 2, legendary: 3, mythic: 4 };
+  const nextList = [];
+  for (let i = 0; i < Math.max(unlockedSlots, curList.length); i++) {
+    if (i < unlockedSlots) {
+      if (curList[i]?.locked) {
+        nextList.push(curList[i]);
+      } else {
+        const rolled = rollSingleAffix();
+        if ((rankMap[rolled.rarity] || 0) > bestRarityRank) bestRarityRank = rankMap[rolled.rarity];
+        nextList.push(rolled);
+      }
+    } else if (curList[i]) {
+      nextList.push(curList[i]);
+    }
+  }
+  allAffixes[slotId] = nextList;
+
+  return {
+    nextSave: {
+      ...prev,
+      wraps: prev.wraps - cost,
+      heroes: {
+        ...prev.heroes,
+        [heroId]: { ...h, equipAffixes: allAffixes },
+      },
+    },
+    changed: true,
+    resetBattle: true,
+    sound: bestRarityRank >= 3 ? 'boxOpen' : 'levelUp',
+    toast: bestRarityRank === 4
+      ? '🔥 洗出极品红词条！战力暴涨！'
+      : bestRarityRank === 3
+      ? '✨ 洗出传说橙词条！'
+      : '精炼洗炼成功！',
+  };
+};
+
+// 锁定 / 解锁单条厨具精炼词条（免费切换）
+export const calcToggleAffixLock = (prev, heroId, slotId, affixIdx) => {
+  const h = prev.heroes[heroId];
+  if (!h || !h.unlocked) return { nextSave: prev, changed: false };
+  const unlockedSlots = FORMULAS.getEquipRefineSlotCount(h.equip?.[slotId] || 0, h.equipTier?.[slotId] || 0);
+  if (affixIdx < 0 || affixIdx >= unlockedSlots) return { nextSave: prev, changed: false };
+
+  const allAffixes = normalizeEquipAffixes(h.equipAffixes);
+  const curList = [...(allAffixes[slotId] || [])];
+  const target = curList[affixIdx];
+  if (!target) return { nextSave: prev, changed: false, toast: '该槽位尚未洗炼出词条' };
+
+  curList[affixIdx] = { ...target, locked: !target.locked };
+  allAffixes[slotId] = curList;
+
+  return {
+    nextSave: {
+      ...prev,
+      heroes: {
+        ...prev.heroes,
+        [heroId]: { ...h, equipAffixes: allAffixes },
+      },
+    },
+    changed: true,
+    sound: 'tap',
+  };
+};
+
+// 选择或免费切换食材觉醒天赋（Lv.50 / 150 / 300 三层 A/B 流派）
+export const calcSelectHeroTalent = (prev, heroId, tierKey, choice) => {
+  const h = prev.heroes[heroId];
+  if (!h || !h.unlocked) return { nextSave: prev, changed: false };
+  const tier = HERO_TALENT_TIERS.find((t) => t.key === tierKey);
+  if (!tier || (choice !== 'a' && choice !== 'b')) return { nextSave: prev, changed: false };
+  if ((h.level || 1) < tier.unlockLv) {
+    return { nextSave: prev, changed: false, toast: `需要达到 Lv.${tier.unlockLv} 才能觉醒该层天赋` };
+  }
+  const curTalents = normalizeTalents(h.talents);
+  if (curTalents[tierKey] === choice) return { nextSave: prev, changed: false };
+
+  const nextTalents = { ...curTalents, [tierKey]: choice };
+  const branch = tier.branches[choice];
+  return {
+    nextSave: {
+      ...prev,
+      heroes: {
+        ...prev.heroes,
+        [heroId]: { ...h, talents: nextTalents },
+      },
+    },
+    changed: true,
+    resetBattle: true,
+    sound: 'tap',
+    toast: `已切换觉醒【${branch.name}】：${branch.desc}`,
+  };
+};
+
+// 检测「食材」导航栏红点（存在可解锁 / 可升星 / 可突破 / 新解锁未选天赋）
 export const hasHeroActionBadge = (save) => {
   if (!save?.heroes) return false;
   if (FORMULAS.needsBreakthrough(save.eggLevel, save.eggBreakthrough)) {
@@ -1724,7 +1901,29 @@ export const hasHeroActionBadge = (save) => {
     if (h.unlocked && FORMULAS.needsBreakthrough(h.level, h.breakthrough)) {
       if (save.wraps >= FORMULAS.getBreakthroughCost(h.level)) return true;
     }
+    if (h.unlocked) {
+      const lv = h.level || 1;
+      const tl = h.talents || {};
+      for (let i = 0; i < HERO_TALENT_TIERS.length; i++) {
+        const tier = HERO_TALENT_TIERS[i];
+        if (lv >= tier.unlockLv && !tl[tier.key]) return true;
+      }
+    }
     return false;
+  });
+};
+
+// 检测「装备」导航栏红点（上阵食材存在已达 100/200/400 门限且保鲜膜足够进阶的厨具）
+export const hasEquipActionBadge = (save) => {
+  if (!save?.heroes) return false;
+  const activeTeam = formationToTeam(normalizeFormation(save.formation, save.team, save.heroes));
+  return activeTeam.some((hid) => {
+    const h = save.heroes[hid];
+    if (!h?.unlocked) return false;
+    return ['knife', 'wrap', 'foil', 'icepack'].some((slot) => {
+      const gate = FORMULAS.getEquipAscendGate(h.equip?.[slot] || 0, h.equipTier?.[slot] || 0);
+      return Boolean(gate && (save.wraps || 0) >= gate.wrapCost);
+    });
   });
 };
 

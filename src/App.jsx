@@ -30,11 +30,15 @@ import {
   calcToggleDeploy,
   calcUpgradeEquipSlot,
   calcUpgradeAllEquipEvenly,
+  calcRollEquipAffixes,
+  calcToggleAffixLock,
+  calcSelectHeroTalent,
   rollBoxesOpening,
   applyBoxesOpeningToSave,
   calcClaimMilestone,
   calcSetWishlist,
   hasHeroActionBadge,
+  hasEquipActionBadge,
 } from './core/engine';
 
 import BattleArena from './ui/BattleArena';
@@ -228,12 +232,13 @@ export default function App() {
     return () => clearInterval(interval);
   }, [engineHooks, syncBattleSnapshot]);
 
-  // 拼盘光环、图鉴收集加成与总战力
+  // 拼盘光环、图鉴收集、冰箱羁绊加成与总战力
   const platterBonus = useMemo(() => FORMULAS.getPlatterBonus(save.team), [save.team]);
   const collectionBonus = useMemo(() => FORMULAS.getCollectionBonus(save.heroes), [save.heroes]);
+  const bondBonus = useMemo(() => FORMULAS.getBondBonuses(save.heroes), [save.heroes]);
   const totalPower = useMemo(
-    () => FORMULAS.getTotalPower(save, platterBonus, collectionBonus),
-    [save, platterBonus, collectionBonus]
+    () => FORMULAS.getTotalPower(save, platterBonus, collectionBonus, bondBonus),
+    [save, platterBonus, collectionBonus, bondBonus]
   );
 
   // 通用存档动作执行器
@@ -320,6 +325,9 @@ export default function App() {
   const toggleDeploy = (heroId) => applySaveAction((prev) => calcToggleDeploy(prev, heroId));
   const upgradeEquipSlot = (heroId, slotId, modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeEquipSlot(prev, heroId, slotId, modeOrTimes));
   const upgradeAllEquipEvenly = (heroId) => applySaveAction((prev) => calcUpgradeAllEquipEvenly(prev, heroId));
+  const rollEquipAffixes = (heroId, slotId) => applySaveAction((prev) => calcRollEquipAffixes(prev, heroId, slotId));
+  const toggleAffixLock = (heroId, slotId, affixIdx) => applySaveAction((prev) => calcToggleAffixLock(prev, heroId, slotId, affixIdx));
+  const selectHeroTalent = (heroId, tierKey, choice) => applySaveAction((prev) => calcSelectHeroTalent(prev, heroId, tierKey, choice));
 
   const openBoxes = (boxId, count) => {
     const roll = rollBoxesOpening(saveRef.current, boxId, count);
@@ -399,6 +407,7 @@ export default function App() {
   const chapterNum = Math.floor((save.stage - 1) / 10) + 1;
   const totalBoxesCount = Object.values(save.boxes).reduce((a, b) => a + b, 0);
   const heroActionDot = useMemo(() => hasHeroActionBadge(save), [save]);
+  const equipActionDot = useMemo(() => hasEquipActionBadge(save), [save]);
 
   return (
     <div
@@ -520,6 +529,7 @@ export default function App() {
                   <HeroesTab
                     save={save}
                     collectionBonus={collectionBonus}
+                    bondBonus={bondBonus}
                     onAutoBestTeam={autoSmartFormation}
                     onOpenFormation={handleOpenFormationFromHeroes}
                     onUpgradeEgg={upgradeEgg}
@@ -528,6 +538,7 @@ export default function App() {
                     onToggleDeploy={toggleDeploy}
                     onRebirthHero={rebirthHero}
                     onInheritHero={inheritHero}
+                    onSelectHeroTalent={selectHeroTalent}
                   />
                 )}
 
@@ -535,11 +546,14 @@ export default function App() {
                   <EquipTab
                     save={save}
                     collectionBonus={collectionBonus}
+                    bondBonus={bondBonus}
                     selectedEquipHero={selectedEquipHero}
                     onSelectHero={setSelectedEquipHero}
                     onUpgradeEquipSlot={upgradeEquipSlot}
                     onUpgradeAllEquipEvenly={upgradeAllEquipEvenly}
                     onRebirthEquip={rebirthEquip}
+                    onRollEquipAffixes={rollEquipAffixes}
+                    onToggleAffixLock={toggleAffixLock}
                   />
                 )}
 
@@ -575,7 +589,7 @@ export default function App() {
           {[
             { id: 'battle', label: '战斗', icon: Swords },
             { id: 'heroes', label: '食材', icon: Users, dot: heroActionDot },
-            { id: 'equip', label: '装备', icon: Wrench },
+            { id: 'equip', label: '装备', icon: Wrench, dot: equipActionDot },
             { id: 'boxes', label: '保鲜盒', icon: Package, badge: totalBoxesCount },
             { id: 'dungeons', label: '副本', icon: Layers, dot: save.dailyBoss.attemptsLeft > 0 },
           ].map((tab) => {

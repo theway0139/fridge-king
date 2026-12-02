@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { RotateCcw, Sparkles, Zap } from 'lucide-react';
+import { Dices, Lock, RotateCcw, Sparkles, Unlock, Zap } from 'lucide-react';
 import { EQUIP_SLOTS, HEROES, RARITY_STYLES } from '../data/heroes';
+import { AFFIX_RARITIES, EQUIP_REFINE_UNLOCKS } from '../data/equipment';
 import { FORMULAS, formatNum } from '../core/formulas';
 import { HeroAvatar } from './Avatars';
 
@@ -11,14 +12,19 @@ const EQUIP_MODES = [
   { id: 'max', label: '极限拉满' },
 ];
 
+const AFFIX_RARITY_MAP = Object.fromEntries(AFFIX_RARITIES.map((r) => [r.id, r]));
+
 export default function EquipTab({
   save,
   collectionBonus,
+  bondBonus,
   selectedEquipHero,
   onSelectHero,
   onUpgradeEquipSlot,
   onUpgradeAllEquipEvenly,
   onRebirthEquip,
+  onRollEquipAffixes,
+  onToggleAffixLock,
 }) {
   const [equipMode, setEquipMode] = useState(10);
   const [confirmRebirth, setConfirmRebirth] = useState(false);
@@ -30,7 +36,8 @@ export default function EquipTab({
   const activeEquipHeroSave = save.heroes[activeEquipHeroId];
   const activeEquipHeroCfg = HEROES.find((h) => h.id === activeEquipHeroId);
   const colBonus = collectionBonus ? collectionBonus.bonus : FORMULAS.getCollectionBonus(save.heroes).bonus;
-  const activeEquipHeroStats = FORMULAS.getHeroStats(activeEquipHeroId, activeEquipHeroSave, colBonus);
+  const activeBond = bondBonus || FORMULAS.getBondBonuses(save.heroes);
+  const activeEquipHeroStats = FORMULAS.getHeroStats(activeEquipHeroId, activeEquipHeroSave, colBonus, activeBond);
   const equipRefund = FORMULAS.calcEquipRebirthRefundDetail(
     activeEquipHeroSave?.equip,
     activeEquipHeroSave?.equipTier
@@ -39,7 +46,8 @@ export default function EquipTab({
   const eqBonus = FORMULAS.getEquipBonus(
     activeEquipHeroSave?.equip,
     activeEquipHeroSave?.level,
-    activeEquipHeroSave?.equipTier
+    activeEquipHeroSave?.equipTier,
+    activeEquipHeroSave?.equipAffixes
   );
   const resonance = eqBonus.resonance;
 
@@ -107,6 +115,9 @@ export default function EquipTab({
                   <span>暴 <strong className="text-amber-300">{Math.round(activeEquipHeroStats.crit * 100)}%</strong></span>
                   {activeEquipHeroStats.startEnergy > 25 && (
                     <span>初怒 <strong className="text-purple-300">{activeEquipHeroStats.startEnergy}</strong></span>
+                  )}
+                  {activeEquipHeroStats.dmgReduce > 0 && (
+                    <span>减伤 <strong className="text-cyan-300">{Math.round(activeEquipHeroStats.dmgReduce * 100)}%</strong></span>
                   )}
                 </div>
               </div>
@@ -189,13 +200,18 @@ export default function EquipTab({
             </div>
           </div>
 
-          {/* 4 件厨具进化卡片 */}
+          {/* 4 件厨具进化与精炼洗炼卡片 */}
           <div className="grid grid-cols-1 gap-2">
             {EQUIP_SLOTS.map((slot) => {
               const lv = activeEquipHeroSave.equip?.[slot.id] || 0;
               const tierVal = activeEquipHeroSave.equipTier?.[slot.id] || 0;
               const tierInfo = FORMULAS.getEquipTierInfo(slot.id, lv, tierVal);
               const preview = FORMULAS.previewEquipUpgrade(lv, tierVal, save.salt, save.wraps, equipMode);
+              const unlockedSlots = FORMULAS.getEquipRefineSlotCount(lv, tierVal);
+              const curAffixes = activeEquipHeroSave.equipAffixes?.[slot.id] || [];
+              const refineMeta = FORMULAS.getEquipRefineCost(curAffixes, unlockedSlots);
+              const canAffordRefine = refineMeta.canRoll && (save.wraps || 0) >= refineMeta.cost;
+
               const statVal = slot.id === 'knife'
                 ? `+${formatNum(eqBonus.atkFlat)} / +${Math.round(eqBonus.atkPct * 100)}%攻`
                 : slot.id === 'wrap'
@@ -207,66 +223,137 @@ export default function EquipTab({
               return (
                 <div
                   key={slot.id}
-                  className={`p-2.5 rounded-xl bg-slate-800/75 border ${tierInfo.border} ${tierInfo.glow} flex items-center justify-between gap-2 transition`}
+                  className={`p-2.5 rounded-xl bg-slate-800/75 border ${tierInfo.border} ${tierInfo.glow} space-y-2 transition`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className={`w-11 h-11 rounded-xl bg-slate-950/85 border ${tierInfo.border} flex items-center justify-center text-2xl shrink-0`}>
-                      {slot.icon}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1 flex-wrap">
-                        <span className={`text-[9px] px-1 py-[1px] rounded font-black shrink-0 ${tierInfo.badge}`}>
-                          {tierInfo.label}
-                        </span>
-                        <span className="font-black text-xs text-white truncate">{tierInfo.displayName}</span>
-                        <span className="text-[10px] px-1.5 py-[1px] rounded bg-slate-900 text-amber-300 font-bold shrink-0">
-                          Lv.{lv}
-                        </span>
-                        {tierInfo.mult > 1 && (
-                          <span className="text-[9px] px-1 py-[1px] rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-black shrink-0">
-                            ×{tierInfo.mult}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`w-11 h-11 rounded-xl bg-slate-950/85 border ${tierInfo.border} flex items-center justify-center text-2xl shrink-0`}>
+                        {slot.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1 flex-wrap">
+                          <span className={`text-[9px] px-1 py-[1px] rounded font-black shrink-0 ${tierInfo.badge}`}>
+                            {tierInfo.label}
                           </span>
+                          <span className="font-black text-xs text-white truncate">{tierInfo.displayName}</span>
+                          <span className="text-[10px] px-1.5 py-[1px] rounded bg-slate-900 text-amber-300 font-bold shrink-0">
+                            Lv.{lv}
+                          </span>
+                          {tierInfo.mult > 1 && (
+                            <span className="text-[9px] px-1 py-[1px] rounded bg-amber-500/20 border border-amber-400/50 text-amber-200 font-black shrink-0">
+                              ×{tierInfo.mult}
+                            </span>
+                          )}
+                        </div>
+                        <div className={`text-[11px] font-bold mt-0.5 truncate ${slot.color}`}>
+                          {slot.statLabel} {statVal}
+                        </div>
+                        {tierInfo.pendingGate ? (
+                          <div className="text-[9px] font-bold text-emerald-300 mt-0.5 truncate">
+                            已达品阶门限，进阶后升级至【{tierInfo.pendingGate.targetTierName}】
+                          </div>
+                        ) : tierInfo.nextTier && (
+                          <div className="text-[9px] text-slate-400 mt-0.5 truncate">
+                            Lv.{tierInfo.nextTier.minLv} 进化→ {tierInfo.nextTier.label}·{tierInfo.nextTier.names[slot.id]} (×{tierInfo.nextTier.mult})
+                          </div>
                         )}
                       </div>
-                      <div className={`text-[11px] font-bold mt-0.5 truncate ${slot.color}`}>
-                        {slot.statLabel} {statVal}
-                      </div>
-                      {tierInfo.pendingGate ? (
-                        <div className="text-[9px] font-bold text-emerald-300 mt-0.5 truncate">
-                          已达品阶门限，进阶后升级至【{tierInfo.pendingGate.targetTierName}】
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => onUpgradeEquipSlot(activeEquipHeroId, slot.id, equipMode)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-black active:scale-95 transition ${
+                          preview.needAscend
+                            ? (preview.affordable
+                              ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 animate-pulse shadow'
+                              : 'bg-slate-900 text-slate-400 border border-slate-700')
+                            : (preview.affordable
+                              ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                              : 'bg-slate-900 text-slate-400 border border-slate-700')
+                        }`}
+                      >
+                        <div>
+                          {preview.needAscend
+                            ? `进阶${preview.gate.targetTierName.split('·')[0]}`
+                            : preview.steps > 0
+                            ? `+${preview.steps}`
+                            : modeLabel}
                         </div>
-                      ) : tierInfo.nextTier && (
-                        <div className="text-[9px] text-slate-400 mt-0.5 truncate">
-                          Lv.{tierInfo.nextTier.minLv} 进化→ {tierInfo.nextTier.label}·{tierInfo.nextTier.names[slot.id]} (×{tierInfo.nextTier.mult})
+                        <div className="text-[9px]">
+                          {preview.needAscend ? `🎞️${preview.totalWraps}` : `🧂${formatNum(preview.totalSalt)}`}
                         </div>
-                      )}
+                      </button>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      onClick={() => onUpgradeEquipSlot(activeEquipHeroId, slot.id, equipMode)}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-black active:scale-95 transition ${
-                        preview.needAscend
-                          ? (preview.affordable
-                            ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 animate-pulse shadow'
-                            : 'bg-slate-900 text-slate-400 border border-slate-700')
-                          : (preview.affordable
-                            ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
-                            : 'bg-slate-900 text-slate-400 border border-slate-700')
-                      }`}
-                    >
-                      <div>
-                        {preview.needAscend
-                          ? `进阶${preview.gate.targetTierName.split('·')[0]}`
-                          : preview.steps > 0
-                          ? `+${preview.steps}`
-                          : modeLabel}
-                      </div>
-                      <div className="text-[9px]">
-                        {preview.needAscend ? `🎞️${preview.totalWraps}` : `🧂${formatNum(preview.totalSalt)}`}
-                      </div>
-                    </button>
+                  {/* 精炼词条洗炼区（Lv.50 / 史诗100 / 传说200 依次解锁 1/2/3 号词条槽） */}
+                  <div className="pt-1.5 border-t border-slate-700/60 flex items-center justify-between gap-1.5 flex-wrap">
+                    {unlockedSlots === 0 ? (
+                      <span className="text-[9px] text-slate-400">
+                        ✨ 精炼词条：强化至 <strong className="text-sky-300">Lv.50 精良</strong> 解锁洗炼（可锁极品红/橙词条）
+                      </span>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-1 flex-wrap flex-1 min-w-0">
+                          {EQUIP_REFINE_UNLOCKS.map((u) => {
+                            const isUnlocked = u.slotIdx < unlockedSlots;
+                            const af = curAffixes[u.slotIdx];
+                            if (!isUnlocked) {
+                              return (
+                                <span
+                                  key={u.slotIdx}
+                                  className="px-1.5 py-0.5 rounded border border-slate-800 bg-slate-950/60 text-slate-500 text-[9px] font-bold"
+                                >
+                                  🔒 {u.minLv}级
+                                </span>
+                              );
+                            }
+                            if (!af) {
+                              return (
+                                <span
+                                  key={u.slotIdx}
+                                  className="px-1.5 py-0.5 rounded border border-dashed border-purple-500/50 bg-purple-950/30 text-purple-300 text-[9px] font-bold"
+                                >
+                                  待洗炼
+                                </span>
+                              );
+                            }
+                            const rMeta = AFFIX_RARITY_MAP[af.rarity] || AFFIX_RARITIES[0];
+                            return (
+                              <button
+                                key={u.slotIdx}
+                                type="button"
+                                onClick={() => onToggleAffixLock?.(activeEquipHeroId, slot.id, u.slotIdx)}
+                                title={af.locked ? '点击解锁词条' : '点击锁定词条（洗炼时保留，额外+2保鲜膜）'}
+                                className={`px-1.5 py-0.5 rounded border text-[9px] font-black inline-flex items-center gap-0.5 active:scale-95 transition ${rMeta.pillClass} ${
+                                  af.locked ? 'ring-1 ring-amber-300' : ''
+                                }`}
+                              >
+                                <span className="opacity-80">[{rMeta.label}]</span>
+                                <span>{FORMULAS.formatAffixText(af)}</span>
+                                {af.locked
+                                  ? <Lock className="w-2.5 h-2.5 text-amber-300 ml-0.5 shrink-0" />
+                                  : <Unlock className="w-2.5 h-2.5 opacity-50 ml-0.5 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onRollEquipAffixes?.(activeEquipHeroId, slot.id)}
+                          className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-black flex items-center gap-1 active:scale-95 transition ${
+                            canAffordRefine
+                              ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:from-purple-500 hover:to-fuchsia-500 text-white shadow'
+                              : 'bg-slate-900 text-slate-500 border border-slate-700'
+                          }`}
+                        >
+                          <Dices className="w-3 h-3" />
+                          <span>洗炼 🎞️{refineMeta.cost}</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
               );

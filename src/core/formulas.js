@@ -1,5 +1,16 @@
 import { HEROES, RARITY_STYLES } from '../data/heroes.js';
-import { STAR_TIERS, EQUIP_ASCEND_GATES, EQUIP_TIERS, EQUIP_RESONANCE_TIERS } from '../data/equipment.js';
+import {
+  STAR_TIERS,
+  EQUIP_ASCEND_GATES,
+  EQUIP_TIERS,
+  EQUIP_RESONANCE_TIERS,
+  EQUIP_REFINE_UNLOCKS,
+  REFINE_BASE_WRAP_COST,
+  REFINE_LOCK_EXTRA_COST,
+  AFFIX_POOL,
+} from '../data/equipment.js';
+import { HERO_TALENT_TIERS } from '../data/talents.js';
+import { BOND_STAR_LEVELS, HERO_BONDS } from '../data/bonds.js';
 import { ZONES } from '../data/stages.js';
 import { getMainMonsterForStage, getTowerMonsterForFloor } from '../data/monsters.js';
 import { getMainStageFormation, getTowerFloorFormation } from '../data/formations.js';
@@ -327,8 +338,60 @@ export const FORMULAS = {
     };
   },
 
-  // 装备增益：固定数值 + 按角色等级缩放百分比 × 单件厨具品阶倍率 + 四件套共鸣
-  getEquipBonus(equip = { knife: 0, wrap: 0, foil: 0, icepack: 0 }, heroLevel = 1, equipTier = null) {
+  // 查询单件厨具当前已解锁的精炼词条槽位数（0 / 1 / 2 / 3）
+  getEquipRefineSlotCount(lv = 0, tierVal = 0) {
+    const safeLv = Math.max(0, lv || 0);
+    const safeTier = Math.max(0, tierVal || 0);
+    let count = 0;
+    EQUIP_REFINE_UNLOCKS.forEach((u) => {
+      if (safeLv >= u.minLv && safeTier >= u.minTier) count += 1;
+    });
+    return count;
+  },
+
+  // 计算单件厨具洗炼所需保鲜膜（基础 2 膜，每锁定 1 条额外 +2 膜）
+  getEquipRefineCost(affixList = [], unlockedSlots = 0) {
+    const safeSlots = Math.max(0, Math.min(3, unlockedSlots || 0));
+    let lockedCount = 0;
+    for (let i = 0; i < safeSlots; i++) {
+      if (affixList?.[i]?.locked) lockedCount += 1;
+    }
+    const cost = REFINE_BASE_WRAP_COST + lockedCount * REFINE_LOCK_EXTRA_COST;
+    const canRoll = safeSlots > 0 && lockedCount < safeSlots;
+    return { cost, lockedCount, unlockedSlots: safeSlots, canRoll };
+  },
+
+  // 格式化单条精炼词条文本
+  formatAffixText(affix) {
+    if (!affix) return '未洗炼';
+    const def = AFFIX_POOL.find((a) => a.key === affix.key);
+    if (!def) return '未知词条';
+    if (def.isPct) {
+      return `${def.label}+${Math.round(affix.val * 100)}%`;
+    }
+    return `${def.label}+${Math.round(affix.val)}`;
+  },
+
+  // 汇总四件厨具已解锁槽位的精炼词条属性总和
+  getEquipAffixBonuses(equip = {}, equipTier = null, equipAffixes = null) {
+    const sum = { atkPct: 0, hpPct: 0, defPct: 0, crit: 0, critDmg: 0, spd: 0, dmgReduce: 0, startEnergy: 0 };
+    if (!equipAffixes) return sum;
+    ['knife', 'wrap', 'foil', 'icepack'].forEach((slot) => {
+      const unlocked = this.getEquipRefineSlotCount(equip?.[slot] || 0, equipTier?.[slot] || 0);
+      const list = equipAffixes?.[slot];
+      if (!Array.isArray(list) || unlocked <= 0) return;
+      for (let i = 0; i < unlocked; i++) {
+        const af = list[i];
+        if (af && af.key in sum && Number.isFinite(af.val)) {
+          sum[af.key] += af.val;
+        }
+      }
+    });
+    return sum;
+  },
+
+  // 装备增益：固定数值 + 按角色等级缩放百分比 × 单件厨具品阶倍率 + 四件套共鸣 + 精炼词条
+  getEquipBonus(equip = { knife: 0, wrap: 0, foil: 0, icepack: 0 }, heroLevel = 1, equipTier = null, equipAffixes = null) {
     const knifeLv = equip?.knife || 0;
     const wrapLv = equip?.wrap || 0;
     const foilLv = equip?.foil || 0;
@@ -340,19 +403,22 @@ export const FORMULAS = {
     const fMult = this.getEquipTierInfo('foil', foilLv, equipTier?.foil || 0).mult;
     const iMult = this.getEquipTierInfo('icepack', iceLv, equipTier?.icepack || 0).mult;
     const resonance = this.getEquipResonance(equip);
+    const af = this.getEquipAffixBonuses(equip, equipTier, equipAffixes);
 
     return {
       atkFlat: Math.floor(knifeLv * 12 * kMult),
-      atkPct: knifeLv * 0.015 * lvPctScale * kMult + iceLv * 0.006 * iMult + resonance.atkHpPct,
+      atkPct: knifeLv * 0.015 * lvPctScale * kMult + iceLv * 0.006 * iMult + resonance.atkHpPct + af.atkPct,
       hpFlat: Math.floor(wrapLv * 90 * wMult),
-      hpPct: wrapLv * 0.018 * lvPctScale * wMult + resonance.atkHpPct,
+      hpPct: wrapLv * 0.018 * lvPctScale * wMult + resonance.atkHpPct + af.hpPct,
       defFlat: Math.floor(foilLv * 8 * fMult),
-      defPct: foilLv * 0.016 * lvPctScale * fMult,
-      crit: Math.min(0.45, iceLv * 0.008 * Math.min(1.5, iMult)),
-      spd: Math.min(0.8, iceLv * 0.012 * Math.min(1.35, iMult)),
-      critDmg: resonance.critDmg,
-      startEnergy: resonance.startEnergy,
+      defPct: foilLv * 0.016 * lvPctScale * fMult + af.defPct,
+      crit: Math.min(0.45, iceLv * 0.008 * Math.min(1.5, iMult)) + af.crit,
+      spd: Math.min(0.8, iceLv * 0.012 * Math.min(1.35, iMult)) + af.spd,
+      critDmg: resonance.critDmg + af.critDmg,
+      startEnergy: resonance.startEnergy + af.startEnergy,
+      dmgReduce: af.dmgReduce,
       resonance,
+      affixes: af,
     };
   },
 
@@ -505,15 +571,84 @@ export const FORMULAS = {
     };
   },
 
+  // 食材觉醒天赋加成（Lv.50 / 150 / 300 已解锁且已选择的 A/B 分支汇总）
+  getTalentBonuses(heroLevel = 1, talents = null) {
+    const sum = { atkPct: 0, hpPct: 0, defPct: 0, crit: 0, critDmg: 0, spd: 0, dmgReduce: 0, startEnergy: 0, regenPct: 0 };
+    if (!talents) return sum;
+    const lv = Math.max(1, heroLevel || 1);
+    HERO_TALENT_TIERS.forEach((tier) => {
+      if (lv < tier.unlockLv) return;
+      const choice = talents[tier.key];
+      const branch = choice && tier.branches[choice];
+      if (!branch?.effects) return;
+      Object.entries(branch.effects).forEach(([k, v]) => {
+        if (k in sum) sum[k] += v;
+      });
+    });
+    return sum;
+  },
+
+  // 冰箱羁绊图鉴全局加成（8 组羁绊，解锁组合即永久生效，随最低星级升级 Lv.1/2/3）
+  getBondBonuses(heroesSave = {}) {
+    const sum = { atkPct: 0, hpPct: 0, defPct: 0, crit: 0, critDmg: 0, spd: 0, startEnergy: 0 };
+    let activeCount = 0;
+
+    const items = HERO_BONDS.map((bond) => {
+      let unlockedNum = 0;
+      let minStars = Infinity;
+      bond.heroes.forEach((hid) => {
+        const h = heroesSave?.[hid];
+        if (h?.unlocked) {
+          unlockedNum += 1;
+          minStars = Math.min(minStars, Math.max(1, h.stars || 1));
+        }
+      });
+      const allUnlocked = unlockedNum === bond.heroes.length;
+      let level = 0;
+      if (allUnlocked) {
+        BOND_STAR_LEVELS.forEach((st) => {
+          if (minStars >= st.minStars) level = st.level;
+        });
+      }
+      const activeEff = level > 0 ? bond.tiers[level - 1] : null;
+      const nextStarLevel = BOND_STAR_LEVELS.find((st) => st.level === level + 1) || null;
+      if (activeEff) {
+        activeCount += 1;
+        Object.entries(activeEff).forEach(([k, v]) => {
+          if (k in sum) sum[k] += v;
+        });
+      }
+      return {
+        ...bond,
+        unlockedNum,
+        totalNum: bond.heroes.length,
+        minStars: allUnlocked ? minStars : 0,
+        level,
+        activeEff,
+        nextEff: nextStarLevel ? bond.tiers[nextStarLevel.level - 1] : null,
+        nextStarLevel,
+        desc: bond.formatDesc(activeEff || bond.tiers[0]),
+      };
+    });
+
+    return {
+      ...sum,
+      activeCount,
+      totalCount: HERO_BONDS.length,
+      items,
+    };
+  },
+
   // 主角实际砸蛋伤害：主角基础伤害 + 全队最高攻击力角色的 12%
-  getEggTapDamage(save) {
+  getEggTapDamage(save, bondBonusObj = null) {
     const base = this.getEggAtk(save.eggLevel, save.eggBreakthrough);
     const colBonus = this.getCollectionBonus(save.heroes).bonus;
+    const bondBonus = bondBonusObj || this.getBondBonuses(save.heroes);
     let maxHeroAtk = 0;
     (save.team || []).forEach((id) => {
       const h = save.heroes?.[id];
       if (h && h.unlocked) {
-        const st = this.getHeroStats(id, h, colBonus);
+        const st = this.getHeroStats(id, h, colBonus, bondBonus);
         if (st.atk > maxHeroAtk) maxHeroAtk = st.atk;
       }
     });
@@ -521,10 +656,12 @@ export const FORMULAS = {
     return { total: base + inherited, base, inherited };
   },
 
-  // 角色核心属性：等级复利 × 突破 × 升星 × 彩色星阶质变 × 图鉴全局加成 × 厨具品阶&共鸣加成
-  getHeroStats(heroId, heroSave, collectionBonus = 0) {
+  // 角色核心属性：等级复利 × 突破 × 升星 × 彩色星阶 × 图鉴&羁绊全局加成 × 厨具品阶/共鸣/精炼 × 觉醒天赋
+  getHeroStats(heroId, heroSave, collectionBonus = 0, bondBonus = null) {
     const cfg = HEROES.find((h) => h.id === heroId);
-    if (!cfg || !heroSave) return { atk: 0, hp: 100, def: 0, crit: 0.1, spd: 1.0, startEnergy: 25, critDmgBonus: 0 };
+    if (!cfg || !heroSave) {
+      return { atk: 0, hp: 100, def: 0, crit: 0.1, spd: 1.0, startEnergy: 25, critDmgBonus: 0, dmgReduce: 0, regenPct: 0 };
+    }
 
     const lv = Math.max(1, heroSave.level || 1);
     const stars = Math.max(1, heroSave.stars || 1);
@@ -548,23 +685,28 @@ export const FORMULAS = {
       : 1.0;
     const colMult = 1 + Math.max(0, collectionBonus || 0);
 
-    const rawAtk = cfg.baseAtk * rMult * lvMult * starMult * btMult * p300Atk * p500All * p500Atk * colMult * (1 + starTier.atkBonus);
-    const rawHp = cfg.baseHp * rMult * lvMult * starMult * btMult * p300Hp * p500All * colMult * (1 + starTier.hpBonus);
-    const rawDef = cfg.baseDef * rMult * Math.pow(1.022, lv - 1) * starMult * Math.pow(1.35, bt) * p500All;
+    const b = bondBonus || { atkPct: 0, hpPct: 0, defPct: 0, crit: 0, critDmg: 0, spd: 0, startEnergy: 0 };
+    const tl = this.getTalentBonuses(lv, heroSave.talents);
 
-    const eq = this.getEquipBonus(heroSave.equip, lv, heroSave.equipTier);
-    const atk = Math.floor(rawAtk * (1 + eq.atkPct) + eq.atkFlat);
-    const hp = Math.floor(rawHp * (1 + eq.hpPct) + eq.hpFlat);
-    const def = Math.floor(rawDef * (1 + eq.defPct) + eq.defFlat);
+    const rawAtk = cfg.baseAtk * rMult * lvMult * starMult * btMult * p300Atk * p500All * p500Atk * colMult * (1 + starTier.atkBonus + (b.atkPct || 0));
+    const rawHp = cfg.baseHp * rMult * lvMult * starMult * btMult * p300Hp * p500All * colMult * (1 + starTier.hpBonus + (b.hpPct || 0));
+    const rawDef = cfg.baseDef * rMult * Math.pow(1.022, lv - 1) * starMult * Math.pow(1.35, bt) * p500All * (1 + (b.defPct || 0));
+
+    const eq = this.getEquipBonus(heroSave.equip, lv, heroSave.equipTier, heroSave.equipAffixes);
+    const atk = Math.floor(rawAtk * (1 + eq.atkPct + tl.atkPct) + eq.atkFlat);
+    const hp = Math.floor(rawHp * (1 + eq.hpPct + tl.hpPct) + eq.hpFlat);
+    const def = Math.floor(rawDef * (1 + eq.defPct + tl.defPct) + eq.defFlat);
 
     return {
       atk,
       hp,
       def,
-      crit: 0.12 + eq.crit + starTier.critBonus,
-      spd: cfg.speed * (1 + eq.spd) * p500Spd,
-      startEnergy: Math.min(100, 25 + starTier.startEnergy + eq.startEnergy),
-      critDmgBonus: eq.critDmg,
+      crit: 0.12 + eq.crit + starTier.critBonus + tl.crit + (b.crit || 0),
+      spd: cfg.speed * (1 + eq.spd + tl.spd + (b.spd || 0)) * p500Spd,
+      startEnergy: Math.min(100, 25 + starTier.startEnergy + eq.startEnergy + tl.startEnergy + (b.startEnergy || 0)),
+      critDmgBonus: eq.critDmg + tl.critDmg + (b.critDmg || 0),
+      dmgReduce: Math.min(0.45, (eq.dmgReduce || 0) + (tl.dmgReduce || 0)),
+      regenPct: tl.regenPct || 0,
     };
   },
 
@@ -594,14 +736,15 @@ export const FORMULAS = {
     return { active: false, count: maxCount, faction: null, bonus: 0, label: '未激活阵营拼盘光环' };
   },
 
-  getTotalPower(save, platterBonus, collectionBonusObj = null) {
+  getTotalPower(save, platterBonus, collectionBonusObj = null, bondBonusObj = null) {
     const bonus = platterBonus ? platterBonus.bonus : this.getPlatterBonus(save.team).bonus;
     const colBonus = collectionBonusObj ? collectionBonusObj.bonus : this.getCollectionBonus(save.heroes).bonus;
-    let power = this.getEggTapDamage(save).total * 3;
+    const bondBonus = bondBonusObj || this.getBondBonuses(save.heroes);
+    let power = this.getEggTapDamage(save, bondBonus).total * 3;
     (save.team || []).forEach((id) => {
       const h = save.heroes[id];
       if (h && h.unlocked) {
-        const st = this.getHeroStats(id, h, colBonus);
+        const st = this.getHeroStats(id, h, colBonus, bondBonus);
         power += st.atk * 5 + st.hp * 0.35 + st.def * 4;
       }
     });
