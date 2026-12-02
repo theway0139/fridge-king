@@ -19,6 +19,8 @@ const BattleArena = forwardRef(function BattleArena(
     save,
     battleUI,
     platterBonus,
+    bossFailTip,
+    onDismissFailTip,
     onStageTap,
     onReturnMain,
     onRetryBoss,
@@ -283,6 +285,22 @@ const BattleArena = forwardRef(function BattleArena(
         )}
       </div>
 
+      {/* 战败智能引导提示条 */}
+      {battleMode === 'main' && bossFailTip && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="z-30 mt-1 px-2.5 py-1 rounded-lg bg-amber-950/90 border border-amber-400/70 text-amber-200 text-[10px] font-bold flex items-center justify-between gap-1.5 shadow-lg"
+        >
+          <span className="leading-snug">{bossFailTip}</span>
+          <button
+            onClick={(e) => { e.stopPropagation(); onDismissFailTip?.(); }}
+            className="shrink-0 text-amber-300/80 hover:text-white px-1 font-black"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* 敌人区域 */}
       <div className="flex flex-col items-center justify-center my-auto z-10 relative">
         {/* 计时器 / 模式标题 */}
@@ -306,12 +324,13 @@ const BattleArena = forwardRef(function BattleArena(
               ? '👻 深夜饿死鬼 (累计伤害模式)'
               : battleMode === 'tower'
               ? `🧹 过期杂物 第${save.towerFloor}层`
-              : `${stageInfo.isBoss ? '👑 ' : ''}${stageInfo.name}`}
+              : `${stageInfo.isBoss ? '👑 ' : stageInfo.isMiniBoss ? '⚔️ ' : ''}${stageInfo.name}`}
           </span>
           {battleUI.debuffs.burn > 0 && <span className="text-[9px] bg-red-600 px-1 rounded">🔥</span>}
           {battleUI.debuffs.poison > 0 && <span className="text-[9px] bg-lime-600 px-1 rounded">☠️</span>}
           {battleUI.debuffs.defDown > 0 && <span className="text-[9px] bg-sky-600 px-1 rounded">💧</span>}
           {battleUI.debuffs.stun > 0 && <span className="text-[9px] bg-purple-600 px-1 rounded">💫</span>}
+          {battleUI.debuffs.vuln > 0 && <span className="text-[9px] bg-rose-600 px-1 rounded">💔</span>}
         </div>
 
         {/* 血条或累计伤害条 */}
@@ -339,7 +358,7 @@ const BattleArena = forwardRef(function BattleArena(
           <EnemyAvatar
             mode={battleMode}
             zoneIdx={battleMode === 'tower' ? save.towerFloor : stageInfo.zoneIdx}
-            isBoss={battleMode === 'dailyBoss' || stageInfo.isBoss || (battleMode === 'tower' && save.towerFloor % 10 === 0)}
+            isBoss={battleMode === 'dailyBoss' || stageInfo.isBoss || stageInfo.isMiniBoss || (battleMode === 'tower' && save.towerFloor % 10 === 0)}
             size={battleMode === 'dailyBoss' ? 86 : 70}
           />
         </div>

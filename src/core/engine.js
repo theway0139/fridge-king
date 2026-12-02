@@ -5,6 +5,38 @@ import { FORMULAS, formatNum } from './formulas.js';
 import { defaultEquip } from './saveManager.js';
 
 // ============================================================================
+// 战败智能诊断生成（减少卡关挫败感，引导极限单核与献祭流）
+// ============================================================================
+export const buildBossFailHint = (save, reason = 'timeout') => {
+  const highLvHeroes = Object.entries(save.heroes || {})
+    .filter(([, h]) => h && h.unlocked && (h.level || 1) >= 15);
+  const hasSacrifice = save.team.includes('half_onion') || save.team.includes('withered_scallion');
+  const firstHero = save.team[0];
+
+  if (reason === 'wipe') {
+    if (save.heroes?.half_onion?.unlocked && firstHero !== 'half_onion') {
+      return '💡 前排扛不住：试试把【半颗洋葱】设为1号位献祭眩晕+易伤，保护主C输出！';
+    }
+    if (save.heroes?.withered_scallion?.unlocked && firstHero !== 'withered_scallion') {
+      return '💡 前排扛不住：试试把1级【干瘪小葱】放1号位献祭，给全队加攻速与20%减伤！';
+    }
+    if (highLvHeroes.length >= 2) {
+      return '💡 资源太分散：试试【无损重生】其他食材，把食盐全灌给主C（如僵尸肉）扛伤反杀！';
+    }
+    return '💡 前排扛不住：优先强化主C的「保鲜膜/铝箔纸」或挂机5分钟提升主C等级！';
+  }
+
+  // timeout（输出不足）
+  if (highLvHeroes.length >= 2) {
+    return '💡 输出不足：检测到多角色分散升级，点击【无损重生】收回资源，极限单养主C可瞬间破关！';
+  }
+  if (!hasSacrifice && (save.heroes?.half_onion?.unlocked || save.heroes?.withered_scallion?.unlocked)) {
+    return '💡 输出差一点：上阵1级【干瘪小葱】或【半颗洋葱】献祭，给主C叠满攻速与易伤！';
+  }
+  return '💡 输出不足：可去「装备」页极限强化主C菜刀，或挂机/开保鲜盒攒一波升级再战！';
+};
+
+// ============================================================================
 // 1. 纯 JS 100ms 固定步长战斗引擎 (无 DOM / React 依赖)
 // ============================================================================
 export class BattleEngine {
@@ -19,10 +51,13 @@ export class BattleEngine {
       microwaveEnergy: 40,
       microwaveActive: 0,
       heroStates: {}, // { [id]: { hp, maxHp, atb, energy, alive, berserked, colaStacks } }
-      debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0 },
+      debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 },
       burnDmg: 0,
       poisonCap: 0,
+      defDownRatio: 0.4,
+      vulnBonus: 0.25,
       scallionBuff: false, // 干瘪小葱阵亡永久光环
+      scallionLv: 1,
       enemyAtb: 0,
       tickCount: 0,
       lungingHero: null,
@@ -70,6 +105,7 @@ export class BattleEngine {
     });
     this.state.heroStates = states;
     this.state.scallionBuff = false;
+    this.state.scallionLv = save.heroes?.withered_scallion?.level || 1;
     this.state.enemyAtb = 0;
   }
 
@@ -77,8 +113,10 @@ export class BattleEngine {
   startBattleMode(mode, save, customStageOrFloor = null, emit = null) {
     this.mode = mode;
     const eng = this.state;
-    eng.debuffs = { burn: 0, poison: 0, defDown: 0, stun: 0 };
+    eng.debuffs = { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 };
     eng.dailyDamage = 0;
+    eng.defDownRatio = 0.4;
+    eng.vulnBonus = 0.25;
     this.resetHeroBattleStates(save);
 
     if (mode === 'main') {
@@ -179,11 +217,15 @@ export class BattleEngine {
 
     if (mode === 'main') {
       const isBoss = save.stage % 10 === 0;
+      const isMiniBoss = save.stage % 5 === 0 && !isBoss;
       const saltGain = FORMULAS.getEnemyRewardSalt(save.stage);
-      const dropPlastic = isBoss ? 0 : (Math.random() < 0.28 ? 1 : 0);
+      const dropPlastic = isBoss ? 0 : (Math.random() < (isMiniBoss ? 0.55 : 0.28) ? 1 : 0);
       const dropGlass = isBoss ? 1 : 0;
 
-      if (isBoss) hooks.onEvent({ type: 'sfx', sound: 'bossClear' });
+      if (isBoss) {
+        hooks.onEvent({ type: 'sfx', sound: 'bossClear' });
+        hooks.onEvent({ type: 'bossFailDiag', tip: '' });
+      }
 
       const nextStage = save.bossFailed ? save.stage : save.stage + 1;
       hooks.onSaveUpdate((prev) => ({
@@ -203,7 +245,7 @@ export class BattleEngine {
       eng.enemyHp = nextHp;
       eng.enemyMaxHp = nextHp;
       eng.timer = 30;
-      eng.debuffs = { burn: 0, poison: 0, defDown: 0, stun: 0 };
+      eng.debuffs = { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 };
       this.resetHeroBattleStates({ ...save, stage: nextStage });
 
       if (dropGlass > 0) hooks.onEvent({ type: 'floater', text: '掉落 玻璃保鲜盒!', floaterType: 'ult' });
@@ -211,28 +253,31 @@ export class BattleEngine {
     }
   }
 
-  // 造成伤害通用入口
+  // 造成伤害通用入口（百分比减伤 + 保底 10% 伤害 + 阵营/女帝/小葱/易伤乘区）
   applyDamage(save, rawAtk, isClick = false, heroCrit = 0.12, customCritMult = 1.65, hooks) {
     const eng = this.state;
     const mode = this.mode;
 
     const hasLaoganma = save.team.includes('laoganma') && eng.heroStates.laoganma?.alive !== false;
+    const laoganmaLv = save.heroes?.laoganma?.level || 1;
+    const laoganmaAtkBonus = hasLaoganma ? (laoganmaLv >= 300 ? 0.35 : 0.25) : 0;
+    const scallionAtkBonus = eng.scallionBuff ? (eng.scallionLv >= 100 ? 0.25 : 0.20) : 0;
     const platter = FORMULAS.getPlatterBonus(save.team);
 
-    const atkMult = 1 + platter.bonus + (hasLaoganma ? 0.25 : 0);
+    const atkMult = 1 + platter.bonus + laoganmaAtkBonus + scallionAtkBonus;
     let critRate = heroCrit + (hasLaoganma ? 0.30 : 0);
     if (eng.microwaveActive > 0) critRate = 1.0;
 
-    const scaleStage = mode === 'tower' ? save.towerFloor * 2 : save.stage;
     let def = mode === 'tower'
       ? FORMULAS.getTowerEnemyDef(save.towerFloor)
       : mode === 'dailyBoss'
       ? FORMULAS.getEnemyDef(save.stage) * 0.8
       : FORMULAS.getEnemyDef(save.stage);
 
-    if (eng.debuffs.defDown > 0) def *= 0.6;
+    if (eng.debuffs.defDown > 0) def *= (1 - (eng.defDownRatio || 0.4));
 
-    const { dmg, isCrit } = FORMULAS.calcDamage(rawAtk * atkMult, def, scaleStage, critRate, customCritMult);
+    const dmgMult = 1 + (eng.debuffs.vuln > 0 ? (eng.vulnBonus || 0.25) : 0);
+    const { dmg, isCrit } = FORMULAS.calcDamage(rawAtk * atkMult, def, critRate, customCritMult, dmgMult);
 
     if (mode === 'dailyBoss') {
       eng.dailyDamage += dmg;
@@ -269,12 +314,14 @@ export class BattleEngine {
     }
   }
 
-  // 点击战场砸蛋
+  // 点击战场砸蛋：主角基础伤害 + 全队最高攻击力角色 12%（微波炉期间额外翻倍且必暴）
   tapStage(save, hooks, clickPos = null) {
     hooks.onEvent({ type: 'eggBounce' });
     hooks.onEvent({ type: 'vfx', vfxType: 'egg_tap', clickPos });
-    const eggAtk = FORMULAS.getEggAtk(save.eggLevel, save.eggBreakthrough);
-    this.applyDamage(save, eggAtk, true, 0.15, 1.65, hooks);
+    const tapInfo = FORMULAS.getEggTapDamage(save);
+    const microwaveBoost = this.state.microwaveActive > 0 ? 2.0 : 1.0;
+    const tapCrit = this.state.microwaveActive > 0 ? 1.0 : 0.15;
+    this.applyDamage(save, tapInfo.total * microwaveBoost, true, tapCrit, 1.65, hooks);
     return this.getSnapshot();
   }
 
@@ -290,6 +337,20 @@ export class BattleEngine {
     return true;
   }
 
+  // Boss 战败统一处理（退回刷小怪 + 智能诊断引导）
+  handleMainBossFailure(save, hooks, reason) {
+    const fallback = Math.max(1, save.stage - 1);
+    const tip = buildBossFailHint(save, reason);
+    hooks.onSaveUpdate((prev) => ({ ...prev, stage: fallback, bossFailed: true }));
+    this.startBattleMode('main', save, fallback, hooks.onEvent);
+    hooks.onEvent({
+      type: 'floater',
+      text: reason === 'wipe' ? '全队阵亡！退回刷小怪' : '超时！退回刷小怪',
+      floaterType: 'ult',
+    });
+    hooks.onEvent({ type: 'bossFailDiag', reason, tip });
+  }
+
   // 100ms 固定步长 Tick
   stepTick(save, hooks) {
     const eng = this.state;
@@ -299,7 +360,7 @@ export class BattleEngine {
 
     // 1. 状态衰减
     if (eng.microwaveActive > 0) eng.microwaveActive = Math.max(0, eng.microwaveActive - dt);
-    ['burn', 'poison', 'defDown', 'stun'].forEach((k) => {
+    ['burn', 'poison', 'defDown', 'stun', 'vuln'].forEach((k) => {
       if (eng.debuffs[k] > 0) eng.debuffs[k] = Math.max(0, eng.debuffs[k] - dt);
     });
 
@@ -318,10 +379,7 @@ export class BattleEngine {
           this.startBattleMode('main', save, null, hooks.onEvent);
           return null;
         } else {
-          const fallback = Math.max(1, save.stage - 1);
-          hooks.onSaveUpdate((prev) => ({ ...prev, stage: fallback, bossFailed: true }));
-          this.startBattleMode('main', save, fallback, hooks.onEvent);
-          hooks.onEvent({ type: 'floater', text: '超时！退回刷小怪', floaterType: 'ult' });
+          this.handleMainBossFailure(save, hooks, 'timeout');
           return null;
         }
       }
@@ -335,6 +393,7 @@ export class BattleEngine {
         hooks.onEvent({ type: 'floater', text: `灼烧 ${formatNum(eng.burnDmg)}`, floaterType: 'dot' });
       }
       if (eng.debuffs.poison > 0) {
+        // 发芽土豆毒伤：每秒 2.5% 最大生命，单跳上限为自身攻击力 600%（500 级被动额外 +15%）
         const pDmg = mode === 'dailyBoss'
           ? eng.poisonCap
           : Math.min(eng.poisonCap, Math.floor(eng.enemyMaxHp * 0.025));
@@ -350,45 +409,84 @@ export class BattleEngine {
       }
     }
 
-    // 4. 敌人反击（每 2.2 秒攻击一名存活英雄，触发僵尸肉狂暴/洋葱亡语/小葱献祭/酸奶治疗）
+    // 4. 敌人反击（每 2.2 秒攻击一名存活英雄，触发僵尸肉防秒杀锁血狂暴 / 洋葱1级完整献祭 / 小葱1级完整献祭）
     if (eng.debuffs.stun <= 0 && (mode === 'dailyBoss' || eng.enemyHp > 0)) {
       eng.enemyAtb += 4.5;
       if (eng.enemyAtb >= 100) {
         eng.enemyAtb = 0;
         const aliveIds = save.team.filter((id) => eng.heroStates[id]?.alive);
         if (aliveIds.length > 0) {
-          // 优先打干瘪小葱(嘲讽)，否则打一号位
-          const targetId = aliveIds.includes('withered_scallion') ? 'withered_scallion' : aliveIds[0];
+          // 优先打 1 号位（若干瘪小葱存活且不在1号位也可嘲讽保护主C）
+          const firstAlive = aliveIds[0];
+          const targetId = (firstAlive === 'half_onion' || firstAlive === 'withered_scallion')
+            ? firstAlive
+            : (aliveIds.includes('withered_scallion') ? 'withered_scallion' : firstAlive);
           const st = eng.heroStates[targetId];
-          const hStats = FORMULAS.getHeroStats(targetId, save.heroes[targetId]);
+          const hSave = save.heroes[targetId];
+          const hStats = FORMULAS.getHeroStats(targetId, hSave);
           const rawEnemyAtk = mode === 'tower'
             ? FORMULAS.getTowerEnemyAtk(save.towerFloor)
             : FORMULAS.getEnemyAtk(save.stage);
-          const dmgRed = eng.scallionBuff ? 0.8 : 1.0;
-          const taken = Math.max(1, Math.floor((rawEnemyAtk * 100 / (100 + hStats.def)) * dmgRed));
-          st.hp = Math.max(0, st.hp - taken);
 
-          // 冻成砖的僵尸肉：<30% 触发彻底解冻狂暴
-          if (targetId === 'zombie_meat' && !st.berserked && st.hp > 0 && st.hp / st.maxHp < 0.3) {
+          // 百分比减伤 + 小葱减伤 + 僵尸肉狂暴 25% 减伤
+          const scallionRed = eng.scallionBuff ? (eng.scallionLv >= 300 ? 0.75 : 0.80) : 1.0;
+          const berserkRed = (targetId === 'zombie_meat' && st.berserked) ? 0.75 : 1.0;
+          const defRed = 1000 / (1000 + Math.max(0, hStats.def));
+          const taken = Math.max(1, Math.floor(rawEnemyAtk * defRed * scallionRed * berserkRed));
+
+          const nextHp = st.hp - taken;
+
+          // 冻成砖的僵尸肉「吕布心魔」防秒杀锁血机制：
+          // 每场首次血量跌破 30%（即使原本致死）强制锁血 10% 并瞬间回血 35%，触发解冻狂暴
+          if (targetId === 'zombie_meat' && !st.berserked && nextHp < st.maxHp * 0.3) {
             st.berserked = true;
+            const lockedHp = Math.max(1, Math.floor(st.maxHp * 0.1));
+            const healAmt = Math.floor(st.maxHp * 0.35);
+            st.hp = Math.min(st.maxHp, lockedHp + healAmt);
             hooks.onEvent({ type: 'vfx', vfxType: 'zombie_berserk', heroId: 'zombie_meat' });
-            hooks.onEvent({ type: 'floater', text: '🥩 僵尸肉彻底解冻！攻+100%', floaterType: 'ult' });
+            hooks.onEvent({ type: 'floater', text: '🥩【解冻狂暴】锁血回春！攻+80%', floaterType: 'ult' });
+            hooks.onEvent({ type: 'floater', text: `+${formatNum(healAmt)}`, floaterType: 'heal', heroId: 'zombie_meat' });
             hooks.onEvent({ type: 'sfx', sound: 'ult' });
+          } else {
+            st.hp = Math.max(0, nextHp);
           }
 
-          // 英雄阵亡触发亡语
+          // 英雄阵亡触发亡语（1 级即可 100% 触发完整被动效果）
           if (st.hp <= 0) {
             st.alive = false;
             if (targetId === 'half_onion') {
-              eng.debuffs.stun = 2.5;
+              const onionLv = hSave?.level || 1;
+              eng.debuffs.stun = Math.max(eng.debuffs.stun, onionLv >= 300 ? 2.9 : 2.5);
+              eng.debuffs.vuln = Math.max(eng.debuffs.vuln, 6);
+              eng.vulnBonus = onionLv >= 500 ? 0.30 : 0.25;
               hooks.onEvent({ type: 'vfx', vfxType: 'onion_death', heroId: 'half_onion' });
               this.emitShake(hooks, true);
-              hooks.onEvent({ type: 'floater', text: '🧅 洋葱阵亡爆催泪弹！眩晕', floaterType: 'ult' });
+              hooks.onEvent({ type: 'floater', text: '🧅 洋葱献祭！眩晕+易伤25%', floaterType: 'ult' });
             } else if (targetId === 'withered_scallion') {
               eng.scallionBuff = true;
+              eng.scallionLv = hSave?.level || 1;
               const survivors = save.team.filter((id) => id !== 'withered_scallion' && eng.heroStates[id]?.alive);
               hooks.onEvent({ type: 'vfx', vfxType: 'scallion_sacrifice', heroId: 'withered_scallion', targetHeroIds: survivors });
-              hooks.onEvent({ type: 'floater', text: '🥬 葱花提鲜！全队+25%速/20%减伤', floaterType: 'ult' });
+              hooks.onEvent({ type: 'floater', text: '🥬 葱花献祭！全队+20%攻/+25%速', floaterType: 'ult' });
+            }
+
+            // 检测全队团灭
+            const remainingAlive = save.team.filter((id) => eng.heroStates[id]?.alive);
+            if (remainingAlive.length === 0) {
+              if (mode === 'main' && save.stage % 10 === 0 && !save.bossFailed) {
+                this.handleMainBossFailure(save, hooks, 'wipe');
+                return null;
+              } else if (mode === 'tower') {
+                hooks.onEvent({ type: 'floater', text: '爬塔全员阵亡！', floaterType: 'ult' });
+                this.startBattleMode('main', save, null, hooks.onEvent);
+                return null;
+              } else if (mode === 'main') {
+                // 普通关全灭立即复活重开当前波次
+                this.resetHeroBattleStates(save);
+                eng.enemyHp = eng.enemyMaxHp;
+                hooks.onEvent({ type: 'floater', text: '全员阵亡，重新挑战本关', floaterType: 'ult' });
+                return null;
+              }
             }
           }
         }
@@ -412,13 +510,20 @@ export class BattleEngine {
       if (!st.alive) return;
 
       const stats = FORMULAS.getHeroStats(heroId, hSave);
+      const heroLv = hSave.level || 1;
       st.atb += stats.spd * 10 * globalSpd;
 
       if (st.atb >= 100 && (mode === 'dailyBoss' || eng.enemyHp > 0)) {
         st.atb -= 100;
         lunged = heroId;
         hooks.onEvent({ type: 'heroLunge', heroId });
-        const effAtk = st.berserked ? stats.atk * 2.0 : stats.atk;
+
+        // 僵尸肉狂暴：+80% 攻击（500 级被动额外 +25%）
+        const zombieBerserkAtkMult = heroLv >= 500 ? 2.05 : 1.80;
+        const zombieLifesteal = heroLv >= 300 ? 0.55 : 0.45;
+        const effAtk = (heroId === 'zombie_meat' && st.berserked)
+          ? stats.atk * zombieBerserkAtkMult
+          : stats.atk;
         const isRed = cfg.rarity === 'red';
 
         // 摇晃过的冰可乐：3层气压触发开盖喷射
@@ -427,12 +532,14 @@ export class BattleEngine {
           if (st.colaStacks >= 3) {
             st.colaStacks = 0;
             st.energy = 0;
+            const colaMult = heroLv >= 300 ? 4.6 : 4.2;
+            const colaCrit = stats.crit + (heroLv >= 100 ? 0.15 : 0);
             hooks.onEvent({ type: 'sfx', sound: 'ult' });
             hooks.onEvent({ type: 'vfx', vfxType: 'cola_ult', heroId: 'shaken_cola' });
             hooks.onEvent({ type: 'hitStop', durationMs: 50 });
             this.emitShake(hooks, true);
-            hooks.onEvent({ type: 'floater', text: '🥤【开盖喷射】420%爆发!', floaterType: 'ult' });
-            this.applyDamage(save, effAtk * 4.2, false, stats.crit, 1.9, hooks);
+            hooks.onEvent({ type: 'floater', text: `🥤【开盖喷射】${Math.round(colaMult * 100)}%爆发!`, floaterType: 'ult' });
+            this.applyDamage(save, effAtk * colaMult, false, colaCrit, 1.9, hooks);
             return;
           }
         }
@@ -450,37 +557,43 @@ export class BattleEngine {
               heroId: 'zombie_meat',
               heavy: true,
             });
-            const dealt = this.applyDamage(save, effAtk * 3.4, false, stats.crit, 1.8, hooks);
+            const ultCritMult = (st.berserked && heroLv >= 100) ? 2.05 : 1.8;
+            const dealt = this.applyDamage(save, effAtk * 3.4, false, stats.crit, ultCritMult, hooks);
             if (st.berserked) {
-              const heal = Math.floor(dealt * 0.5);
+              const heal = Math.floor(dealt * zombieLifesteal);
               st.hp = Math.min(st.maxHp, st.hp + heal);
               hooks.onEvent({ type: 'floater', text: `+${formatNum(heal)}`, floaterType: 'heal', heroId: 'zombie_meat' });
             }
           } else if (heroId === 'laoganma') {
-            eng.debuffs.burn = 6;
-            eng.burnDmg = Math.floor(effAtk * 0.9);
+            eng.debuffs.burn = heroLv >= 500 ? 8 : 6;
+            eng.burnDmg = Math.floor(effAtk * (heroLv >= 100 ? 1.125 : 0.9));
             hooks.onEvent({ type: 'vfx', vfxType: 'laoganma_ult', heroId: 'laoganma' });
             this.applyDamage(save, effAtk * 2.2, false, stats.crit, 1.65, hooks);
           } else if (heroId === 'half_onion') {
-            eng.debuffs.stun = 2.2;
+            eng.debuffs.stun = Math.max(eng.debuffs.stun, heroLv >= 300 ? 2.6 : 2.2);
+            if (heroLv >= 100) {
+              eng.debuffs.vuln = Math.max(eng.debuffs.vuln, 5);
+              eng.vulnBonus = heroLv >= 500 ? 0.30 : 0.25;
+            }
             hooks.onEvent({ type: 'vfx', vfxType: 'onion_ult', heroId: 'half_onion' });
             this.applyDamage(save, effAtk * 2.0, false, stats.crit, 1.65, hooks);
           } else if (heroId === 'sprouted_potato') {
-            eng.debuffs.poison = 6;
-            eng.poisonCap = effAtk * 15;
+            eng.debuffs.poison = heroLv >= 100 ? 8 : 6;
+            eng.poisonCap = Math.floor(effAtk * (heroLv >= 500 ? 6.9 : 6.0));
             hooks.onEvent({ type: 'vfx', vfxType: 'potato_poison', heroId: 'sprouted_potato', heavy: true });
             this.applyDamage(save, effAtk * 1.8, false, stats.crit, 1.65, hooks);
           } else if (heroId === 'expired_yogurt') {
             eng.debuffs.defDown = 6;
+            eng.defDownRatio = heroLv >= 300 ? 0.45 : 0.40;
             this.applyDamage(save, effAtk * 1.6, false, stats.crit, 1.65, hooks);
-            // 治疗血量最低的2名存活队友
+            const healPct = heroLv >= 100 ? 0.32 : 0.28;
             const targets = save.team
               .filter((id) => eng.heroStates[id]?.alive)
               .sort((a, b) => (eng.heroStates[a].hp / eng.heroStates[a].maxHp) - (eng.heroStates[b].hp / eng.heroStates[b].maxHp))
               .slice(0, 2);
             targets.forEach((tid) => {
               const tState = eng.heroStates[tid];
-              const healAmt = Math.floor(tState.maxHp * 0.28);
+              const healAmt = Math.floor(tState.maxHp * healPct);
               tState.hp = Math.min(tState.maxHp, tState.hp + healAmt);
             });
             hooks.onEvent({ type: 'vfx', vfxType: 'yogurt_ult', heroId: 'expired_yogurt', targetHeroIds: targets });
@@ -517,11 +630,11 @@ export class BattleEngine {
 
           const dealt = this.applyDamage(save, effAtk, false, stats.crit, 1.65, hooks);
           if (heroId === 'zombie_meat' && st.berserked) {
-            st.hp = Math.min(st.maxHp, st.hp + Math.floor(dealt * 0.5));
+            st.hp = Math.min(st.maxHp, st.hp + Math.floor(dealt * zombieLifesteal));
           }
           if (heroId === 'sprouted_potato') {
-            eng.debuffs.poison = Math.max(eng.debuffs.poison, 4);
-            eng.poisonCap = effAtk * 15;
+            eng.debuffs.poison = Math.max(eng.debuffs.poison, heroLv >= 100 ? 6 : 4);
+            eng.poisonCap = Math.floor(effAtk * (heroLv >= 500 ? 6.9 : 6.0));
           }
         }
       }
@@ -534,7 +647,7 @@ export class BattleEngine {
 }
 
 // ============================================================================
-// 2. 纯逻辑养成与开盒状态演算 (SAVE STATE ACTIONS)
+// 2. 纯逻辑养成、无损重生与开盒状态演算 (SAVE STATE ACTIONS)
 // ============================================================================
 
 // 计算最强战力阵容
@@ -550,8 +663,22 @@ export const computeBestTeam = (save) => {
     .map((h) => h.id);
 };
 
-// 升级/突破主角鸡蛋
-export const calcUpgradeEgg = (prev, times = 1) => {
+// 设为 1 号位（便于将 1 级洋葱/小葱放前排献祭）
+export const calcSetFirstSlot = (prev, heroId) => {
+  if (!prev.team.includes(heroId)) return { nextSave: prev, changed: false };
+  if (prev.team[0] === heroId) return { nextSave: prev, changed: false };
+  const nextTeam = [heroId, ...prev.team.filter((id) => id !== heroId)];
+  return {
+    nextSave: { ...prev, team: nextTeam },
+    changed: true,
+    resetBattle: true,
+    sound: 'levelUp',
+    toast: '已设为 1 号位前排！',
+  };
+};
+
+// 升级/突破主角鸡蛋（支持 1 / 10 / 50 / 'breakthrough'）
+export const calcUpgradeEgg = (prev, modeOrTimes = 1) => {
   let { salt, wraps, eggLevel, eggBreakthrough } = prev;
   if (FORMULAS.needsBreakthrough(eggLevel, eggBreakthrough)) {
     const cost = FORMULAS.getBreakthroughCost(eggLevel);
@@ -560,10 +687,15 @@ export const calcUpgradeEgg = (prev, times = 1) => {
       nextSave: { ...prev, wraps: wraps - cost, eggBreakthrough: eggBreakthrough + 1 },
       changed: true,
       sound: 'levelUp',
+      toast: `主角突破成功！全局伤害 ×1.65`,
     };
   }
+  const maxSteps = modeOrTimes === 'breakthrough'
+    ? Math.max(1, FORMULAS.getNextBreakthroughLevel(eggLevel) - eggLevel)
+    : Math.max(1, Number(modeOrTimes) || 1);
+
   let up = 0;
-  for (let i = 0; i < times; i++) {
+  for (let i = 0; i < maxSteps; i++) {
     if (FORMULAS.needsBreakthrough(eggLevel, eggBreakthrough)) break;
     const cost = FORMULAS.getUpgradeCost(eggLevel);
     if (salt >= cost) { salt -= cost; eggLevel += 1; up++; } else break;
@@ -574,8 +706,8 @@ export const calcUpgradeEgg = (prev, times = 1) => {
   return { nextSave: prev, changed: false, toast: '食盐不足' };
 };
 
-// 升级/突破食材角色
-export const calcUpgradeHero = (prev, heroId, times = 1) => {
+// 升级/突破食材角色（支持 1 / 10 / 50 / 'breakthrough'）
+export const calcUpgradeHero = (prev, heroId, modeOrTimes = 1) => {
   const h = prev.heroes[heroId];
   if (!h || !h.unlocked) return { nextSave: prev, changed: false };
   let { salt, wraps } = prev;
@@ -584,14 +716,21 @@ export const calcUpgradeHero = (prev, heroId, times = 1) => {
   if (FORMULAS.needsBreakthrough(level, breakthrough)) {
     const cost = FORMULAS.getBreakthroughCost(level);
     if (wraps < cost) return { nextSave: prev, changed: false, toast: '保鲜膜不足' };
+    const nextBt = breakthrough + 1;
     return {
-      nextSave: { ...prev, wraps: wraps - cost, heroes: { ...prev.heroes, [heroId]: { ...h, breakthrough: breakthrough + 1 } } },
+      nextSave: { ...prev, wraps: wraps - cost, heroes: { ...prev.heroes, [heroId]: { ...h, breakthrough: nextBt } } },
       changed: true,
+      resetBattle: true,
       sound: 'levelUp',
+      toast: `突破成功！全属性 ×1.65`,
     };
   }
+  const maxSteps = modeOrTimes === 'breakthrough'
+    ? Math.max(1, FORMULAS.getNextBreakthroughLevel(level) - level)
+    : Math.max(1, Number(modeOrTimes) || 1);
+
   let up = 0;
-  for (let i = 0; i < times; i++) {
+  for (let i = 0; i < maxSteps; i++) {
     if (FORMULAS.needsBreakthrough(level, breakthrough)) break;
     const cost = FORMULAS.getUpgradeCost(level);
     if (salt >= cost) { salt -= cost; level += 1; up++; } else break;
@@ -604,6 +743,68 @@ export const calcUpgradeHero = (prev, heroId, times = 1) => {
     };
   }
   return { nextSave: prev, changed: false, toast: '食盐不足' };
+};
+
+// 100% 无损重生（重置角色至 1 级/0 突破，保留星级与碎片，实时反算返还 100% 食盐与保鲜膜）
+export const calcRebirthHero = (prev, heroId) => {
+  const h = prev.heroes[heroId];
+  if (!h || !h.unlocked) return { nextSave: prev, changed: false };
+  const levelRefund = FORMULAS.calcHeroRebirthRefund(h);
+  const equipRefundSalt = FORMULAS.calcEquipRebirthRefund(h.equip);
+  const totalSalt = levelRefund.salt + equipRefundSalt;
+  const totalWraps = levelRefund.wraps;
+
+  if ((h.level || 1) <= 1 && (h.breakthrough || 0) <= 0 && equipRefundSalt <= 0) {
+    return { nextSave: prev, changed: false, toast: '当前已是 1 级初始状态，无需重生' };
+  }
+
+  return {
+    nextSave: {
+      ...prev,
+      salt: prev.salt + totalSalt,
+      wraps: prev.wraps + totalWraps,
+      heroes: {
+        ...prev.heroes,
+        [heroId]: {
+          ...h,
+          level: 1,
+          breakthrough: 0,
+          equip: defaultEquip(),
+        },
+      },
+    },
+    changed: true,
+    resetBattle: true,
+    sound: 'boxOpen',
+    toast: `无损重生成功！返还 🧂${formatNum(totalSalt)}${totalWraps > 0 ? ` + 🎞️${totalWraps}` : ''}`,
+  };
+};
+
+// 装备页单独 100% 无损重置四件套（保留角色等级与星级）
+export const calcRebirthEquip = (prev, heroId) => {
+  const h = prev.heroes[heroId];
+  if (!h || !h.unlocked) return { nextSave: prev, changed: false };
+  const refundSalt = FORMULAS.calcEquipRebirthRefund(h.equip);
+  if (refundSalt <= 0) {
+    return { nextSave: prev, changed: false, toast: '装备均为 0 级，无需重置' };
+  }
+  return {
+    nextSave: {
+      ...prev,
+      salt: prev.salt + refundSalt,
+      heroes: {
+        ...prev.heroes,
+        [heroId]: {
+          ...h,
+          equip: defaultEquip(),
+        },
+      },
+    },
+    changed: true,
+    resetBattle: true,
+    sound: 'boxOpen',
+    toast: `装备无损重生成功！返还 🧂${formatNum(refundSalt)}`,
+  };
 };
 
 // 解锁或升星食材角色
@@ -624,6 +825,7 @@ export const calcStarUpOrUnlockHero = (prev, heroId) => {
     changed: true,
     resetBattle: true,
     sound: 'boxOpen',
+    toast: h.unlocked ? `升至 ${updated.stars} 星！全属性 ×1.32` : `解锁【${cfg.name}】！`,
   };
 };
 
@@ -646,14 +848,15 @@ export const calcToggleDeploy = (prev, heroId) => {
   };
 };
 
-// 装备槽位强化 (+1 / +10)
-export const calcUpgradeEquipSlot = (prev, heroId, slotId, times = 1) => {
+// 装备槽位强化（支持 1 / 10 / 50 / 'max' 极限单件强化）
+export const calcUpgradeEquipSlot = (prev, heroId, slotId, modeOrTimes = 1) => {
   const h = prev.heroes[heroId];
   if (!h || !h.unlocked) return { nextSave: prev, changed: false };
   let { salt } = prev;
   const eq = { ...defaultEquip(), ...(h.equip || {}) };
+  const maxSteps = modeOrTimes === 'max' ? 300 : Math.max(1, Number(modeOrTimes) || 1);
   let up = 0;
-  for (let i = 0; i < times; i++) {
+  for (let i = 0; i < maxSteps; i++) {
     const cost = FORMULAS.getEquipCost(eq[slotId]);
     if (salt >= cost) { salt -= cost; eq[slotId] += 1; up++; } else break;
   }
@@ -662,6 +865,7 @@ export const calcUpgradeEquipSlot = (prev, heroId, slotId, times = 1) => {
       nextSave: { ...prev, salt, heroes: { ...prev.heroes, [heroId]: { ...h, equip: eq } } },
       changed: true,
       sound: 'levelUp',
+      toast: modeOrTimes === 'max' ? `极限强化成功！连升 ${up} 级` : undefined,
     };
   }
   return { nextSave: prev, changed: false, toast: '食盐不足' };
@@ -675,8 +879,7 @@ export const calcUpgradeAllEquipEvenly = (prev, heroId) => {
   const eq = { ...defaultEquip(), ...(h.equip || {}) };
   const keys = ['knife', 'wrap', 'foil', 'icepack'];
   let totalUp = 0;
-  // 最多循环 40 次，每次优先强化等级最低的装备
-  for (let step = 0; step < 40; step++) {
+  for (let step = 0; step < 200; step++) {
     keys.sort((a, b) => eq[a] - eq[b]);
     const lowest = keys[0];
     const cost = FORMULAS.getEquipCost(eq[lowest]);
@@ -691,7 +894,7 @@ export const calcUpgradeAllEquipEvenly = (prev, heroId) => {
       nextSave: { ...prev, salt, heroes: { ...prev.heroes, [heroId]: { ...h, equip: eq } } },
       changed: true,
       sound: 'levelUp',
-      toast: `一键强化成功！共提升 ${totalUp} 级`,
+      toast: `一键平均强化成功！共提升 ${totalUp} 级`,
     };
   }
   return { nextSave: prev, changed: false, toast: '食盐不足以强化任何装备' };

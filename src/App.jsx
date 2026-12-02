@@ -16,8 +16,11 @@ import { SFX } from './core/sound';
 import {
   BattleEngine,
   computeBestTeam,
+  calcSetFirstSlot,
   calcUpgradeEgg,
   calcUpgradeHero,
+  calcRebirthHero,
+  calcRebirthEquip,
   calcStarUpOrUnlockHero,
   calcToggleDeploy,
   calcUpgradeEquipSlot,
@@ -53,6 +56,7 @@ export default function App() {
   const [resetConfirm, setResetConfirm] = useState(false);
   const [importText, setImportText] = useState('');
   const [toastMsg, setToastMsg] = useState('');
+  const [bossFailTip, setBossFailTip] = useState('');
 
   // 战斗引擎实例（纯 JS）与战场 VFX 句柄
   const engineRef = useRef(null);
@@ -85,6 +89,9 @@ export default function App() {
         break;
       case 'dailyResult':
         setDailyResultModal(event.result);
+        break;
+      case 'bossFailDiag':
+        setBossFailTip(event.tip || '');
         break;
       case 'modeChange':
         setBattleMode(event.mode);
@@ -204,6 +211,7 @@ export default function App() {
     const next = { ...saveRef.current, stage: bossStage, bossFailed: false };
     saveRef.current = next;
     setSave(next);
+    setBossFailTip('');
     startBattleMode('main', bossStage);
   };
 
@@ -220,11 +228,14 @@ export default function App() {
     showToast('已自动配置最强战力阵容！');
   };
 
-  const upgradeEgg = (times = 1) => applySaveAction((prev) => calcUpgradeEgg(prev, times));
-  const upgradeHero = (heroId, times = 1) => applySaveAction((prev) => calcUpgradeHero(prev, heroId, times));
+  const upgradeEgg = (modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeEgg(prev, modeOrTimes));
+  const upgradeHero = (heroId, modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeHero(prev, heroId, modeOrTimes));
+  const rebirthHero = (heroId) => applySaveAction((prev) => calcRebirthHero(prev, heroId));
+  const rebirthEquip = (heroId) => applySaveAction((prev) => calcRebirthEquip(prev, heroId));
+  const setFirstSlot = (heroId) => applySaveAction((prev) => calcSetFirstSlot(prev, heroId));
   const starUpOrUnlockHero = (heroId) => applySaveAction((prev) => calcStarUpOrUnlockHero(prev, heroId));
   const toggleDeploy = (heroId) => applySaveAction((prev) => calcToggleDeploy(prev, heroId));
-  const upgradeEquipSlot = (heroId, slotId, times = 1) => applySaveAction((prev) => calcUpgradeEquipSlot(prev, heroId, slotId, times));
+  const upgradeEquipSlot = (heroId, slotId, modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeEquipSlot(prev, heroId, slotId, modeOrTimes));
   const upgradeAllEquipEvenly = (heroId) => applySaveAction((prev) => calcUpgradeAllEquipEvenly(prev, heroId));
 
   const openBoxes = (boxId, count) => {
@@ -268,6 +279,7 @@ export default function App() {
       saveRef.current = migrated;
       setSave(migrated);
       saveToStorage(migrated);
+      setBossFailTip('');
       startBattleMode('main', migrated.stage);
       showToast('存档导入成功！');
       setImportText('');
@@ -280,6 +292,7 @@ export default function App() {
     saveRef.current = fresh;
     setSave(fresh);
     saveToStorage(fresh);
+    setBossFailTip('');
     startBattleMode('main', 1);
     setResetConfirm(false);
     setShowSettingsModal(false);
@@ -287,6 +300,7 @@ export default function App() {
   };
 
   const stageInfo = FORMULAS.getStageInfo(save.stage);
+  const chapterNum = Math.floor((save.stage - 1) / 10) + 1;
 
   return (
     <div
@@ -301,8 +315,8 @@ export default function App() {
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-1.5">
               <span className={`text-xs font-black truncate ${stageInfo.zone.accent}`}>{stageInfo.zone.name}</span>
-              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-950 border border-sky-700/50 text-sky-200">
-                {stageInfo.zoneIdx + 1}-{stageInfo.subStage}
+              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-950 border border-sky-700/50 text-sky-200 shrink-0">
+                {chapterNum}-{stageInfo.subStage}
               </span>
             </div>
             <div className="flex items-center gap-1 text-[11px] text-amber-400 font-black mt-0.5">
@@ -341,6 +355,8 @@ export default function App() {
           save={save}
           battleUI={battleUI}
           platterBonus={platterBonus}
+          bossFailTip={bossFailTip}
+          onDismissFailTip={() => setBossFailTip('')}
           onStageTap={handleStageTap}
           onReturnMain={() => startBattleMode('main')}
           onRetryBoss={handleRetryBoss}
@@ -357,6 +373,8 @@ export default function App() {
               onUpgradeHero={upgradeHero}
               onStarUpOrUnlockHero={starUpOrUnlockHero}
               onToggleDeploy={toggleDeploy}
+              onSetFirstSlot={setFirstSlot}
+              onRebirthHero={rebirthHero}
             />
           )}
 
@@ -367,6 +385,7 @@ export default function App() {
               onSelectHero={setSelectedEquipHero}
               onUpgradeEquipSlot={upgradeEquipSlot}
               onUpgradeAllEquipEvenly={upgradeAllEquipEvenly}
+              onRebirthEquip={rebirthEquip}
             />
           )}
 

@@ -6,8 +6,8 @@ import { ZONES } from '../data/stages.js';
 // ============================================================================
 export const formatNum = (num) => {
   if (num === undefined || num === null || isNaN(num)) return '0';
-  if (num < 1000) return Math.floor(num).toString();
-  const units = ['', 'K', 'M', 'B', 'T', 'aa', 'ab', 'ac', 'ad', 'ae'];
+  if (Math.abs(num) < 1000) return Math.floor(num).toString();
+  const units = ['', 'K', 'M', 'B', 'T', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag', 'ah', 'ai', 'aj'];
   const tier = Math.floor(Math.log10(Math.abs(num)) / 3);
   if (tier < units.length) {
     const scaled = num / Math.pow(10, tier * 3);
@@ -21,113 +21,228 @@ export const getTodayKey = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+// 分段平滑指数工具函数（避免前 50 关撞墙，也防止千关后浮点溢出）
+const piecewisePow = (n, r1, r2, r3, r4, b1 = 50, b2 = 200, b3 = 500) => {
+  const s = Math.max(0, n - 1);
+  const p1 = Math.min(s, b1 - 1);
+  const p2 = Math.min(Math.max(s - (b1 - 1), 0), b2 - b1);
+  const p3 = Math.min(Math.max(s - (b2 - 1), 0), b3 - b2);
+  const p4 = Math.max(s - (b3 - 1), 0);
+  return Math.pow(r1, p1) * Math.pow(r2, p2) * Math.pow(r3, p3) * Math.pow(r4, p4);
+};
+
 // ============================================================================
-// 数值公式模块 (FORMULAS)
+// 数值公式模块 (FORMULAS — 咸鱼之王千关平滑模型)
 // ============================================================================
 export const FORMULAS = {
   getStageInfo(stage) {
     const zoneIdx = Math.floor((stage - 1) / 10) % ZONES.length;
     const subStage = ((stage - 1) % 10) + 1;
     const isBoss = subStage === 10;
+    const isMiniBoss = subStage === 5;
     const zone = ZONES[zoneIdx];
-    const name = isBoss ? zone.boss : zone.mobs[(stage - 1) % zone.mobs.length];
-    return { zone, zoneIdx, subStage, isBoss, name };
+    const baseName = isBoss ? zone.boss : zone.mobs[(stage - 1) % zone.mobs.length];
+    const name = isMiniBoss ? `精英·${baseName}` : baseName;
+    return { zone, zoneIdx, subStage, isBoss, isMiniBoss, name };
   },
+
+  // 分段平滑怪物血量：1-50(1.075) / 51-200(1.085) / 201-500(1.065) / 501+(1.045)
+  // 每 5 关小 Boss ×1.45，每 10 关大 Boss ×2.3
   getEnemyHp(stage) {
-    const B = stage % 10 === 0 ? 4.5 : 1;
-    return Math.floor(100 * Math.pow(1.14, stage - 1) * B);
+    const bossMult = stage % 10 === 0 ? 2.3 : stage % 5 === 0 ? 1.45 : 1;
+    // 前 10 关平滑过渡，确保 1 级干瘪小葱轻松过 1-1，同时后续衔接饱满血池
+    const earlyBridge = stage <= 10 ? (160 + (stage - 1) * 75) / 160 : 5.2;
+    return Math.floor(160 * earlyBridge * piecewisePow(stage, 1.075, 1.085, 1.065, 1.045) * bossMult);
   },
+
+  // 怪物防御（配合 1000/(1000+DEF) 百分比减伤曲线平滑增长）
   getEnemyDef(stage) {
-    return Math.floor(15 * Math.pow(1.11, stage - 1));
+    return Math.floor(40 + (stage - 1) * 14 + Math.pow(Math.max(0, stage - 1), 1.35) * 0.8);
   },
+
+  // 怪物攻击增长比血量低 0.015（1.060 / 1.070 / 1.050 / 1.030），每5关×1.15、每10关×1.25
   getEnemyAtk(stage) {
-    const B = stage % 10 === 0 ? 1.8 : 1;
-    return Math.floor(12 * Math.pow(1.11, stage - 1) * B);
+    const bossMult = stage % 10 === 0 ? 1.25 : stage % 5 === 0 ? 1.15 : 1;
+    return Math.floor(18 * piecewisePow(stage, 1.060, 1.070, 1.050, 1.030) * bossMult);
   },
+
+  // 食盐产出紧贴分段曲线，确保挂机 5-15 分钟即可迎来一波可破关的升级跃迁
   getEnemyRewardSalt(stage) {
-    const B = stage % 10 === 0 ? 5 : 1;
-    return Math.floor(18 * Math.pow(1.125, stage - 1) * B);
+    const bossMult = stage % 10 === 0 ? 4 : stage % 5 === 0 ? 2 : 1;
+    return Math.floor(24 * piecewisePow(stage, 1.075, 1.085, 1.065, 1.045) * bossMult);
   },
-  // 爬塔公式
+
+  // 爬塔公式（同样采用分段平滑曲线，每 10 层大关 ×2.4）
   getTowerEnemyHp(floor) {
-    const B = floor % 10 === 0 ? 3.5 : 1;
-    return Math.floor(260 * Math.pow(1.17, floor - 1) * B);
+    const bossMult = floor % 10 === 0 ? 2.4 : floor % 5 === 0 ? 1.5 : 1;
+    return Math.floor(420 * piecewisePow(floor, 1.09, 1.095, 1.075, 1.055) * bossMult);
   },
   getTowerEnemyDef(floor) {
-    return Math.floor(22 * Math.pow(1.12, floor - 1));
+    return Math.floor(60 + (floor - 1) * 20 + Math.pow(Math.max(0, floor - 1), 1.35));
   },
   getTowerEnemyAtk(floor) {
-    return Math.floor(18 * Math.pow(1.13, floor - 1));
+    const bossMult = floor % 10 === 0 ? 1.25 : 1;
+    return Math.floor(24 * piecewisePow(floor, 1.072, 1.078, 1.058, 1.038) * bossMult);
   },
   getTowerReward(floor) {
     return {
-      salt: Math.floor(60 * Math.pow(1.14, floor - 1)),
-      wraps: 3 + Math.floor(floor / 3),
+      salt: Math.floor(85 * piecewisePow(floor, 1.085, 1.09, 1.07, 1.05)),
+      wraps: 4 + Math.floor(floor / 2),
       vacuum: floor % 10 === 0 ? 1 : 0,
     };
   },
-  // 装备公式
+
+  // 装备强化费用（紧贴主 C 升级曲线）
   getEquipCost(level) {
-    return Math.floor(20 * Math.pow(1.13, level));
+    return Math.floor(18 * piecewisePow(level + 1, 1.050, 1.038, 1.032, 1.028, 90, 420, 1000));
   },
-  getEquipBonus(equip = { knife: 0, wrap: 0, foil: 0, icepack: 0 }) {
+
+  // 装备增益：基础固定数值 + 按角色等级缩放的百分比加成
+  getEquipBonus(equip = { knife: 0, wrap: 0, foil: 0, icepack: 0 }, heroLevel = 1) {
+    const knifeLv = equip?.knife || 0;
+    const wrapLv = equip?.wrap || 0;
+    const foilLv = equip?.foil || 0;
+    const iceLv = equip?.icepack || 0;
+    const lvPctScale = 1 + Math.min(1.2, (Math.max(1, heroLevel) - 1) * 0.0025);
+
     return {
-      atk: Math.floor((equip.knife || 0) * 10 * Math.pow(1.03, equip.knife || 0)),
-      hp: Math.floor((equip.wrap || 0) * 75 * Math.pow(1.03, equip.wrap || 0)),
-      def: Math.floor((equip.foil || 0) * 5 * Math.pow(1.025, equip.foil || 0)),
-      crit: Math.min(0.45, (equip.icepack || 0) * 0.008),
-      spd: Math.min(0.8, (equip.icepack || 0) * 0.012),
+      atkFlat: Math.floor(knifeLv * 12),
+      atkPct: knifeLv * 0.015 * lvPctScale + iceLv * 0.006,
+      hpFlat: Math.floor(wrapLv * 90),
+      hpPct: wrapLv * 0.018 * lvPctScale,
+      defFlat: Math.floor(foilLv * 8),
+      defPct: foilLv * 0.016 * lvPctScale,
+      crit: Math.min(0.45, iceLv * 0.008),
+      spd: Math.min(0.8, iceLv * 0.012),
     };
   },
-  // 伤害公式
-  calcDamage(atk, def, scaleStage, critRate, critMult = 1.65) {
-    const K = 100 * Math.pow(1.11, Math.max(0, scaleStage - 1));
+
+  // 百分比减伤公式：最终伤害 = 攻击力 * (1000 / (1000 + 防御力)) * 暴击/增伤/阵营乘区，保底 ≥ 10% 攻击力
+  calcDamage(atk, def, critRate, critMult = 1.65, dmgMult = 1.0) {
     const effectiveDef = Math.max(0, def);
+    const reduction = 1000 / (1000 + effectiveDef);
     const isCrit = Math.random() < Math.min(1, critRate);
     const variance = 0.94 + Math.random() * 0.12;
-    const raw = atk * (K / (K + effectiveDef)) * (isCrit ? critMult : 1) * variance;
-    return { dmg: Math.max(1, Math.floor(raw)), isCrit };
+    const critFactor = isCrit ? critMult : 1;
+    const raw = atk * reduction * dmgMult * critFactor * variance;
+    const minFloor = atk * 0.1 * critFactor;
+    return { dmg: Math.max(1, Math.floor(Math.max(raw, minFloor))), isCrit };
   },
+
+  // 角色升级食盐消耗（与关卡产出锚定，支持千关平滑）
   getUpgradeCost(level) {
-    return Math.floor(15 * Math.pow(1.12, level - 1));
+    return Math.floor(15 * piecewisePow(level, 1.052, 1.038, 1.032, 1.030, 90, 420, 1000));
   },
+
   getBreakthroughCost(level) {
     const tier = Math.floor(level / 100);
     return Math.max(5, tier * 10);
   },
+
   needsBreakthrough(level, breakthroughTier) {
     return level > 0 && level % 100 === 0 && breakthroughTier < level / 100;
   },
-  getEggAtk(level, breakthroughTier) {
-    return Math.floor((14 + level * 5.2) * Math.pow(1.035, level - 1) * (1 + breakthroughTier * 0.45));
-  },
-  getHeroStats(heroId, heroSave) {
-    const cfg = HEROES.find(h => h.id === heroId);
-    if (!cfg || !heroSave) return { atk: 0, hp: 100, def: 0, crit: 0.1, spd: 1.0 };
-    const rMult = RARITY_STYLES[cfg.rarity].mult;
-    const starMult = 1 + (heroSave.stars - 1) * 0.35;
-    const btMult = 1 + (heroSave.breakthrough || 0) * 0.5;
-    const lvFactor = (1 + (heroSave.level - 1) * 0.22) * Math.pow(1.03, heroSave.level - 1);
-    const eq = this.getEquipBonus(heroSave.equip);
 
-    const atk = Math.floor(cfg.baseAtk * rMult * lvFactor * starMult * btMult) + eq.atk;
-    const hp = Math.floor(cfg.baseHp * rMult * lvFactor * starMult * btMult) + eq.hp;
-    const def = Math.floor(cfg.baseDef * rMult * (1 + (heroSave.level - 1) * 0.14) * starMult) + eq.def;
+  getNextBreakthroughLevel(level) {
+    return Math.floor(level / 100) * 100 + 100;
+  },
+
+  // 实时反算角色从 1 级升至当前等级及历次突破消耗的全部资源（100% 无损重生，兼容所有老存档）
+  calcHeroRebirthRefund(heroSave) {
+    if (!heroSave || !heroSave.unlocked) return { salt: 0, wraps: 0 };
+    let salt = 0;
+    let wraps = 0;
+    const lv = Math.max(1, heroSave.level || 1);
+    const bt = Math.max(0, heroSave.breakthrough || 0);
+    for (let l = 1; l < lv; l++) {
+      salt += this.getUpgradeCost(l);
+    }
+    for (let tier = 1; tier <= bt; tier++) {
+      wraps += this.getBreakthroughCost(tier * 100);
+    }
+    return { salt, wraps };
+  },
+
+  // 实时反算装备四件套从 0 级强化至当前等级消耗的全部食盐
+  calcEquipRebirthRefund(equip) {
+    if (!equip) return 0;
+    let salt = 0;
+    ['knife', 'wrap', 'foil', 'icepack'].forEach((slot) => {
+      const lv = Math.max(0, equip[slot] || 0);
+      for (let i = 0; i < lv; i++) {
+        salt += this.getEquipCost(i);
+      }
+    });
+    return salt;
+  },
+
+  // 主角鸡蛋基础点击伤害（温和复利 + 突破大乘区）
+  getEggAtk(level, breakthroughTier) {
+    const lv = Math.max(1, level || 1);
+    const bt = Math.max(0, breakthroughTier || 0);
+    return Math.floor(20 * Math.pow(1.028, lv - 1) * Math.pow(1.65, bt));
+  },
+
+  // 主角实际砸蛋伤害：主角基础伤害 + 全队最高攻击力角色的 12%
+  getEggTapDamage(save) {
+    const base = this.getEggAtk(save.eggLevel, save.eggBreakthrough);
+    let maxHeroAtk = 0;
+    (save.team || []).forEach((id) => {
+      const h = save.heroes?.[id];
+      if (h && h.unlocked) {
+        const st = this.getHeroStats(id, h);
+        if (st.atk > maxHeroAtk) maxHeroAtk = st.atk;
+      }
+    });
+    const inherited = Math.floor(maxHeroAtk * 0.12);
+    return { total: base + inherited, base, inherited };
+  },
+
+  // 角色核心属性：等级复利(1.028) × 突破大乘区(1.65^bt) × 升星大乘区(1.32^(stars-1)) × 装备百分比/固定加成
+  getHeroStats(heroId, heroSave) {
+    const cfg = HEROES.find((h) => h.id === heroId);
+    if (!cfg || !heroSave) return { atk: 0, hp: 100, def: 0, crit: 0.1, spd: 1.0 };
+
+    const lv = Math.max(1, heroSave.level || 1);
+    const stars = Math.max(1, heroSave.stars || 1);
+    const bt = Math.max(0, heroSave.breakthrough || 0);
+
+    const rMult = RARITY_STYLES[cfg.rarity].mult;
+    const lvMult = Math.pow(1.028, lv - 1);
+    const starMult = Math.pow(1.32, stars - 1);
+    const btMult = Math.pow(1.65, bt);
+
+    // 300/500 级被动属性小幅阶跃
+    const p300Atk = (lv >= 300 && (heroId === 'zombie_meat' || heroId === 'sprouted_potato')) ? 1.18 : 1.0;
+    const p500All = lv >= 500 ? 1.2 : 1.0;
+    const p500Spd = (lv >= 500 && heroId === 'shaken_cola') ? 1.12 : (lv >= 500 && heroId === 'expired_yogurt') ? 1.10 : 1.0;
+
+    const rawAtk = cfg.baseAtk * rMult * lvMult * starMult * btMult * p300Atk * p500All;
+    const rawHp = cfg.baseHp * rMult * lvMult * starMult * btMult * p500All;
+    const rawDef = cfg.baseDef * rMult * Math.pow(1.022, lv - 1) * starMult * Math.pow(1.35, bt) * p500All;
+
+    const eq = this.getEquipBonus(heroSave.equip, lv);
+    const atk = Math.floor(rawAtk * (1 + eq.atkPct) + eq.atkFlat);
+    const hp = Math.floor(rawHp * (1 + eq.hpPct) + eq.hpFlat);
+    const def = Math.floor(rawDef * (1 + eq.defPct) + eq.defFlat);
+
     return {
       atk,
       hp,
       def,
       crit: 0.12 + eq.crit,
-      spd: cfg.speed * (1 + eq.spd),
+      spd: cfg.speed * (1 + eq.spd) * p500Spd,
     };
   },
+
   getStarUpShards(stars) {
     return stars * 10;
   },
+
   getPlatterBonus(teamIds) {
     const counts = {};
-    teamIds.forEach(id => {
-      const h = HEROES.find(x => x.id === id);
+    teamIds.forEach((id) => {
+      const h = HEROES.find((x) => x.id === id);
       if (h) counts[h.faction] = (counts[h.faction] || 0) + 1;
     });
     let bestFaction = null;
@@ -140,10 +255,11 @@ export const FORMULAS = {
     if (maxCount === 3) return { active: true, count: 3, faction: bestFaction, bonus: 0.15, label: '3同阵营 精致拼盘 (+15%攻血)' };
     return { active: false, count: maxCount, faction: null, bonus: 0, label: '未激活阵营拼盘光环' };
   },
+
   getTotalPower(save, platterBonus) {
     const bonus = platterBonus ? platterBonus.bonus : this.getPlatterBonus(save.team).bonus;
-    let power = this.getEggAtk(save.eggLevel, save.eggBreakthrough) * 3;
-    save.team.forEach(id => {
+    let power = this.getEggTapDamage(save).total * 3;
+    save.team.forEach((id) => {
       const h = save.heroes[id];
       if (h && h.unlocked) {
         const st = this.getHeroStats(id, h);
@@ -152,11 +268,12 @@ export const FORMULAS = {
     });
     return Math.floor(power * (1 + bonus));
   },
+
   calcOfflineRewards(offlineSeconds, stage) {
     if (offlineSeconds < 60) return null;
     const cappedSec = Math.min(offlineSeconds, 8 * 3600);
     const killsPerMin = 4;
-    const saltGain = Math.floor((cappedSec / 60) * killsPerMin * this.getEnemyRewardSalt(stage) * 0.65);
+    const saltGain = Math.floor((cappedSec / 60) * killsPerMin * this.getEnemyRewardSalt(stage) * 0.72);
     const boxGain = Math.max(1, Math.floor(cappedSec / 600));
     return { seconds: cappedSec, salt: saltGain, boxes: boxGain };
   },
