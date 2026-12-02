@@ -1,3 +1,5 @@
+import { STAGES_PER_ZONE, STAGES_PER_LOOP } from './stages.js';
+
 // ============================================================================
 // 关卡与爬塔怪物静态配置表（纯数据驱动，零逻辑耦合）
 // ============================================================================
@@ -46,19 +48,30 @@ export const MONSTER_TRAITS = {
   },
 };
 
-// 高周目进化前缀（每 50 关进入下一周目，支撑千关不重样）
+// 高阶/无尽周目进化前缀（支撑每温区 1000 关 + 5000 关后无限轮回不重样）
 export const CYCLE_TIERS = [
-  { minStage: 1, prefix: '', badge: '', accent: '' },
-  { minStage: 51, prefix: '隔夜变异·', badge: '变异', accent: 'text-purple-300' },
-  { minStage: 101, prefix: '深冻结晶·', badge: '结晶', accent: 'text-cyan-300' },
-  { minStage: 151, prefix: '陈年异化·', badge: '异化', accent: 'text-amber-300' },
-  { minStage: 251, prefix: '冰箱霸主·', badge: '霸主', accent: 'text-rose-300' },
+  { minSub: 1, prefix: '', badge: '', accent: '' },
+  { minSub: 101, prefix: '隔夜变异·', badge: '变异', accent: 'text-purple-300' },
+  { minSub: 301, prefix: '深冻结晶·', badge: '结晶', accent: 'text-cyan-300' },
+  { minSub: 601, prefix: '陈年异化·', badge: '异化', accent: 'text-amber-300' },
+  { minSub: 901, prefix: '温区霸主·', badge: '霸主', accent: 'text-rose-300' },
 ];
 
 export const getCycleTier = (stage) => {
+  const safeStage = Math.max(1, Number(stage) || 1);
+  const loopNum = Math.floor((safeStage - 1) / STAGES_PER_LOOP) + 1;
+  const zoneStage = ((safeStage - 1) % STAGES_PER_ZONE) + 1;
   let tier = CYCLE_TIERS[0];
   for (let i = 0; i < CYCLE_TIERS.length; i++) {
-    if (stage >= CYCLE_TIERS[i].minStage) tier = CYCLE_TIERS[i];
+    if (zoneStage >= CYCLE_TIERS[i].minSub) tier = CYCLE_TIERS[i];
+  }
+  if (loopNum > 1) {
+    return {
+      ...tier,
+      prefix: `${loopNum}周目·${tier.prefix || '深渊·'}`,
+      badge: `无尽${loopNum}周`,
+      accent: 'text-fuchsia-300',
+    };
   }
   return tier;
 };
@@ -201,27 +214,29 @@ export const TOWER_MONSTERS = {
 // 纯配置选择器：按关卡/层数解析具体怪物与周目进化前缀
 // ============================================================================
 export const getMainMonsterForStage = (stage) => {
-  const safeStage = Math.max(1, stage || 1);
-  const zoneIdx = Math.floor((safeStage - 1) / 10) % ZONE_MONSTERS.length;
+  const safeStage = Math.max(1, Number(stage) || 1);
+  const zoneIdx = Math.floor((safeStage - 1) / STAGES_PER_ZONE) % ZONE_MONSTERS.length;
+  const zoneStage = ((safeStage - 1) % STAGES_PER_ZONE) + 1;
   const subStage = ((safeStage - 1) % 10) + 1;
-  const cycleIdx = Math.floor((safeStage - 1) / 50);
+  const sectionIdx = Math.floor((zoneStage - 1) / 10);
+  const cycleIdx = Math.floor((safeStage - 1) / STAGES_PER_LOOP);
   const cycleTier = getCycleTier(safeStage);
   const pool = ZONE_MONSTERS[zoneIdx];
 
   let baseMonster;
-  if (subStage === 10) {
-    baseMonster = pool.bosses[cycleIdx % pool.bosses.length];
+  if (zoneStage === STAGES_PER_ZONE) {
+    baseMonster = pool.bosses[1] || pool.bosses[0];
+  } else if (subStage === 10) {
+    baseMonster = pool.bosses[(sectionIdx + cycleIdx) % pool.bosses.length];
   } else if (subStage === 5) {
-    baseMonster = pool.miniBosses[cycleIdx % pool.miniBosses.length];
+    baseMonster = pool.miniBosses[(sectionIdx + cycleIdx) % pool.miniBosses.length];
   } else {
-    // 1..4 & 6..9 映射至 6 只小怪，并按周目错位轮换
-    const mobIdx = ((subStage - 1) + cycleIdx * 2) % pool.mobs.length;
+    const mobIdx = ((subStage - 1) + sectionIdx * 2 + cycleIdx) % pool.mobs.length;
     baseMonster = pool.mobs[mobIdx];
   }
 
-  // 高周目（51 关+）给没有自带特性的精英/大怪或周期小怪赋予特性增强变化感
   let traitId = baseMonster.trait || null;
-  if (!traitId && cycleIdx >= 1 && (subStage === 5 || subStage === 10 || subStage % 3 === 0)) {
+  if (!traitId && (zoneStage > 100 || cycleIdx >= 1) && (subStage === 5 || subStage === 10 || subStage % 3 === 0)) {
     const traitKeys = Object.keys(MONSTER_TRAITS);
     traitId = traitKeys[(safeStage + cycleIdx) % traitKeys.length];
   }

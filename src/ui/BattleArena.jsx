@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
-import { ArrowLeft, Check, Clock, Crown, Flame, LayoutGrid, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Crown, Flame, Gift, LayoutGrid, Sparkles, X } from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
 import { DUNGEON_BG_IMAGES } from '../data/stages';
 import { ALLY_SLOTS, ENEMY_SLOTS, SOLO_BOSS_SLOT } from '../data/formations';
@@ -30,6 +30,8 @@ const BattleArena = forwardRef(function BattleArena(
     battleUI,
     platterBonus,
     bossFailTip,
+    stageBanner,
+    nextStageMilestone,
     drawerOpen,
     formationEditMode,
     onToggleFormationMode,
@@ -43,6 +45,8 @@ const BattleArena = forwardRef(function BattleArena(
     onRetryBoss,
     onActivateMicrowave,
     onCloseDrawer,
+    onClaimStageMilestone,
+    onOpenStageMap,
   },
   ref
 ) {
@@ -509,7 +513,7 @@ const BattleArena = forwardRef(function BattleArena(
 
       {/* ================= 1. 顶部悬浮信息区（精简紧凑，为放大后排留足空间） ================= */}
       <div className="relative z-30 px-2.5 pt-1.5 flex flex-col gap-1 pointer-events-none">
-        {/* 第一行：左侧阵营光环 + 阵型信息｜右侧返回/挑战Boss */}
+        {/* 第一行：左侧阵营光环 + 阵型信息｜右侧返回/挑战Boss/首通礼盒 */}
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-1 min-w-0">
             <div className={`text-[10px] px-2 py-0.5 rounded-full border font-bold truncate ${
@@ -532,16 +536,110 @@ const BattleArena = forwardRef(function BattleArena(
               >
                 <ArrowLeft className="w-3 h-3" /> 返回主线
               </button>
-            ) : save.bossFailed && (
+            ) : save.bossFailed ? (
               <button
                 onClick={(e) => { e.stopPropagation(); onRetryBoss(); }}
                 className="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black shadow flex items-center gap-1 animate-bounce active:scale-95"
               >
-                <Crown className="w-3 h-3" /> 挑战 Boss
+                <Crown className="w-3 h-3" /> 挑战第{Math.ceil(save.stage / 10) * 10}关Boss
+              </button>
+            ) : nextStageMilestone?.milestone && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (nextStageMilestone.claimable) {
+                    onClaimStageMilestone?.(nextStageMilestone.milestone.stage);
+                  } else {
+                    onOpenStageMap?.('milestones');
+                  }
+                }}
+                className={`px-2 py-0.5 rounded-full border text-[10px] font-black flex items-center gap-1 active:scale-95 transition ${
+                  nextStageMilestone.claimable
+                    ? 'bg-gradient-to-r from-emerald-500 to-amber-400 border-yellow-200 text-slate-950 animate-pulse shadow'
+                    : 'bg-slate-950/80 border-amber-500/45 text-amber-200 hover:bg-slate-900'
+                }`}
+              >
+                <Gift className="w-3 h-3 shrink-0" />
+                <span>
+                  {nextStageMilestone.claimable
+                    ? `领第${nextStageMilestone.milestone.stage}关礼盒${nextStageMilestone.claimableCount > 1 ? `(${nextStageMilestone.claimableCount})` : ''}`
+                    : `${nextStageMilestone.milestone.stage}关礼盒`}
+                </span>
               </button>
             )}
           </div>
         </div>
+
+        {/* 主线专属：5 关节点预览条 + 波次进度胶囊 */}
+        {battleMode === 'main' && (() => {
+          const curStage = save.stage || 1;
+          const blockStart = Math.floor((curStage - 1) / 5) * 5 + 1;
+          const nodes = [0, 1, 2, 3, 4].map((offset) => blockStart + offset);
+          const waveIdx = battleUI.waveIndex || 0;
+          const totalWaves = battleUI.totalWaves || stageInfo.totalWaves || 1;
+          return (
+            <div className="flex items-center justify-between gap-1.5">
+              {/* 5 关节点条（点击打开温区地图） */}
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onOpenStageMap?.('zones'); }}
+                className="pointer-events-auto flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 border border-slate-700/80 hover:border-sky-500/60 active:scale-95 transition"
+              >
+                {nodes.map((n) => {
+                  const isCurrent = n === curStage;
+                  const isCleared = n < curStage;
+                  const isBossNode = n % 10 === 0;
+                  const isMiniNode = n % 5 === 0 && !isBossNode;
+                  return (
+                    <span
+                      key={n}
+                      className={`text-[9px] font-black px-1 py-[1px] rounded-full leading-none ${
+                        isCurrent
+                          ? (isBossNode ? 'bg-rose-500 text-white shadow' : 'bg-amber-400 text-slate-950 shadow')
+                          : isCleared
+                          ? 'text-emerald-400'
+                          : isBossNode
+                          ? 'text-rose-300/90'
+                          : isMiniNode
+                          ? 'text-amber-300/85'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      {isBossNode ? `👑${n}` : isMiniNode ? `⚔️${n}` : n}
+                    </span>
+                  );
+                })}
+              </button>
+
+              {/* 当前关波次进度指示（第 X/Y 波） */}
+              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/80 border border-sky-800/70 shrink-0">
+                <span className="text-[9px] font-black text-sky-200">
+                  {save.bossFailed ? '🔁蓄力' : `第${waveIdx + 1}/${totalWaves}波`}
+                </span>
+                <div className="flex items-center gap-0.5">
+                  {Array.from({ length: totalWaves }).map((_, idx) => {
+                    const isFinal = idx === totalWaves - 1;
+                    const done = idx < waveIdx;
+                    const active = idx === waveIdx;
+                    return (
+                      <span
+                        key={idx}
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          done
+                            ? 'bg-emerald-400'
+                            : active
+                            ? (isFinal && (stageInfo.isBoss || stageInfo.isMiniBoss) ? 'bg-rose-400 animate-ping' : 'bg-amber-300')
+                            : (isFinal && stageInfo.isBoss ? 'bg-rose-900 border border-rose-500/60' : 'bg-slate-600')
+                        }`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* 第二行：名称 + 特性胶囊 + 紧凑总血条/倒计时同排整合 */}
         <div className="flex flex-col items-center gap-1">
@@ -551,7 +649,7 @@ const BattleArena = forwardRef(function BattleArena(
                 ? '👻 深夜饿死鬼 (累计伤害模式)'
                 : battleMode === 'tower'
                 ? `${towerInfo?.isBoss ? '👑 ' : '🧹 '}${towerInfo?.name || '大扫除'} · 第${save.towerFloor}层`
-                : `${stageInfo.isBoss ? '👑 ' : stageInfo.isMiniBoss ? '⚔️ ' : ''}${primaryBoss?.monster?.displayName || stageInfo.name}`}
+                : `${stageInfo.isZoneFinalBoss ? '🏆 ' : stageInfo.isBoss ? '👑 ' : stageInfo.isMiniBoss ? '⚔️ ' : ''}第${save.stage}关 · ${primaryBoss?.monster?.displayName || stageInfo.name}`}
             </span>
             {activeTrait && (
               <button
@@ -591,12 +689,35 @@ const BattleArena = forwardRef(function BattleArena(
                   style={{ width: `${hpPct}%` }}
                 />
                 <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-white drop-shadow">
-                  {formatNum(totalEnemyHp)} / {formatNum(totalEnemyMaxHp)}
+                  {battleUI.waveCooldownTicks > 0 ? '下一波怪进场中...' : `${formatNum(totalEnemyHp)} / ${formatNum(totalEnemyMaxHp)}`}
                 </span>
               </div>
             )}
           </div>
         </div>
+
+        {/* 非阻塞式过关 / BOSS来袭 / 征服温区横幅 */}
+        {stageBanner && !drawerOpen && (
+          <div
+            key={stageBanner.id}
+            className="mx-auto mt-1 pointer-events-none w-[88%] max-w-[320px]"
+          >
+            <div className={`px-3 py-1.5 rounded-2xl border-2 text-center shadow-2xl backdrop-blur-sm ${
+              stageBanner.kind === 'zoneClear'
+                ? 'bg-gradient-to-r from-amber-950/95 via-yellow-900/90 to-amber-950/95 border-yellow-300 text-yellow-100'
+                : stageBanner.kind === 'bossWarning'
+                ? 'bg-gradient-to-r from-red-950/95 via-rose-900/90 to-red-950/95 border-red-400 text-red-100 animate-pulse'
+                : stageBanner.kind === 'hundredClear'
+                ? 'bg-gradient-to-r from-purple-950/95 via-fuchsia-900/90 to-amber-950/95 border-amber-300 text-amber-100'
+                : 'bg-slate-950/90 border-emerald-400/80 text-emerald-200'
+            }`}>
+              <div className="text-xs font-black tracking-wide">{stageBanner.title}</div>
+              {stageBanner.subtitle && (
+                <div className="text-[10px] font-bold opacity-90 mt-0.5">{stageBanner.subtitle}</div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* 战败智能引导条 */}
         {battleMode === 'main' && bossFailTip && !formationEditMode && (

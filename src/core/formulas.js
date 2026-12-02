@@ -11,21 +11,28 @@ import {
 } from '../data/equipment.js';
 import { HERO_TALENT_TIERS } from '../data/talents.js';
 import { BOND_STAR_LEVELS, HERO_BONDS } from '../data/bonds.js';
-import { ZONES } from '../data/stages.js';
+import { ZONES, STAGES_PER_ZONE, STAGES_PER_LOOP, getWaveConfigForStage } from '../data/stages.js';
 import { getMainMonsterForStage, getTowerMonsterForFloor } from '../data/monsters.js';
 import { getMainStageFormation, getTowerFloorFormation } from '../data/formations.js';
 
 // ============================================================================
-// 通用格式化与日期工具
+// 通用格式化与日期工具（扩充大数单位，支撑 5000+ 无尽关数值清晰展示）
 // ============================================================================
+const BIG_UNITS = [
+  '', 'K', 'M', 'B', 'T',
+  'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag', 'ah', 'ai', 'aj', 'ak', 'al', 'am',
+  'an', 'ao', 'ap', 'aq', 'ar', 'as', 'at', 'au', 'av', 'aw', 'ax', 'ay', 'az',
+  'ba', 'bb', 'bc', 'bd', 'be', 'bf', 'bg', 'bh', 'bi', 'bj', 'bk', 'bl', 'bm',
+];
+
 export const formatNum = (num) => {
   if (num === undefined || num === null || isNaN(num)) return '0';
+  if (!Number.isFinite(num)) return 'MAX';
   if (Math.abs(num) < 1000) return Math.floor(num).toString();
-  const units = ['', 'K', 'M', 'B', 'T', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'ag', 'ah', 'ai', 'aj'];
   const tier = Math.floor(Math.log10(Math.abs(num)) / 3);
-  if (tier < units.length) {
+  if (tier < BIG_UNITS.length) {
     const scaled = num / Math.pow(10, tier * 3);
-    return scaled.toFixed(scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2) + units[tier];
+    return scaled.toFixed(scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2) + BIG_UNITS[tier];
   }
   return num.toExponential(2);
 };
@@ -35,7 +42,7 @@ export const getTodayKey = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-// 分段平滑指数工具函数（避免前 50 关撞墙，也防止千关后浮点溢出）
+// 4 段平滑指数工具函数（用于角色/装备/爬塔）
 const piecewisePow = (n, r1, r2, r3, r4, b1 = 50, b2 = 200, b3 = 500) => {
   const s = Math.max(0, n - 1);
   const p1 = Math.min(s, b1 - 1);
@@ -45,25 +52,51 @@ const piecewisePow = (n, r1, r2, r3, r4, b1 = 50, b2 = 200, b3 = 500) => {
   return Math.pow(r1, p1) * Math.pow(r2, p2) * Math.pow(r3, p3) * Math.pow(r4, p4);
 };
 
+// 5 段防溢出无尽关卡指数曲线（1-50 / 51-200 / 201-1000 / 1001-5000 / 5001+，50,000+ 关绝不溢出）
+const infiniteStagePow = (n, r1, r2, r3, r4, r5) => {
+  const s = Math.max(0, (Number(n) || 1) - 1);
+  const p1 = Math.min(s, 49);
+  const p2 = Math.min(Math.max(s - 49, 0), 150);
+  const p3 = Math.min(Math.max(s - 199, 0), 800);
+  const p4 = Math.min(Math.max(s - 999, 0), 4000);
+  const p5 = Math.max(s - 4999, 0);
+  const val = Math.pow(r1, p1) * Math.pow(r2, p2) * Math.pow(r3, p3) * Math.pow(r4, p4) * Math.pow(r5, p5);
+  return Number.isFinite(val) ? val : 1e280;
+};
+
 // ============================================================================
-// 数值公式模块 (FORMULAS — 咸鱼之王千关平滑模型 + 多怪预算拆分)
+// 数值公式模块 (FORMULAS — 每温区 1000 关 + 无尽周目 + 单关多波次预算拆分)
 // ============================================================================
 export const FORMULAS = {
   getStageInfo(stage) {
-    const zoneIdx = Math.floor((stage - 1) / 10) % ZONES.length;
-    const subStage = ((stage - 1) % 10) + 1;
+    const safeStage = Math.max(1, Math.floor(Number(stage) || 1));
+    const zoneIdx = Math.floor((safeStage - 1) / STAGES_PER_ZONE) % ZONES.length;
+    const zoneStage = ((safeStage - 1) % STAGES_PER_ZONE) + 1;
+    const loopNum = Math.floor((safeStage - 1) / STAGES_PER_LOOP) + 1;
+    const subStage = ((safeStage - 1) % 10) + 1;
     const isBoss = subStage === 10;
     const isMiniBoss = subStage === 5;
+    const isHundredBoss = safeStage % 100 === 0;
+    const isZoneFinalBoss = safeStage % STAGES_PER_ZONE === 0;
+    const waveConfig = getWaveConfigForStage(safeStage);
     const zone = ZONES[zoneIdx];
-    const monster = getMainMonsterForStage(stage);
-    const formation = getMainStageFormation(stage);
+    const monster = getMainMonsterForStage(safeStage);
+    const formation = getMainStageFormation(safeStage, waveConfig.totalWaves - 1, waveConfig.totalWaves);
     const name = monster.displayName;
     return {
+      stage: safeStage,
       zone,
       zoneIdx,
+      zoneStage,
+      stagesPerZone: STAGES_PER_ZONE,
+      loopNum,
       subStage,
       isBoss,
       isMiniBoss,
+      isHundredBoss,
+      isZoneFinalBoss,
+      waveConfig,
+      totalWaves: waveConfig.totalWaves,
       name,
       monster,
       formationName: formation.formationName,
@@ -83,13 +116,15 @@ export const FORMULAS = {
     };
   },
 
-  // 按本关总血量池 & 总攻击预算拆分生成多怪实例列表（绝不按人数倍增）
-  buildEnemySquad(mode, stageOrFloor, fallbackStage = 1) {
+  // 按本关总血量池 & 波次权重拆分生成多怪实例列表（绝不按人数/波数倍增）
+  buildEnemySquad(mode, stageOrFloor, fallbackStage = 1, waveIndex = 0) {
     if (mode === 'dailyBoss') {
       const def = Math.floor(this.getEnemyDef(fallbackStage) * 0.8);
       const atk = this.getEnemyAtk(fallbackStage);
       return {
         formationName: '深夜饿死鬼单挑',
+        waveIndex: 0,
+        totalWaves: 1,
         enemies: [
           {
             uid: 'daily_boss_0',
@@ -124,19 +159,25 @@ export const FORMULAS = {
     }
 
     const isTower = mode === 'tower';
+    const waveCfg = isTower ? { totalWaves: 1, weights: [1] } : getWaveConfigForStage(stageOrFloor);
+    const safeWaveIdx = Math.max(0, Math.min(waveCfg.totalWaves - 1, Number(waveIndex) || 0));
+    const waveHpWeight = waveCfg.weights[safeWaveIdx] ?? 1;
+    const waveAtkMult = isTower ? 1 : (safeWaveIdx === waveCfg.totalWaves - 1 ? 1.0 : 0.85);
+
     const formation = isTower
       ? getTowerFloorFormation(stageOrFloor)
-      : getMainStageFormation(stageOrFloor);
-    const totalHp = isTower ? this.getTowerEnemyHp(stageOrFloor) : this.getEnemyHp(stageOrFloor);
-    const totalAtk = isTower ? this.getTowerEnemyAtk(stageOrFloor) : this.getEnemyAtk(stageOrFloor);
+      : getMainStageFormation(stageOrFloor, safeWaveIdx, waveCfg.totalWaves);
+    const stageTotalHp = isTower ? this.getTowerEnemyHp(stageOrFloor) : this.getEnemyHp(stageOrFloor);
+    const waveTotalHp = Math.max(1, Math.floor(stageTotalHp * waveHpWeight));
+    const totalAtk = Math.max(1, Math.floor((isTower ? this.getTowerEnemyAtk(stageOrFloor) : this.getEnemyAtk(stageOrFloor)) * waveAtkMult));
     const baseDef = isTower ? this.getTowerEnemyDef(stageOrFloor) : this.getEnemyDef(stageOrFloor);
 
     const enemies = formation.units.map((u, idx) => {
-      const maxHp = Math.max(1, Math.floor(totalHp * u.hpRatio));
+      const maxHp = Math.max(1, Math.floor(waveTotalHp * u.hpRatio));
       const atk = Math.max(1, Math.floor(totalAtk * u.atkRatio));
       const def = Math.floor(baseDef * (u.monster.trait?.id === 'armor' ? 1.6 : 1.0));
       return {
-        uid: `e_${stageOrFloor}_${u.slot}_${idx}`,
+        uid: `e_${stageOrFloor}_w${safeWaveIdx}_${u.slot}_${idx}`,
         slot: u.slot,
         centered: false,
         monster: u.monster,
@@ -162,34 +203,39 @@ export const FORMULAS = {
 
     return {
       formationName: formation.formationName,
+      waveIndex: safeWaveIdx,
+      totalWaves: waveCfg.totalWaves,
       enemies,
     };
   },
 
-  // 分段平滑怪物血量：1-50(1.075) / 51-200(1.085) / 201-500(1.065) / 501+(1.045)
-  // 每 5 关小 Boss ×1.45，每 10 关大 Boss ×2.3
+  // 5 段防溢出怪物总血池：1-50(1.065) / 51-200(1.045) / 201-1000(1.022) / 1001-5000(1.010) / 5001+(1.005)
+  // 四级 Boss 倍率：千关霸主×3.2 / 百关领主×2.6 / 十关Boss×2.1 / 五关精英×1.4
   getEnemyHp(stage) {
-    const bossMult = stage % 10 === 0 ? 2.3 : stage % 5 === 0 ? 1.45 : 1;
-    // 前 10 关平滑过渡，确保 1 级干瘪小葱轻松过 1-1，同时后续衔接饱满血池
-    const earlyBridge = stage <= 10 ? (160 + (stage - 1) * 75) / 160 : 5.2;
-    return Math.floor(160 * earlyBridge * piecewisePow(stage, 1.075, 1.085, 1.065, 1.045) * bossMult);
+    const s = Math.max(1, Number(stage) || 1);
+    const bossMult = s % 1000 === 0 ? 3.2 : s % 100 === 0 ? 2.6 : s % 10 === 0 ? 2.1 : s % 5 === 0 ? 1.4 : 1;
+    const earlyBridge = s <= 10 ? (160 + (s - 1) * 75) / 160 : 5.2;
+    return Math.floor(160 * earlyBridge * infiniteStagePow(s, 1.065, 1.045, 1.022, 1.010, 1.005) * bossMult);
   },
 
-  // 怪物防御（配合 1000/(1000+DEF) 百分比减伤曲线平滑增长）
+  // 怪物防御（配合 1000/(1000+DEF) 百分比减伤曲线平滑增长，无上限安全）
   getEnemyDef(stage) {
-    return Math.floor(40 + (stage - 1) * 14 + Math.pow(Math.max(0, stage - 1), 1.35) * 0.8);
+    const s = Math.max(1, Number(stage) || 1);
+    return Math.floor(40 + (s - 1) * 14 + Math.pow(Math.max(0, s - 1), 1.35) * 0.8);
   },
 
-  // 怪物攻击增长比血量低 0.015（1.060 / 1.070 / 1.050 / 1.030），每5关×1.15、每10关×1.25
+  // 怪物攻击增长温和低于血量，保证长线千关可玩不秒杀
   getEnemyAtk(stage) {
-    const bossMult = stage % 10 === 0 ? 1.25 : stage % 5 === 0 ? 1.15 : 1;
-    return Math.floor(18 * piecewisePow(stage, 1.060, 1.070, 1.050, 1.030) * bossMult);
+    const s = Math.max(1, Number(stage) || 1);
+    const bossMult = s % 1000 === 0 ? 1.4 : s % 100 === 0 ? 1.3 : s % 10 === 0 ? 1.2 : s % 5 === 0 ? 1.12 : 1;
+    return Math.floor(18 * infiniteStagePow(s, 1.052, 1.036, 1.018, 1.008, 1.004) * bossMult);
   },
 
-  // 食盐产出紧贴分段曲线，确保挂机 5-15 分钟即可迎来一波可破关的升级跃迁
+  // 食盐产出紧贴 5 段曲线（含多波次通关总奖励），百关/千关额外丰厚
   getEnemyRewardSalt(stage) {
-    const bossMult = stage % 10 === 0 ? 4 : stage % 5 === 0 ? 2 : 1;
-    return Math.floor(24 * piecewisePow(stage, 1.075, 1.085, 1.065, 1.045) * bossMult);
+    const s = Math.max(1, Number(stage) || 1);
+    const bossMult = s % 1000 === 0 ? 12 : s % 100 === 0 ? 6 : s % 10 === 0 ? 4 : s % 5 === 0 ? 2 : 1.15;
+    return Math.floor(26 * infiniteStagePow(s, 1.065, 1.045, 1.022, 1.010, 1.005) * bossMult);
   },
 
   // 爬塔公式（同样采用分段平滑曲线，每 10 层大关 ×2.4）

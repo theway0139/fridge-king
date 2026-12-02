@@ -1,7 +1,12 @@
 import { HEROES } from '../data/heroes.js';
 import { AFFIX_POOL, AFFIX_RARITIES } from '../data/equipment.js';
 import { HERO_TALENT_TIERS } from '../data/talents.js';
-import { DAILY_BOSS_TIERS } from '../data/stages.js';
+import {
+  DAILY_BOSS_TIERS,
+  STAGES_PER_ZONE,
+  buildStageMilestone,
+  getClaimableStageMilestones,
+} from '../data/stages.js';
 import { BOXES, BOX_MILESTONES } from '../data/boxes.js';
 import { FORMULAS, formatNum } from './formulas.js';
 import {
@@ -435,10 +440,15 @@ const HERO_BASIC_TARGET_RULE = {
 // ============================================================================
 export class BattleEngine {
   constructor(initialStage = 1) {
-    const squad = FORMULAS.buildEnemySquad('main', initialStage, initialStage);
+    const squad = FORMULAS.buildEnemySquad('main', initialStage, initialStage, 0);
     this.mode = 'main'; // 'main' | 'tower' | 'dailyBoss'
     this.state = {
       formationName: squad.formationName,
+      waveIndex: squad.waveIndex || 0,
+      totalWaves: squad.totalWaves || 1,
+      waveCooldownTicks: 0,
+      pendingWaveStage: null,
+      pendingWaveIdx: null,
       enemies: squad.enemies,
       timer: 30,
       dailyDamage: 0,
@@ -495,6 +505,9 @@ export class BattleEngine {
     return {
       mode: this.mode,
       formationName: this.state.formationName,
+      waveIndex: this.state.waveIndex || 0,
+      totalWaves: this.state.totalWaves || 1,
+      waveCooldownTicks: this.state.waveCooldownTicks || 0,
       enemies: enemiesCopy,
       totalEnemyHp: totals.hp,
       totalEnemyMaxHp: totals.maxHp,
@@ -544,23 +557,32 @@ export class BattleEngine {
     this.mode = mode;
     const eng = this.state;
     eng.dailyDamage = 0;
+    eng.waveCooldownTicks = 0;
+    eng.pendingWaveStage = null;
+    eng.pendingWaveIdx = null;
     this.resetHeroBattleStates(save);
 
     if (mode === 'main') {
       const st = customStageOrFloor ?? save.stage;
-      const squad = FORMULAS.buildEnemySquad('main', st, st);
+      const squad = FORMULAS.buildEnemySquad('main', st, st, 0);
       eng.formationName = squad.formationName;
+      eng.waveIndex = squad.waveIndex || 0;
+      eng.totalWaves = squad.totalWaves || 1;
       eng.enemies = squad.enemies;
       eng.timer = 30;
     } else if (mode === 'tower') {
       const fl = customStageOrFloor ?? save.towerFloor;
       const squad = FORMULAS.buildEnemySquad('tower', fl, save.stage);
       eng.formationName = squad.formationName;
+      eng.waveIndex = 0;
+      eng.totalWaves = 1;
       eng.enemies = squad.enemies;
       eng.timer = 45;
     } else if (mode === 'dailyBoss') {
       const squad = FORMULAS.buildEnemySquad('dailyBoss', save.stage, save.stage);
       eng.formationName = squad.formationName;
+      eng.waveIndex = 0;
+      eng.totalWaves = 1;
       eng.enemies = squad.enemies;
       eng.timer = 30;
     }
@@ -644,18 +666,50 @@ export class BattleEngine {
     }
 
     if (mode === 'main') {
-      const isBoss = save.stage % 10 === 0;
-      const isMiniBoss = save.stage % 5 === 0 && !isBoss;
-      const saltGain = FORMULAS.getEnemyRewardSalt(save.stage);
-      const dropPlastic = isBoss ? 0 : (Math.random() < (isMiniBoss ? 0.55 : 0.28) ? 1 : 0);
+      const eng = this.state;
+
+      // 还有下一波怪：进入 0.5 秒（5 Tick）波次平滑过渡，保留怒气/层数并全队回血 15%
+      if ((eng.waveIndex || 0) + 1 < (eng.totalWaves || 1)) {
+        const nextWave = (eng.waveIndex || 0) + 1;
+        Object.values(eng.heroStates).forEach((st) => {
+          if (st && st.alive && st.hp < st.maxHp) {
+            const heal = Math.max(1, Math.floor(st.maxHp * 0.15));
+            st.hp = Math.min(st.maxHp, st.hp + heal);
+          }
+        });
+        eng.waveCooldownTicks = 5;
+        eng.pendingWaveStage = save.stage;
+        eng.pendingWaveIdx = nextWave;
+        eng.enemies = [];
+        hooks.onEvent({
+          type: 'floater',
+          text: `⚡ 第 ${nextWave + 1}/${eng.totalWaves} 波来袭`,
+          floaterType: 'box',
+        });
+        return true;
+      }
+
+      // 最后一波清空 → 正式通关结算！
+      const curStage = save.stage;
+      const isZoneFinal = curStage % STAGES_PER_ZONE === 0;
+      const isHundred = curStage % 100 === 0;
+      const isBoss = curStage % 10 === 0;
+      const isMiniBoss = curStage % 5 === 0 && !isBoss;
+      const saltGain = FORMULAS.getEnemyRewardSalt(curStage);
+      const dropPlastic = isBoss ? 0 : (Math.random() < (isMiniBoss ? 0.55 : 0.30) ? 1 : 0);
       const dropGlass = isBoss ? 1 : 0;
+      const dropVacuum = isZoneFinal ? 2 : isHundred ? 1 : 0;
+      const dropGold = isZoneFinal ? 1 : 0;
 
       if (isBoss) {
         hooks.onEvent({ type: 'sfx', sound: 'bossClear' });
         hooks.onEvent({ type: 'bossFailDiag', tip: '' });
       }
 
-      const nextStage = save.bossFailed ? save.stage : save.stage + 1;
+      const nextStage = save.bossFailed ? curStage : curStage + 1;
+      const curInfo = FORMULAS.getStageInfo(curStage);
+      const nextInfo = FORMULAS.getStageInfo(nextStage);
+
       hooks.onSaveUpdate((prev) => ({
         ...prev,
         stage: nextStage,
@@ -665,17 +719,53 @@ export class BattleEngine {
           ...prev.boxes,
           plastic: prev.boxes.plastic + dropPlastic,
           glass: prev.boxes.glass + dropGlass,
+          vacuum: prev.boxes.vacuum + dropVacuum,
+          gold: prev.boxes.gold + dropGold,
         },
       }));
 
-      const nextSquad = FORMULAS.buildEnemySquad('main', nextStage, nextStage);
-      const eng = this.state;
+      // 发射非阻塞过关爽感横幅事件
+      if (!save.bossFailed) {
+        if (isZoneFinal) {
+          hooks.onEvent({
+            type: 'stageBanner',
+            kind: 'zoneClear',
+            title: `🏆 征服【${curInfo.zone.name}】！`,
+            subtitle: nextInfo.loopNum > curInfo.loopNum
+              ? `全温区制霸！踏入无尽第 ${nextInfo.loopNum} 周目 · 第 ${nextStage} 关`
+              : `解锁新温区【${nextInfo.zone.name}】· 第 ${nextStage} 关`,
+          });
+        } else if (isHundred) {
+          hooks.onEvent({
+            type: 'stageBanner',
+            kind: 'hundredClear',
+            title: `🔥 第 ${curStage} 关 百关领主斩杀！`,
+            subtitle: `额外掉落 真空盒 +1 · 进入第 ${nextStage} 关`,
+          });
+        } else {
+          hooks.onEvent({
+            type: 'stageBanner',
+            kind: 'stageClear',
+            title: `✅ 第 ${curStage} 关 通过！`,
+            subtitle: `进入第 ${nextStage} 关 (${nextInfo.zone.name} ${nextInfo.zoneStage}/${nextInfo.stagesPerZone})`,
+          });
+        }
+      }
+
+      const nextSquad = FORMULAS.buildEnemySquad('main', nextStage, nextStage, 0);
       eng.formationName = nextSquad.formationName;
+      eng.waveIndex = nextSquad.waveIndex || 0;
+      eng.totalWaves = nextSquad.totalWaves || 1;
+      eng.waveCooldownTicks = 0;
+      eng.pendingWaveStage = null;
+      eng.pendingWaveIdx = null;
       eng.enemies = nextSquad.enemies;
       eng.timer = 30;
       this.resetHeroBattleStates({ ...save, stage: nextStage });
 
-      if (dropGlass > 0) hooks.onEvent({ type: 'floater', text: '掉落 玻璃保鲜盒!', floaterType: 'ult' });
+      if (dropGold > 0) hooks.onEvent({ type: 'floater', text: '🏆 掉落 黄金盒 + 真空盒×2!', floaterType: 'ult' });
+      else if (dropVacuum > 0) hooks.onEvent({ type: 'floater', text: '🎁 掉落 真空保鲜盒!', floaterType: 'ult' });
+      else if (dropGlass > 0) hooks.onEvent({ type: 'floater', text: '掉落 玻璃保鲜盒!', floaterType: 'ult' });
       else if (dropPlastic > 0) hooks.onEvent({ type: 'floater', text: '+1 塑料盒', floaterType: 'box' });
       return true;
     }
@@ -684,6 +774,7 @@ export class BattleEngine {
 
   checkSquadVictory(save, hooks) {
     if (this.mode === 'dailyBoss') return false;
+    if ((this.state.waveCooldownTicks || 0) > 0) return false;
     const anyAlive = this.state.enemies.some((e) => e.alive);
     if (!anyAlive) {
       return this.handleSquadVictory(save, hooks);
@@ -813,6 +904,40 @@ export class BattleEngine {
     const mode = this.mode;
     eng.tickCount += 1;
     const dt = 0.1;
+
+    // 0. 同关波次间 0.5 秒（5 Tick）平滑过渡，期间暂停倒计时不扣玩家 Boss 时间
+    if (mode === 'main' && (eng.waveCooldownTicks || 0) > 0) {
+      eng.waveCooldownTicks -= 1;
+      if (eng.waveCooldownTicks <= 0) {
+        const targetStage = eng.pendingWaveStage ?? save.stage;
+        const targetWaveIdx = eng.pendingWaveIdx ?? ((eng.waveIndex || 0) + 1);
+        const squad = FORMULAS.buildEnemySquad('main', targetStage, targetStage, targetWaveIdx);
+        eng.formationName = squad.formationName;
+        eng.waveIndex = squad.waveIndex || targetWaveIdx;
+        eng.totalWaves = squad.totalWaves || eng.totalWaves || 1;
+        eng.enemies = squad.enemies;
+        eng.pendingWaveStage = null;
+        eng.pendingWaveIdx = null;
+
+        // 压轴大 Boss 波登场时触发警示横幅
+        const hasBossUnit = squad.enemies.some((e) => e.isBoss);
+        if (hasBossUnit) {
+          const sInfo = FORMULAS.getStageInfo(targetStage);
+          hooks.onEvent({
+            type: 'stageBanner',
+            kind: 'bossWarning',
+            title: sInfo.isZoneFinalBoss
+              ? `👑 温区终极霸主来袭！`
+              : sInfo.isHundredBoss
+              ? `🔥 百关领主降临！`
+              : `⚠️ BOSS 来袭！`,
+            subtitle: `第 ${targetStage} 关 · ${sInfo.name}`,
+          });
+        }
+      }
+      return this.getSnapshot();
+    }
+
     const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
     const bondBonus = FORMULAS.getBondBonuses(save.heroes);
 
@@ -2052,5 +2177,123 @@ export const calcClaimMilestone = (prev, m) => {
     changed: true,
     sound: 'boxOpen',
     toast: `已领取 ${m.label} 积分奖励！`,
+  };
+};
+
+// 辅助：将指定数量红/橙将碎片发放给心愿单目标（或随机同稀有度角色）
+const grantMilestoneShards = (heroesMap, wishlist, rarity, amount) => {
+  if (!amount || amount <= 0) return null;
+  const pool = HEROES.filter((h) => h.rarity === rarity);
+  if (pool.length === 0) return null;
+  const wishId = wishlist?.[rarity];
+  const target = (wishId && pool.find((h) => h.id === wishId))
+    || pool[Math.floor(Math.random() * pool.length)];
+  const cur = heroesMap[target.id] || {
+    unlocked: false,
+    level: 1,
+    stars: 1,
+    shards: 0,
+    breakthrough: 0,
+    equip: defaultEquip(),
+    equipTier: defaultEquipTier(),
+    equipAffixes: defaultEquipAffixes(),
+    talents: defaultTalents(),
+  };
+  heroesMap[target.id] = { ...cur, shards: (cur.shards || 0) + amount };
+  return target;
+};
+
+// 领取单个主线首通里程碑礼盒
+export const calcClaimStageMilestone = (prev, targetStage) => {
+  const s = Math.floor(Number(targetStage) || 0);
+  const cleared = Math.max(0, (prev.maxStage || 1) - 1);
+  const claimed = Array.isArray(prev.claimedStageMilestones) ? prev.claimedStageMilestones : [];
+  if (s < 5 || s > cleared || claimed.includes(s)) {
+    return { nextSave: prev, changed: false, toast: s > cleared ? `通关第 ${s} 关后即可领取` : '该首通礼盒已领取' };
+  }
+
+  const m = buildStageMilestone(s);
+  const saltGain = Math.floor(FORMULAS.getEnemyRewardSalt(Math.max(prev.stage || 1, s)) * m.saltMult);
+  const nextHeroes = { ...prev.heroes };
+  const wishlist = normalizeWishlist(prev.wishlist);
+  const shardHints = [];
+  if (m.redShards > 0) {
+    const h = grantMilestoneShards(nextHeroes, wishlist, 'red', m.redShards);
+    if (h) shardHints.push(`${h.shortName}+${m.redShards}片`);
+  }
+  if (m.orangeShards > 0) {
+    const h = grantMilestoneShards(nextHeroes, wishlist, 'orange', m.orangeShards);
+    if (h) shardHints.push(`${h.shortName}+${m.orangeShards}片`);
+  }
+
+  return {
+    nextSave: {
+      ...prev,
+      salt: prev.salt + saltGain,
+      wraps: prev.wraps + (m.wraps || 0),
+      boxes: {
+        ...prev.boxes,
+        plastic: prev.boxes.plastic + (m.plastic || 0),
+        glass: prev.boxes.glass + (m.glass || 0),
+        vacuum: prev.boxes.vacuum + (m.vacuum || 0),
+        gold: prev.boxes.gold + (m.gold || 0),
+      },
+      heroes: nextHeroes,
+      claimedStageMilestones: [...claimed, s].sort((a, b) => a - b),
+    },
+    changed: true,
+    sound: 'boxOpen',
+    toast: `🎁 领取【第${s}关礼盒】🧂+${formatNum(saltGain)} 🎞️+${m.wraps}${shardHints.length > 0 ? ` ${shardHints.join(' ')}` : ''}`,
+  };
+};
+
+// 一键领取全部已达标的主线首通里程碑礼盒
+export const calcClaimAllStageMilestones = (prev) => {
+  const claimed = Array.isArray(prev.claimedStageMilestones) ? prev.claimedStageMilestones : [];
+  const list = getClaimableStageMilestones(prev.maxStage, claimed);
+  if (list.length === 0) {
+    return { nextSave: prev, changed: false, toast: '暂无可领取的首通礼盒' };
+  }
+
+  let totalSalt = 0;
+  let totalWraps = 0;
+  let plastic = 0;
+  let glass = 0;
+  let vacuum = 0;
+  let gold = 0;
+  const nextHeroes = { ...prev.heroes };
+  const wishlist = normalizeWishlist(prev.wishlist);
+  const newClaimed = [...claimed];
+
+  list.forEach((m) => {
+    totalSalt += Math.floor(FORMULAS.getEnemyRewardSalt(Math.max(prev.stage || 1, m.stage)) * m.saltMult);
+    totalWraps += m.wraps || 0;
+    plastic += m.plastic || 0;
+    glass += m.glass || 0;
+    vacuum += m.vacuum || 0;
+    gold += m.gold || 0;
+    if (m.redShards > 0) grantMilestoneShards(nextHeroes, wishlist, 'red', m.redShards);
+    if (m.orangeShards > 0) grantMilestoneShards(nextHeroes, wishlist, 'orange', m.orangeShards);
+    newClaimed.push(m.stage);
+  });
+
+  return {
+    nextSave: {
+      ...prev,
+      salt: prev.salt + totalSalt,
+      wraps: prev.wraps + totalWraps,
+      boxes: {
+        ...prev.boxes,
+        plastic: prev.boxes.plastic + plastic,
+        glass: prev.boxes.glass + glass,
+        vacuum: prev.boxes.vacuum + vacuum,
+        gold: prev.boxes.gold + gold,
+      },
+      heroes: nextHeroes,
+      claimedStageMilestones: Array.from(new Set(newClaimed)).sort((a, b) => a - b),
+    },
+    changed: true,
+    sound: 'boxOpen',
+    toast: `🎉 一键领取 ${list.length} 份首通礼盒！🧂+${formatNum(totalSalt)} 🎞️+${totalWraps}`,
   };
 };

@@ -111,7 +111,7 @@ export const formationToTeam = (formation) => (Array.isArray(formation) ? format
 export const createInitialSave = () => {
   const formation = defaultFormation();
   return {
-    saveVersion: 7,
+    saveVersion: 8,
     lastActiveAt: Date.now(),
     stage: 1,
     maxStage: 1,
@@ -139,6 +139,7 @@ export const createInitialSave = () => {
     wishlist: defaultWishlist(),
     boxMilestonePts: 0,
     boxMilestoneClaimed: [], // e.g. [50, 150]
+    claimedStageMilestones: [], // e.g. [5, 10, 20, 100, 1000]
     towerFloor: 1,
     autoTower: false,
     dailyBoss: {
@@ -184,11 +185,18 @@ export const migrateSave = (raw) => {
 
   const soundEnabled = raw.soundEnabled !== undefined ? Boolean(raw.soundEnabled) : true;
   const bgmEnabled = raw.bgmEnabled !== undefined ? Boolean(raw.bgmEnabled) : soundEnabled;
+  const claimedStageMilestones = Array.isArray(raw.claimedStageMilestones)
+    ? Array.from(new Set(raw.claimedStageMilestones.map((x) => Math.floor(Number(x))).filter((x) => Number.isFinite(x) && x > 0)))
+    : [];
+  const safeStage = Math.max(1, Math.floor(Number(raw.stage) || 1));
+  const safeMaxStage = Math.max(safeStage, Math.floor(Number(raw.maxStage) || safeStage));
 
   return {
     ...base,
     ...raw,
-    saveVersion: 7,
+    saveVersion: 8,
+    stage: safeStage,
+    maxStage: safeMaxStage,
     heroes,
     formation,
     team,
@@ -196,6 +204,7 @@ export const migrateSave = (raw) => {
     boxes: { ...base.boxes, ...(raw.boxes || {}) },
     boxMilestonePts: raw.boxMilestonePts ?? raw.boxPoints ?? 0,
     boxMilestoneClaimed: Array.isArray(raw.boxMilestoneClaimed) ? raw.boxMilestoneClaimed : [],
+    claimedStageMilestones,
     towerFloor: raw.towerFloor ?? 1,
     autoTower: Boolean(raw.autoTower),
     dailyBoss,

@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Volume2, VolumeX, Swords, Package,
-  Settings, Layers, Wrench, Users, X, Music
+  Settings, Layers, Wrench, Users, X, Music, Map
 } from 'lucide-react';
 
 import { BGM_TRACKS } from './data/bgmTracks';
+import { getNextBannerStageMilestone } from './data/stages';
 import { FORMULAS, formatNum } from './core/formulas';
 import {
   createInitialSave,
@@ -36,6 +37,8 @@ import {
   rollBoxesOpening,
   applyBoxesOpeningToSave,
   calcClaimMilestone,
+  calcClaimStageMilestone,
+  calcClaimAllStageMilestones,
   calcSetWishlist,
   hasHeroActionBadge,
   hasEquipActionBadge,
@@ -69,6 +72,7 @@ export default function App() {
   const [formationEditMode, setFormationEditMode] = useState(false);
   const [selectedEquipHero, setSelectedEquipHero] = useState(initialLoad.data.team[0] || 'withered_scallion');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showStageMapModal, setShowStageMapModal] = useState(false); // false | 'zones' | 'milestones'
   const [boxResultModal, setBoxResultModal] = useState(null);
   const [dailyResultModal, setDailyResultModal] = useState(null);
   const [offlineModal, setOfflineModal] = useState(null);
@@ -76,6 +80,8 @@ export default function App() {
   const [importText, setImportText] = useState('');
   const [toastMsg, setToastMsg] = useState('');
   const [bossFailTip, setBossFailTip] = useState('');
+  const [stageBanner, setStageBanner] = useState(null);
+  const stageBannerTimerRef = useRef(null);
 
   // 战斗引擎实例（纯 JS）与战场 VFX 句柄
   const engineRef = useRef(null);
@@ -112,6 +118,16 @@ export default function App() {
       case 'bossFailDiag':
         setBossFailTip(event.tip || '');
         break;
+      case 'stageBanner': {
+        if (stageBannerTimerRef.current) clearTimeout(stageBannerTimerRef.current);
+        const banner = { id: Date.now() + Math.random(), kind: event.kind, title: event.title, subtitle: event.subtitle };
+        setStageBanner(banner);
+        const dur = event.kind === 'zoneClear' ? 2800 : event.kind === 'bossWarning' ? 1900 : 1200;
+        stageBannerTimerRef.current = setTimeout(() => {
+          setStageBanner((cur) => (cur?.id === banner.id ? null : cur));
+        }, dur);
+        break;
+      }
       case 'modeChange':
         setBattleMode(event.mode);
         break;
@@ -342,6 +358,8 @@ export default function App() {
   };
 
   const claimMilestone = (m) => applySaveAction((prev) => calcClaimMilestone(prev, m));
+  const claimStageMilestone = (targetStage) => applySaveAction((prev) => calcClaimStageMilestone(prev, targetStage));
+  const claimAllStageMilestones = () => applySaveAction((prev) => calcClaimAllStageMilestones(prev));
   const setWishlist = (rarity, heroId) => applySaveAction((prev) => calcSetWishlist(prev, rarity, heroId));
 
   const startTowerBattle = () => {
@@ -404,10 +422,13 @@ export default function App() {
   };
 
   const stageInfo = FORMULAS.getStageInfo(save.stage);
-  const chapterNum = Math.floor((save.stage - 1) / 10) + 1;
   const totalBoxesCount = Object.values(save.boxes).reduce((a, b) => a + b, 0);
   const heroActionDot = useMemo(() => hasHeroActionBadge(save), [save]);
   const equipActionDot = useMemo(() => hasEquipActionBadge(save), [save]);
+  const nextStageMilestone = useMemo(
+    () => getNextBannerStageMilestone(save.maxStage, save.claimedStageMilestones),
+    [save.maxStage, save.claimedStageMilestones]
+  );
 
   return (
     <div
@@ -417,15 +438,31 @@ export default function App() {
       {/* 9:16 移动端竖屏主容器 */}
       <div className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[880px] sm:max-w-[430px] bg-slate-900 sm:rounded-[32px] sm:border-4 sm:border-sky-900/80 shadow-2xl flex flex-col overflow-hidden">
 
-        {/* ================= 1. 顶部轻量 HUD (~48px) ================= */}
+        {/* ================= 1. 顶部轻量 HUD (~52px) ================= */}
         <header className="px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 bg-slate-950/95 border-b border-sky-900/50 flex items-center justify-between gap-2 shrink-0 z-30">
           <div className="flex flex-col min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className={`text-xs font-black truncate ${stageInfo.zone.accent}`}>{stageInfo.zone.name}</span>
-              <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-950 border border-sky-700/50 text-sky-200 shrink-0">
-                {chapterNum}-{stageInfo.subStage}
+            <button
+              type="button"
+              onClick={() => setShowStageMapModal('zones')}
+              className="relative flex items-center gap-1 text-left group active:scale-95 transition min-w-0"
+              title="点击查看 5 大温区地图与首通礼盒"
+            >
+              <span className="shrink-0 text-[11px] font-black px-1.5 py-[1px] rounded-md bg-gradient-to-r from-sky-600 to-indigo-600 border border-sky-400/70 text-white shadow flex items-center gap-0.5">
+                <Map className="w-2.5 h-2.5" />
+                第{save.stage}关
               </span>
-            </div>
+              <span className={`text-[10px] font-black truncate ${stageInfo.zone.accent}`}>
+                {stageInfo.zone.name} {stageInfo.zoneStage}/{stageInfo.stagesPerZone}
+              </span>
+              {stageInfo.loopNum > 1 && (
+                <span className="shrink-0 text-[8px] font-black px-1 rounded bg-fuchsia-600/80 text-white">
+                  {stageInfo.loopNum}周
+                </span>
+              )}
+              {nextStageMilestone.claimable && (
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0" />
+              )}
+            </button>
             <div className="flex items-center gap-1 text-[11px] text-amber-400 font-black mt-0.5">
               <Swords className="w-3 h-3" />
               <span>战力 {formatNum(totalPower)}</span>
@@ -479,6 +516,8 @@ export default function App() {
             battleUI={battleUI}
             platterBonus={platterBonus}
             bossFailTip={bossFailTip}
+            stageBanner={stageBanner}
+            nextStageMilestone={nextStageMilestone}
             drawerOpen={activePanel !== null}
             formationEditMode={formationEditMode}
             onToggleFormationMode={handleToggleFormationMode}
@@ -492,6 +531,8 @@ export default function App() {
             onRetryBoss={handleRetryBoss}
             onActivateMicrowave={activateMicrowave}
             onCloseDrawer={() => setActivePanel(null)}
+            onClaimStageMilestone={claimStageMilestone}
+            onOpenStageMap={(tab = 'zones') => setShowStageMapModal(tab)}
           />
 
           {/* 底部滑出功能抽屉（占中间区 66% 高度，顶部 34% 透出实时战场） */}
@@ -620,6 +661,7 @@ export default function App() {
 
         {/* ================= 弹窗集合 ================= */}
         <Modals
+          save={save}
           saveVersion={save.saveVersion}
           bgmEnabled={save.bgmEnabled}
           soundEnabled={save.soundEnabled}
@@ -644,6 +686,10 @@ export default function App() {
             setOfflineModal(null);
             SFX.boxOpen();
           }}
+          showStageMapModal={showStageMapModal}
+          onCloseStageMap={() => setShowStageMapModal(false)}
+          onClaimStageMilestone={claimStageMilestone}
+          onClaimAllStageMilestones={claimAllStageMilestones}
           showSettingsModal={showSettingsModal}
           onCloseSettings={() => setShowSettingsModal(false)}
           importText={importText}
