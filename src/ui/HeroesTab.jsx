@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, LayoutGrid, Lock, RotateCcw, Sparkles, Star } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, LayoutGrid, Lock, RotateCcw, Sparkles } from 'lucide-react';
 import { FACTIONS, HEROES, RARITY_STYLES } from '../data/heroes';
 import { ALLY_SLOTS } from '../data/formations';
 import { FORMULAS, formatNum } from '../core/formulas';
-import { defaultEquip, normalizeFormation } from '../core/saveManager';
+import { defaultEquip, defaultEquipTier, normalizeFormation } from '../core/saveManager';
 import { HeroAvatar } from './Avatars';
 
 const UPGRADE_MODES = [
@@ -33,22 +33,32 @@ export default function HeroesTab({
   onStarUpOrUnlockHero,
   onToggleDeploy,
   onRebirthHero,
+  onInheritHero,
 }) {
   const [upgradeMode, setUpgradeMode] = useState(10);
   const [factionFilter, setFactionFilter] = useState('all');
   const [rebirthConfirmId, setRebirthConfirmId] = useState(null);
+  const [inheritSourceId, setInheritSourceId] = useState(null);
 
   const formation = normalizeFormation(save.formation, save.team, save.heroes);
   const deployedCount = formation.filter(Boolean).length;
   const colInfo = collectionBonus || FORMULAS.getCollectionBonus(save.heroes);
 
-  const eggNeedsBt = FORMULAS.needsBreakthrough(save.eggLevel, save.eggBreakthrough);
-  const eggCost = eggNeedsBt
-    ? FORMULAS.getBreakthroughCost(save.eggLevel)
-    : FORMULAS.getUpgradeCost(save.eggLevel);
+  const eggPreview = FORMULAS.previewHeroUpgrade(
+    save.eggLevel,
+    save.eggBreakthrough,
+    save.salt,
+    save.wraps,
+    upgradeMode
+  );
   const eggTap = FORMULAS.getEggTapDamage(save);
 
   const modeLabel = upgradeMode === 'breakthrough' ? '至突破' : `+${upgradeMode}`;
+
+  const unlockedHeroes = useMemo(
+    () => HEROES.filter((c) => save.heroes[c.id]?.unlocked),
+    [save.heroes]
+  );
 
   // 智能排序：已上阵优先 → 已解锁优先 → 稀有度（红>橙>紫）→ 等级降序 → 碎片降序
   const filteredHeroes = useMemo(() => {
@@ -150,12 +160,26 @@ export default function HeroesTab({
         <div className="flex items-center gap-1 shrink-0">
           <button
             onClick={() => onUpgradeEgg(upgradeMode)}
-            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black active:scale-95 ${
-              eggNeedsBt ? 'bg-emerald-600 text-white animate-pulse' : 'bg-amber-500 text-slate-950'
+            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-black active:scale-95 transition ${
+              eggPreview.needBt
+                ? (eggPreview.affordable
+                  ? 'bg-emerald-600 text-white animate-pulse'
+                  : 'bg-slate-800 text-slate-400 border border-slate-700')
+                : (eggPreview.affordable
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-slate-800 text-slate-400 border border-slate-700')
             }`}
           >
-            <div>{eggNeedsBt ? '突破 ×1.65' : `升级 ${modeLabel}`}</div>
-            <div className="text-[9px]">{eggNeedsBt ? `🎞️${eggCost}` : `🧂${formatNum(eggCost)}`}</div>
+            <div>
+              {eggPreview.needBt
+                ? '突破 ×1.65'
+                : eggPreview.steps > 0
+                ? `升级 +${eggPreview.steps}`
+                : `升级 ${modeLabel}`}
+            </div>
+            <div className="text-[9px]">
+              {eggPreview.needBt ? `🎞️${eggPreview.totalWraps}` : `🧂${formatNum(eggPreview.totalSalt)}`}
+            </div>
           </button>
         </div>
       </div>
@@ -184,22 +208,32 @@ export default function HeroesTab({
       {/* 16 名核心食材列表 */}
       <div className="space-y-2 pb-2">
         {filteredHeroes.map((cfg) => {
-          const h = save.heroes[cfg.id] || { unlocked: false, level: 1, stars: 1, shards: 0, breakthrough: 0, equip: defaultEquip() };
+          const h = save.heroes[cfg.id] || {
+            unlocked: false,
+            level: 1,
+            stars: 1,
+            shards: 0,
+            breakthrough: 0,
+            equip: defaultEquip(),
+            equipTier: defaultEquipTier(),
+          };
           const slotIdx = formation.indexOf(cfg.id);
           const inTeam = slotIdx >= 0;
           const slotDef = inTeam ? ALLY_SLOTS[slotIdx] : null;
           const rStyle = RARITY_STYLES[cfg.rarity];
           const fStyle = FACTIONS[cfg.faction];
-          const needBt = h.unlocked && FORMULAS.needsBreakthrough(h.level, h.breakthrough);
-          const upCost = needBt ? FORMULAS.getBreakthroughCost(h.level) : FORMULAS.getUpgradeCost(h.level);
+          const heroPreview = h.unlocked
+            ? FORMULAS.previewHeroUpgrade(h.level, h.breakthrough, save.salt, save.wraps, upgradeMode)
+            : null;
+          const starTier = h.unlocked ? FORMULAS.getStarTierInfo(h.stars) : null;
           const shardNeed = h.unlocked ? FORMULAS.getStarUpShards(h.stars) : cfg.unlockShards;
           const canShard = h.shards >= shardNeed;
 
           const lvRefund = h.unlocked ? FORMULAS.calcHeroRebirthRefund(h) : { salt: 0, wraps: 0 };
-          const eqRefundSalt = h.unlocked ? FORMULAS.calcEquipRebirthRefund(h.equip) : 0;
-          const totalRefundSalt = lvRefund.salt + eqRefundSalt;
-          const totalRefundWraps = lvRefund.wraps;
-          const canRebirth = h.unlocked && ((h.level || 1) > 1 || (h.breakthrough || 0) > 0 || eqRefundSalt > 0);
+          const eqRefund = h.unlocked ? FORMULAS.calcEquipRebirthRefundDetail(h.equip, h.equipTier) : { salt: 0, wraps: 0 };
+          const totalRefundSalt = lvRefund.salt + eqRefund.salt;
+          const totalRefundWraps = lvRefund.wraps + eqRefund.wraps;
+          const canRebirth = h.unlocked && ((h.level || 1) > 1 || (h.breakthrough || 0) > 0 || eqRefund.salt > 0 || eqRefund.wraps > 0);
           const stats = h.unlocked ? FORMULAS.getHeroStats(cfg.id, h, colInfo.bonus) : null;
 
           return (
@@ -226,8 +260,13 @@ export default function HeroesTab({
                     <div className="flex items-center gap-1.5 mt-0.5 text-[10px] flex-wrap">
                       <span className={`px-1 rounded border ${fStyle.bg} ${fStyle.color}`}>{fStyle.name}</span>
                       <span className="text-slate-300">{cfg.role}</span>
-                      {h.unlocked && (
-                        <span className="text-amber-400 flex items-center"><Star className="w-2.5 h-2.5 fill-amber-400 mr-0.5" />{h.stars}</span>
+                      {h.unlocked && starTier && (
+                        <span
+                          title={`${starTier.name} (${h.stars}★)：${starTier.desc}`}
+                          className={`px-1 rounded border text-[9px] font-black inline-flex items-center ${starTier.badgeClass}`}
+                        >
+                          {starTier.shortBadge}
+                        </span>
                       )}
                       {stats && (
                         <span className="text-red-300 font-bold">攻{formatNum(stats.atk)}</span>
@@ -237,7 +276,7 @@ export default function HeroesTab({
                 </div>
 
                 <div className="flex items-center gap-1 shrink-0">
-                  {h.unlocked ? (
+                  {h.unlocked && heroPreview ? (
                     <>
                       <button
                         onClick={() => onToggleDeploy(cfg.id)}
@@ -247,10 +286,26 @@ export default function HeroesTab({
                       </button>
                       <button
                         onClick={() => onUpgradeHero(cfg.id, upgradeMode)}
-                        className={`px-2 py-1.5 rounded-lg text-[11px] font-black active:scale-95 ${needBt ? 'bg-emerald-600 text-white animate-pulse' : 'bg-amber-500 text-slate-950'}`}
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-black active:scale-95 transition ${
+                          heroPreview.needBt
+                            ? (heroPreview.affordable
+                              ? 'bg-emerald-600 text-white animate-pulse'
+                              : 'bg-slate-800 text-slate-400 border border-slate-700')
+                            : (heroPreview.affordable
+                              ? 'bg-amber-500 text-slate-950'
+                              : 'bg-slate-800 text-slate-400 border border-slate-700')
+                        }`}
                       >
-                        <div>{needBt ? '突破' : modeLabel}</div>
-                        <div className="text-[9px]">{needBt ? `🎞️${upCost}` : `🧂${formatNum(upCost)}`}</div>
+                        <div>
+                          {heroPreview.needBt
+                            ? '突破'
+                            : heroPreview.steps > 0
+                            ? `+${heroPreview.steps}`
+                            : modeLabel}
+                        </div>
+                        <div className="text-[9px]">
+                          {heroPreview.needBt ? `🎞️${heroPreview.totalWraps}` : `🧂${formatNum(heroPreview.totalSalt)}`}
+                        </div>
                       </button>
                     </>
                   ) : (
@@ -268,6 +323,14 @@ export default function HeroesTab({
               <div className="flex items-center justify-between gap-1.5 text-[10px] bg-slate-950/55 px-2 py-1 rounded-lg">
                 <span className="text-slate-300 leading-snug"><strong className={rStyle.text}>【{cfg.ultName}】</strong>{cfg.ultDesc}</span>
               </div>
+
+              {/* 彩色星阶特权条（紫星 6★ 及以上激活） */}
+              {h.unlocked && starTier && starTier.minStars >= 6 && (
+                <div className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold flex items-center justify-between gap-1 ${starTier.badgeClass}`}>
+                  <span>{starTier.icon} {starTier.name}质变 ({h.stars}★)</span>
+                  <span>{starTier.desc}</span>
+                </div>
+              )}
 
               {/* 100 / 300 / 500 级突破被动里程碑 + 养成工具按钮 */}
               {h.unlocked && (
@@ -294,13 +357,28 @@ export default function HeroesTab({
                   )}
 
                   <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1 flex-wrap">
                       {slotDef && (
                         <button
                           onClick={onOpenFormation}
                           className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-sky-300 text-[10px] font-bold flex items-center gap-0.5 active:scale-95"
                         >
                           <LayoutGrid className="w-2.5 h-2.5" /> {slotDef.row === 'front' ? '🛡️' : '⚔️'}{slotDef.label}·调位
+                        </button>
+                      )}
+                      {onInheritHero && unlockedHeroes.length >= 2 && (
+                        <button
+                          onClick={() => {
+                            setRebirthConfirmId(null);
+                            setInheritSourceId((prev) => (prev === cfg.id ? null : cfg.id));
+                          }}
+                          className={`px-1.5 py-0.5 rounded border text-[10px] font-bold flex items-center gap-0.5 active:scale-95 ${
+                            inheritSourceId === cfg.id
+                              ? 'bg-sky-600 border-sky-300 text-white'
+                              : 'bg-slate-800/90 hover:bg-slate-700 border-sky-500/40 text-sky-300'
+                          }`}
+                        >
+                          <ArrowLeftRight className="w-2.5 h-2.5" /> 继承
                         </button>
                       )}
                       {canRebirth && (
@@ -327,7 +405,10 @@ export default function HeroesTab({
                           </div>
                         ) : (
                           <button
-                            onClick={() => setRebirthConfirmId(cfg.id)}
+                            onClick={() => {
+                              setInheritSourceId(null);
+                              setRebirthConfirmId(cfg.id);
+                            }}
                             className="px-1.5 py-0.5 rounded bg-slate-800/90 hover:bg-slate-700 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-0.5 active:scale-95"
                           >
                             <RotateCcw className="w-2.5 h-2.5" /> 无损重生
@@ -345,6 +426,44 @@ export default function HeroesTab({
                       升星(×1.32) {h.shards}/{shardNeed}
                     </button>
                   </div>
+
+                  {/* 一键无损继承选择面板 */}
+                  {inheritSourceId === cfg.id && (
+                    <div className="p-2 rounded-lg bg-slate-950/90 border border-sky-500/60 space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="font-black text-sky-200">
+                          与哪位食材无损互换等级/突破/厨具？（各自星级保留）
+                        </span>
+                        <button
+                          onClick={() => setInheritSourceId(null)}
+                          className="text-slate-400 hover:text-white font-bold px-1 shrink-0"
+                        >
+                          取消
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {unlockedHeroes
+                          .filter((other) => other.id !== cfg.id)
+                          .map((other) => {
+                            const oh = save.heroes[other.id];
+                            const oStyle = RARITY_STYLES[other.rarity];
+                            return (
+                              <button
+                                key={other.id}
+                                onClick={() => {
+                                  onInheritHero(cfg.id, other.id);
+                                  setInheritSourceId(null);
+                                }}
+                                className={`px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border ${oStyle.border} text-[10px] font-bold text-slate-100 flex items-center gap-1 active:scale-95`}
+                              >
+                                <span>{other.shortName || other.name}</span>
+                                <span className="text-amber-300">Lv.{oh?.level || 1}</span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

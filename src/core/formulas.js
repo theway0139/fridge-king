@@ -1,4 +1,5 @@
 import { HEROES, RARITY_STYLES } from '../data/heroes.js';
+import { STAR_TIERS, EQUIP_ASCEND_GATES, EQUIP_TIERS, EQUIP_RESONANCE_TIERS } from '../data/equipment.js';
 import { ZONES } from '../data/stages.js';
 import { getMainMonsterForStage, getTowerMonsterForFloor } from '../data/monsters.js';
 import { getMainStageFormation, getTowerFloorFormation } from '../data/formations.js';
@@ -200,28 +201,158 @@ export const FORMULAS = {
     };
   },
 
+  // 彩色星阶解析（1~5黄 / 6~10紫 / 11~15橙 / 16~20红 / 21+皇冠）
+  getStarTierInfo(stars = 1) {
+    const s = Math.max(1, Number(stars) || 1);
+    const tier = STAR_TIERS.find((t) => s >= t.minStars && s <= t.maxStars) || STAR_TIERS[0];
+    const subStars = tier.id === 'crown' ? (s - 20) : ((s - 1) % 5) + 1;
+    const nextTier = STAR_TIERS.find((t) => t.minStars > s) || null;
+    return {
+      ...tier,
+      stars: s,
+      subStars,
+      shortBadge: tier.id === 'crown' ? `👑${subStars}` : `${tier.name[0]}${subStars}${tier.icon}`,
+      nextTier,
+    };
+  },
+
+  // 检查某件装备是否卡在 100/200/400 品阶大进阶门限
+  getEquipAscendGate(lv = 0, tierVal = 0) {
+    const safeLv = Math.max(0, lv || 0);
+    const safeTier = Math.max(0, tierVal || 0);
+    for (let i = 0; i < EQUIP_ASCEND_GATES.length; i++) {
+      const gate = EQUIP_ASCEND_GATES[i];
+      if (safeLv >= gate.level && safeTier < gate.requiredTier) {
+        return gate;
+      }
+    }
+    return null;
+  },
+
+  // 装备当前品阶信息（名称、配色、倍率、待进阶门限）
+  getEquipTierInfo(slotId, lv = 0, tierVal = 0) {
+    const safeLv = Math.max(0, lv || 0);
+    const safeTier = Math.max(0, tierVal || 0);
+    let active = EQUIP_TIERS[0];
+    for (let i = 0; i < EQUIP_TIERS.length; i++) {
+      const t = EQUIP_TIERS[i];
+      const gateOk = !t.ascendGateTier || safeTier >= t.ascendGateTier;
+      if (safeLv >= t.minLv && gateOk) {
+        active = t;
+      }
+    }
+    const pendingGate = this.getEquipAscendGate(safeLv, safeTier);
+    const nextTier = EQUIP_TIERS.find((t) => t.tierIdx === active.tierIdx + 1) || null;
+    return {
+      ...active,
+      displayName: active.names?.[slotId] || active.label,
+      pendingGate,
+      nextTier,
+    };
+  },
+
+  // 四件套「厨具共鸣」解析（四件装备全部达到阈值自动激活）
+  getEquipResonance(equip = { knife: 0, wrap: 0, foil: 0, icepack: 0 }) {
+    const minLv = Math.min(
+      equip?.knife || 0,
+      equip?.wrap || 0,
+      equip?.foil || 0,
+      equip?.icepack || 0
+    );
+    let active = null;
+    for (let i = 0; i < EQUIP_RESONANCE_TIERS.length; i++) {
+      if (minLv >= EQUIP_RESONANCE_TIERS[i].minLv) {
+        active = EQUIP_RESONANCE_TIERS[i];
+      }
+    }
+    const next = EQUIP_RESONANCE_TIERS.find((t) => t.minLv > minLv) || null;
+    return {
+      minLv,
+      active,
+      next,
+      atkHpPct: active?.atkHpPct || 0,
+      critDmg: active?.critDmg || 0,
+      startEnergy: active?.startEnergy || 0,
+    };
+  },
+
   // 装备强化费用（紧贴主 C 升级曲线）
   getEquipCost(level) {
     return Math.floor(18 * piecewisePow(level + 1, 1.050, 1.038, 1.032, 1.028, 90, 420, 1000));
   },
 
-  // 装备增益：基础固定数值 + 按角色等级缩放的百分比加成
-  getEquipBonus(equip = { knife: 0, wrap: 0, foil: 0, icepack: 0 }, heroLevel = 1) {
+  // 装备批量强化精准预演（遇 100/200/400 门限自动停住并提示保鲜膜进阶）
+  previewEquipUpgrade(lv = 0, tierVal = 0, salt = 0, wraps = 0, mode = 1) {
+    const pendingGate = this.getEquipAscendGate(lv, tierVal);
+    if (pendingGate) {
+      return {
+        needAscend: true,
+        gate: pendingGate,
+        steps: 0,
+        totalSalt: 0,
+        totalWraps: pendingGate.wrapCost,
+        affordable: wraps >= pendingGate.wrapCost,
+        nextLv: lv,
+      };
+    }
+    const maxSteps = mode === 'max' ? 300 : Math.max(1, Number(mode) || 1);
+    let curLv = Math.max(0, lv || 0);
+    let remSalt = Math.max(0, salt || 0);
+    let totalSalt = 0;
+    let steps = 0;
+    let plannedSalt = 0;
+
+    for (let i = 0; i < maxSteps; i++) {
+      if (this.getEquipAscendGate(curLv, tierVal)) break;
+      const c = this.getEquipCost(curLv);
+      if (i < (mode === 'max' ? 1 : maxSteps)) plannedSalt += c;
+      if (remSalt >= c) {
+        remSalt -= c;
+        totalSalt += c;
+        curLv += 1;
+        steps += 1;
+      } else {
+        break;
+      }
+    }
+    const singleCost = this.getEquipCost(Math.max(0, lv || 0));
+    return {
+      needAscend: false,
+      gate: null,
+      steps,
+      totalSalt: steps > 0 ? totalSalt : (mode === 'max' ? singleCost : plannedSalt || singleCost),
+      totalWraps: 0,
+      affordable: steps > 0,
+      nextLv: curLv,
+    };
+  },
+
+  // 装备增益：固定数值 + 按角色等级缩放百分比 × 单件厨具品阶倍率 + 四件套共鸣
+  getEquipBonus(equip = { knife: 0, wrap: 0, foil: 0, icepack: 0 }, heroLevel = 1, equipTier = null) {
     const knifeLv = equip?.knife || 0;
     const wrapLv = equip?.wrap || 0;
     const foilLv = equip?.foil || 0;
     const iceLv = equip?.icepack || 0;
     const lvPctScale = 1 + Math.min(1.2, (Math.max(1, heroLevel) - 1) * 0.0025);
 
+    const kMult = this.getEquipTierInfo('knife', knifeLv, equipTier?.knife || 0).mult;
+    const wMult = this.getEquipTierInfo('wrap', wrapLv, equipTier?.wrap || 0).mult;
+    const fMult = this.getEquipTierInfo('foil', foilLv, equipTier?.foil || 0).mult;
+    const iMult = this.getEquipTierInfo('icepack', iceLv, equipTier?.icepack || 0).mult;
+    const resonance = this.getEquipResonance(equip);
+
     return {
-      atkFlat: Math.floor(knifeLv * 12),
-      atkPct: knifeLv * 0.015 * lvPctScale + iceLv * 0.006,
-      hpFlat: Math.floor(wrapLv * 90),
-      hpPct: wrapLv * 0.018 * lvPctScale,
-      defFlat: Math.floor(foilLv * 8),
-      defPct: foilLv * 0.016 * lvPctScale,
-      crit: Math.min(0.45, iceLv * 0.008),
-      spd: Math.min(0.8, iceLv * 0.012),
+      atkFlat: Math.floor(knifeLv * 12 * kMult),
+      atkPct: knifeLv * 0.015 * lvPctScale * kMult + iceLv * 0.006 * iMult + resonance.atkHpPct,
+      hpFlat: Math.floor(wrapLv * 90 * wMult),
+      hpPct: wrapLv * 0.018 * lvPctScale * wMult + resonance.atkHpPct,
+      defFlat: Math.floor(foilLv * 8 * fMult),
+      defPct: foilLv * 0.016 * lvPctScale * fMult,
+      crit: Math.min(0.45, iceLv * 0.008 * Math.min(1.5, iMult)),
+      spd: Math.min(0.8, iceLv * 0.012 * Math.min(1.35, iMult)),
+      critDmg: resonance.critDmg,
+      startEnergy: resonance.startEnergy,
+      resonance,
     };
   },
 
@@ -255,6 +386,51 @@ export const FORMULAS = {
     return Math.floor(level / 100) * 100 + 100;
   },
 
+  // 角色/主角批量升级精准预演（动态显示实际可升几级与精准总食盐耗费）
+  previewHeroUpgrade(level = 1, breakthrough = 0, salt = 0, wraps = 0, mode = 1) {
+    const curLv = Math.max(1, level || 1);
+    const curBt = Math.max(0, breakthrough || 0);
+    if (this.needsBreakthrough(curLv, curBt)) {
+      const wrapCost = this.getBreakthroughCost(curLv);
+      return {
+        needBt: true,
+        steps: 0,
+        totalSalt: 0,
+        totalWraps: wrapCost,
+        affordable: wraps >= wrapCost,
+        nextLv: curLv,
+      };
+    }
+    const maxSteps = mode === 'breakthrough'
+      ? Math.max(1, this.getNextBreakthroughLevel(curLv) - curLv)
+      : Math.max(1, Number(mode) || 1);
+    let lv = curLv;
+    let remSalt = Math.max(0, salt || 0);
+    let totalSalt = 0;
+    let steps = 0;
+    for (let i = 0; i < maxSteps; i++) {
+      if (this.needsBreakthrough(lv, curBt)) break;
+      const c = this.getUpgradeCost(lv);
+      if (remSalt >= c) {
+        remSalt -= c;
+        totalSalt += c;
+        lv += 1;
+        steps += 1;
+      } else {
+        break;
+      }
+    }
+    const nextSingleCost = this.getUpgradeCost(curLv);
+    return {
+      needBt: false,
+      steps,
+      totalSalt: steps > 0 ? totalSalt : nextSingleCost,
+      totalWraps: 0,
+      affordable: steps > 0,
+      nextLv: lv,
+    };
+  },
+
   // 实时反算角色从 1 级升至当前等级及历次突破消耗的全部资源（100% 无损重生，兼容所有老存档）
   calcHeroRebirthRefund(heroSave) {
     if (!heroSave || !heroSave.unlocked) return { salt: 0, wraps: 0 };
@@ -271,7 +447,7 @@ export const FORMULAS = {
     return { salt, wraps };
   },
 
-  // 实时反算装备四件套从 0 级强化至当前等级消耗的全部食盐
+  // 实时反算装备四件套从 0 级强化至当前等级消耗的全部食盐（保持旧函数返回数字向下兼容）
   calcEquipRebirthRefund(equip) {
     if (!equip) return 0;
     let salt = 0;
@@ -282,6 +458,21 @@ export const FORMULAS = {
       }
     });
     return salt;
+  },
+
+  // 实时反算装备四件套消耗的全部食盐 + 品阶突破保鲜膜（100% 无损重生）
+  calcEquipRebirthRefundDetail(equip, equipTier = null) {
+    const salt = this.calcEquipRebirthRefund(equip);
+    let wraps = 0;
+    if (equipTier) {
+      ['knife', 'wrap', 'foil', 'icepack'].forEach((slot) => {
+        const t = Math.max(0, equipTier?.[slot] || 0);
+        EQUIP_ASCEND_GATES.forEach((gate) => {
+          if (t >= gate.requiredTier) wraps += gate.wrapCost;
+        });
+      });
+    }
+    return { salt, wraps };
   },
 
   // 主角鸡蛋基础点击伤害（温和复利 + 突破大乘区）
@@ -330,14 +521,15 @@ export const FORMULAS = {
     return { total: base + inherited, base, inherited };
   },
 
-  // 角色核心属性：等级复利(1.028) × 突破大乘区(1.65^bt) × 升星大乘区(1.32^(stars-1)) × 图鉴全局收集加成 × 装备加成
+  // 角色核心属性：等级复利 × 突破 × 升星 × 彩色星阶质变 × 图鉴全局加成 × 厨具品阶&共鸣加成
   getHeroStats(heroId, heroSave, collectionBonus = 0) {
     const cfg = HEROES.find((h) => h.id === heroId);
-    if (!cfg || !heroSave) return { atk: 0, hp: 100, def: 0, crit: 0.1, spd: 1.0 };
+    if (!cfg || !heroSave) return { atk: 0, hp: 100, def: 0, crit: 0.1, spd: 1.0, startEnergy: 25, critDmgBonus: 0 };
 
     const lv = Math.max(1, heroSave.level || 1);
     const stars = Math.max(1, heroSave.stars || 1);
     const bt = Math.max(0, heroSave.breakthrough || 0);
+    const starTier = this.getStarTierInfo(stars);
 
     const rMult = RARITY_STYLES[cfg.rarity].mult;
     const lvMult = Math.pow(1.028, lv - 1);
@@ -356,11 +548,11 @@ export const FORMULAS = {
       : 1.0;
     const colMult = 1 + Math.max(0, collectionBonus || 0);
 
-    const rawAtk = cfg.baseAtk * rMult * lvMult * starMult * btMult * p300Atk * p500All * p500Atk * colMult;
-    const rawHp = cfg.baseHp * rMult * lvMult * starMult * btMult * p300Hp * p500All * colMult;
+    const rawAtk = cfg.baseAtk * rMult * lvMult * starMult * btMult * p300Atk * p500All * p500Atk * colMult * (1 + starTier.atkBonus);
+    const rawHp = cfg.baseHp * rMult * lvMult * starMult * btMult * p300Hp * p500All * colMult * (1 + starTier.hpBonus);
     const rawDef = cfg.baseDef * rMult * Math.pow(1.022, lv - 1) * starMult * Math.pow(1.35, bt) * p500All;
 
-    const eq = this.getEquipBonus(heroSave.equip, lv);
+    const eq = this.getEquipBonus(heroSave.equip, lv, heroSave.equipTier);
     const atk = Math.floor(rawAtk * (1 + eq.atkPct) + eq.atkFlat);
     const hp = Math.floor(rawHp * (1 + eq.hpPct) + eq.hpFlat);
     const def = Math.floor(rawDef * (1 + eq.defPct) + eq.defFlat);
@@ -369,8 +561,10 @@ export const FORMULAS = {
       atk,
       hp,
       def,
-      crit: 0.12 + eq.crit,
+      crit: 0.12 + eq.crit + starTier.critBonus,
       spd: cfg.speed * (1 + eq.spd) * p500Spd,
+      startEnergy: Math.min(100, 25 + starTier.startEnergy + eq.startEnergy),
+      critDmgBonus: eq.critDmg,
     };
   },
 

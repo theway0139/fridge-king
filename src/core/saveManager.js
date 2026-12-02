@@ -2,13 +2,26 @@ import { HEROES } from '../data/heroes.js';
 import { getTodayKey } from './formulas.js';
 
 // ============================================================================
-// SAVE MANAGER v5 WITH SEAMLESS v1/v2/v3/v4 -> v5 MIGRATION
+// SAVE MANAGER v6 WITH SEAMLESS v1~v5 -> v6 MIGRATION
 // ============================================================================
 export const SAVE_KEY = 'fridge_king_save_v1';
 
 export const defaultEquip = () => ({ knife: 0, wrap: 0, foil: 0, icepack: 0 });
+export const defaultEquipTier = () => ({ knife: 0, wrap: 0, foil: 0, icepack: 0 });
 export const defaultFormation = () => ['withered_scallion', null, null, null, null];
 export const defaultWishlist = () => ({ red: null, orange: null });
+
+// 兼容老存档：若装备等级已超过 100/200/400 且缺少 equipTier，自动推断已突破阶数避免卡死
+const inferEquipTier = (equip = {}, rawTier = {}) => {
+  const out = defaultEquipTier();
+  ['knife', 'wrap', 'foil', 'icepack'].forEach((slot) => {
+    const lv = Math.max(0, equip?.[slot] || 0);
+    const inferred = lv > 400 ? 3 : lv > 200 ? 2 : lv > 100 ? 1 : 0;
+    const saved = Number(rawTier?.[slot]);
+    out[slot] = Number.isFinite(saved) ? Math.max(inferred, Math.max(0, saved)) : inferred;
+  });
+  return out;
+};
 
 // 校验心愿单英雄是否存在且稀有度匹配
 export const normalizeWishlist = (rawWishlist) => {
@@ -63,7 +76,7 @@ export const formationToTeam = (formation) => (Array.isArray(formation) ? format
 export const createInitialSave = () => {
   const formation = defaultFormation();
   return {
-    saveVersion: 5,
+    saveVersion: 6,
     lastActiveAt: Date.now(),
     stage: 1,
     maxStage: 1,
@@ -73,7 +86,15 @@ export const createInitialSave = () => {
     eggLevel: 1,
     eggBreakthrough: 0,
     heroes: {
-      withered_scallion: { unlocked: true, level: 1, stars: 1, shards: 0, breakthrough: 0, equip: defaultEquip() },
+      withered_scallion: {
+        unlocked: true,
+        level: 1,
+        stars: 1,
+        shards: 0,
+        breakthrough: 0,
+        equip: defaultEquip(),
+        equipTier: defaultEquipTier(),
+      },
     },
     formation,
     team: formationToTeam(formation),
@@ -99,6 +120,7 @@ export const migrateSave = (raw) => {
 
   const heroes = { ...base.heroes, ...(raw.heroes || {}) };
   Object.keys(heroes).forEach((hid) => {
+    const equip = { ...defaultEquip(), ...(heroes[hid]?.equip || {}) };
     heroes[hid] = {
       unlocked: false,
       level: 1,
@@ -106,7 +128,8 @@ export const migrateSave = (raw) => {
       shards: 0,
       breakthrough: 0,
       ...heroes[hid],
-      equip: { ...defaultEquip(), ...(heroes[hid]?.equip || {}) },
+      equip,
+      equipTier: inferEquipTier(equip, heroes[hid]?.equipTier),
     };
   });
 
@@ -126,7 +149,7 @@ export const migrateSave = (raw) => {
   return {
     ...base,
     ...raw,
-    saveVersion: 5,
+    saveVersion: 6,
     heroes,
     formation,
     team,

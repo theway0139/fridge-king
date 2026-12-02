@@ -25,6 +25,7 @@ import {
   calcUpgradeHero,
   calcRebirthHero,
   calcRebirthEquip,
+  calcInheritHero,
   calcStarUpOrUnlockHero,
   calcToggleDeploy,
   calcUpgradeEquipSlot,
@@ -33,6 +34,7 @@ import {
   applyBoxesOpeningToSave,
   calcClaimMilestone,
   calcSetWishlist,
+  hasHeroActionBadge,
 } from './core/engine';
 
 import BattleArena from './ui/BattleArena';
@@ -313,6 +315,7 @@ export default function App() {
   const upgradeHero = (heroId, modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeHero(prev, heroId, modeOrTimes));
   const rebirthHero = (heroId) => applySaveAction((prev) => calcRebirthHero(prev, heroId));
   const rebirthEquip = (heroId) => applySaveAction((prev) => calcRebirthEquip(prev, heroId));
+  const inheritHero = (sourceHeroId, targetHeroId) => applySaveAction((prev) => calcInheritHero(prev, sourceHeroId, targetHeroId));
   const starUpOrUnlockHero = (heroId) => applySaveAction((prev) => calcStarUpOrUnlockHero(prev, heroId));
   const toggleDeploy = (heroId) => applySaveAction((prev) => calcToggleDeploy(prev, heroId));
   const upgradeEquipSlot = (heroId, slotId, modeOrTimes = 1) => applySaveAction((prev) => calcUpgradeEquipSlot(prev, heroId, slotId, modeOrTimes));
@@ -395,6 +398,7 @@ export default function App() {
   const stageInfo = FORMULAS.getStageInfo(save.stage);
   const chapterNum = Math.floor((save.stage - 1) / 10) + 1;
   const totalBoxesCount = Object.values(save.boxes).reduce((a, b) => a + b, 0);
+  const heroActionDot = useMemo(() => hasHeroActionBadge(save), [save]);
 
   return (
     <div
@@ -523,6 +527,7 @@ export default function App() {
                     onStarUpOrUnlockHero={starUpOrUnlockHero}
                     onToggleDeploy={toggleDeploy}
                     onRebirthHero={rebirthHero}
+                    onInheritHero={inheritHero}
                   />
                 )}
 
@@ -569,7 +574,7 @@ export default function App() {
         <nav className="grid grid-cols-5 bg-slate-950 border-t border-sky-900/50 shrink-0 pb-[env(safe-area-inset-bottom)] z-40">
           {[
             { id: 'battle', label: '战斗', icon: Swords },
-            { id: 'heroes', label: '食材', icon: Users },
+            { id: 'heroes', label: '食材', icon: Users, dot: heroActionDot },
             { id: 'equip', label: '装备', icon: Wrench },
             { id: 'boxes', label: '保鲜盒', icon: Package, badge: totalBoxesCount },
             { id: 'dungeons', label: '副本', icon: Layers, dot: save.dailyBoss.attemptsLeft > 0 },

@@ -776,10 +776,20 @@ const BattleArena = forwardRef(function BattleArena(
                       style={{ width: `${Math.min(100, st.energy)}%` }}
                     />
                   </div>
-                  {/* 角色简称 + 等级微标 */}
-                  <span className="text-[8px] font-black text-slate-100/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] mt-0.5 whitespace-nowrap">
-                    {cfg.shortName || cfg.name} <span className="text-amber-300">Lv.{hSave?.level || 1}</span>
-                  </span>
+                  {/* 角色简称 + 等级 + 彩色星阶微标 */}
+                  <div className="flex items-center justify-center gap-0.5 mt-0.5 whitespace-nowrap">
+                    <span className="text-[8px] font-black text-slate-100/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                      {cfg.shortName || cfg.name} <span className="text-amber-300">Lv.{hSave?.level || 1}</span>
+                    </span>
+                    {(hSave?.stars || 1) >= 6 && (() => {
+                      const stTier = FORMULAS.getStarTierInfo(hSave.stars);
+                      return (
+                        <span className={`text-[7px] px-1 rounded border font-black leading-tight ${stTier.badgeClass}`}>
+                          {stTier.shortBadge}
+                        </span>
+                      );
+                    })()}
+                  </div>
                 </div>
               ) : (
                 /* 空阵位占位框（仅布阵模式可见，放大匹配新比例） */
