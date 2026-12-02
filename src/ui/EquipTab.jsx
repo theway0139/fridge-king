@@ -13,6 +13,7 @@ const EQUIP_MODES = [
 
 export default function EquipTab({
   save,
+  collectionBonus,
   selectedEquipHero,
   onSelectHero,
   onUpgradeEquipSlot,
@@ -28,7 +29,8 @@ export default function EquipTab({
     : (unlockedHeroes[0]?.id || 'withered_scallion');
   const activeEquipHeroSave = save.heroes[activeEquipHeroId];
   const activeEquipHeroCfg = HEROES.find((h) => h.id === activeEquipHeroId);
-  const activeEquipHeroStats = FORMULAS.getHeroStats(activeEquipHeroId, activeEquipHeroSave);
+  const colBonus = collectionBonus ? collectionBonus.bonus : FORMULAS.getCollectionBonus(save.heroes).bonus;
+  const activeEquipHeroStats = FORMULAS.getHeroStats(activeEquipHeroId, activeEquipHeroSave, colBonus);
   const equipRefundSalt = FORMULAS.calcEquipRebirthRefund(activeEquipHeroSave?.equip);
 
   const modeLabel = equipMode === 'max' ? '拉满' : `+${equipMode}`;

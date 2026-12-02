@@ -31,6 +31,7 @@ import {
   rollBoxesOpening,
   applyBoxesOpeningToSave,
   calcClaimMilestone,
+  calcSetWishlist,
 } from './core/engine';
 
 import BattleArena from './ui/BattleArena';
@@ -185,11 +186,12 @@ export default function App() {
     return () => clearInterval(interval);
   }, [engineHooks, syncBattleSnapshot]);
 
-  // 拼盘光环与总战力
+  // 拼盘光环、图鉴收集加成与总战力
   const platterBonus = useMemo(() => FORMULAS.getPlatterBonus(save.team), [save.team]);
+  const collectionBonus = useMemo(() => FORMULAS.getCollectionBonus(save.heroes), [save.heroes]);
   const totalPower = useMemo(
-    () => FORMULAS.getTotalPower(save, platterBonus),
-    [save, platterBonus]
+    () => FORMULAS.getTotalPower(save, platterBonus, collectionBonus),
+    [save, platterBonus, collectionBonus]
   );
 
   // 通用存档动作执行器
@@ -289,6 +291,7 @@ export default function App() {
   };
 
   const claimMilestone = (m) => applySaveAction((prev) => calcClaimMilestone(prev, m));
+  const setWishlist = (rarity, heroId) => applySaveAction((prev) => calcSetWishlist(prev, rarity, heroId));
 
   const startTowerBattle = () => {
     setActivePanel(null);
@@ -459,6 +462,7 @@ export default function App() {
                 {activePanel === 'heroes' && (
                   <HeroesTab
                     save={save}
+                    collectionBonus={collectionBonus}
                     onAutoBestTeam={autoSmartFormation}
                     onOpenFormation={handleOpenFormationFromHeroes}
                     onUpgradeEgg={upgradeEgg}
@@ -472,6 +476,7 @@ export default function App() {
                 {activePanel === 'equip' && (
                   <EquipTab
                     save={save}
+                    collectionBonus={collectionBonus}
                     selectedEquipHero={selectedEquipHero}
                     onSelectHero={setSelectedEquipHero}
                     onUpgradeEquipSlot={upgradeEquipSlot}
@@ -485,6 +490,7 @@ export default function App() {
                     save={save}
                     onClaimMilestone={claimMilestone}
                     onOpenBoxes={openBoxes}
+                    onSetWishlist={setWishlist}
                   />
                 )}
 

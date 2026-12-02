@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { LayoutGrid, Lock, RotateCcw, Sparkles, Star } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { BookOpen, LayoutGrid, Lock, RotateCcw, Sparkles, Star } from 'lucide-react';
 import { FACTIONS, HEROES, RARITY_STYLES } from '../data/heroes';
 import { ALLY_SLOTS } from '../data/formations';
 import { FORMULAS, formatNum } from '../core/formulas';
@@ -13,8 +13,19 @@ const UPGRADE_MODES = [
   { id: 'breakthrough', label: '升至突破' },
 ];
 
+const FACTION_FILTERS = [
+  { id: 'all', label: '全部' },
+  { id: 'overnight', label: '隔夜派' },
+  { id: 'seasoning', label: '调料派' },
+  { id: 'fresh', label: '生鲜派' },
+  { id: 'fastfood', label: '速食派' },
+];
+
+const RARITY_RANK = { red: 3, orange: 2, purple: 1 };
+
 export default function HeroesTab({
   save,
+  collectionBonus,
   onAutoBestTeam,
   onOpenFormation,
   onUpgradeEgg,
@@ -24,10 +35,12 @@ export default function HeroesTab({
   onRebirthHero,
 }) {
   const [upgradeMode, setUpgradeMode] = useState(10);
+  const [factionFilter, setFactionFilter] = useState('all');
   const [rebirthConfirmId, setRebirthConfirmId] = useState(null);
 
   const formation = normalizeFormation(save.formation, save.team, save.heroes);
   const deployedCount = formation.filter(Boolean).length;
+  const colInfo = collectionBonus || FORMULAS.getCollectionBonus(save.heroes);
 
   const eggNeedsBt = FORMULAS.needsBreakthrough(save.eggLevel, save.eggBreakthrough);
   const eggCost = eggNeedsBt
@@ -37,8 +50,45 @@ export default function HeroesTab({
 
   const modeLabel = upgradeMode === 'breakthrough' ? '至突破' : `+${upgradeMode}`;
 
+  // 智能排序：已上阵优先 → 已解锁优先 → 稀有度（红>橙>紫）→ 等级降序 → 碎片降序
+  const filteredHeroes = useMemo(() => {
+    return HEROES
+      .filter((cfg) => factionFilter === 'all' || cfg.faction === factionFilter)
+      .sort((a, b) => {
+        const aIn = formation.includes(a.id) ? 1 : 0;
+        const bIn = formation.includes(b.id) ? 1 : 0;
+        if (aIn !== bIn) return bIn - aIn;
+
+        const ha = save.heroes[a.id] || {};
+        const hb = save.heroes[b.id] || {};
+        const aUn = ha.unlocked ? 1 : 0;
+        const bUn = hb.unlocked ? 1 : 0;
+        if (aUn !== bUn) return bUn - aUn;
+
+        const rDiff = (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0);
+        if (rDiff !== 0) return rDiff;
+
+        const lvDiff = (hb.level || 1) - (ha.level || 1);
+        if (lvDiff !== 0) return lvDiff;
+
+        return (hb.shards || 0) - (ha.shards || 0);
+      });
+  }, [factionFilter, formation, save.heroes]);
+
   return (
     <>
+      {/* 冰箱图鉴收集全局加成条 */}
+      <div className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-950/90 via-slate-900 to-sky-950/80 border border-sky-700/50 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-black text-sky-200 min-w-0">
+          <BookOpen className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+          <span className="truncate">冰箱图鉴 {colInfo.unlockedCount}/{colInfo.totalCount}</span>
+          <span className="text-[10px] text-slate-400 font-bold">({colInfo.totalStars}★)</span>
+        </div>
+        <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200">
+          全队攻血 +{Math.round(colInfo.bonus * 100)}%
+        </span>
+      </div>
+
       {/* 顶部布阵栏 + 快捷入口 */}
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-black text-sky-300">已上阵 {deployedCount}/5</span>
@@ -110,9 +160,30 @@ export default function HeroesTab({
         </div>
       </div>
 
-      {/* 7 名核心食材 */}
+      {/* 阵营筛选胶囊条 */}
+      <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+        {FACTION_FILTERS.map((f) => {
+          const active = factionFilter === f.id;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setFactionFilter(f.id)}
+              className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-black border transition active:scale-95 ${
+                active
+                  ? 'bg-sky-500 text-slate-950 border-sky-300 shadow'
+                  : 'bg-slate-900/90 text-slate-300 border-slate-700 hover:border-slate-500'
+              }`}
+            >
+              {f.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 16 名核心食材列表 */}
       <div className="space-y-2 pb-2">
-        {HEROES.map((cfg) => {
+        {filteredHeroes.map((cfg) => {
           const h = save.heroes[cfg.id] || { unlocked: false, level: 1, stars: 1, shards: 0, breakthrough: 0, equip: defaultEquip() };
           const slotIdx = formation.indexOf(cfg.id);
           const inTeam = slotIdx >= 0;
@@ -129,7 +200,7 @@ export default function HeroesTab({
           const totalRefundSalt = lvRefund.salt + eqRefundSalt;
           const totalRefundWraps = lvRefund.wraps;
           const canRebirth = h.unlocked && ((h.level || 1) > 1 || (h.breakthrough || 0) > 0 || eqRefundSalt > 0);
-          const stats = h.unlocked ? FORMULAS.getHeroStats(cfg.id, h) : null;
+          const stats = h.unlocked ? FORMULAS.getHeroStats(cfg.id, h, colInfo.bonus) : null;
 
           return (
             <div key={cfg.id} className={`p-2.5 rounded-xl bg-gradient-to-r ${rStyle.bg} border ${h.unlocked ? rStyle.border : 'border-slate-700/80 opacity-85'} space-y-1.5`}>
@@ -176,7 +247,7 @@ export default function HeroesTab({
                       </button>
                       <button
                         onClick={() => onUpgradeHero(cfg.id, upgradeMode)}
-                        className={`px-2 py-1 rounded-lg text-[11px] font-black active:scale-95 ${needBt ? 'bg-emerald-600 text-white animate-pulse' : 'bg-amber-500 text-slate-950'}`}
+                        className={`px-2 py-1.5 rounded-lg text-[11px] font-black active:scale-95 ${needBt ? 'bg-emerald-600 text-white animate-pulse' : 'bg-amber-500 text-slate-950'}`}
                       >
                         <div>{needBt ? '突破' : modeLabel}</div>
                         <div className="text-[9px]">{needBt ? `🎞️${upCost}` : `🧂${formatNum(upCost)}`}</div>
@@ -193,7 +264,7 @@ export default function HeroesTab({
                 </div>
               </div>
 
-              {/* 技能描述 + 升星 + 1号位/无损重生快捷栏 */}
+              {/* 技能描述 */}
               <div className="flex items-center justify-between gap-1.5 text-[10px] bg-slate-950/55 px-2 py-1 rounded-lg">
                 <span className="text-slate-300 leading-snug"><strong className={rStyle.text}>【{cfg.ultName}】</strong>{cfg.ultDesc}</span>
               </div>
@@ -249,7 +320,7 @@ export default function HeroesTab({
                             </button>
                             <button
                               onClick={() => setRebirthConfirmId(null)}
-                              className="px-1 py-0.5 rounded bg-slate-700 text-slate-200 text-[9px] font-bold"
+                              className="px-1.5 py-0.5 rounded bg-slate-700 text-slate-200 text-[9px] font-bold"
                             >
                               取消
                             </button>

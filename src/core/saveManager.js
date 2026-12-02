@@ -1,12 +1,27 @@
+import { HEROES } from '../data/heroes.js';
 import { getTodayKey } from './formulas.js';
 
 // ============================================================================
-// SAVE MANAGER v3 WITH SEAMLESS v1/v2 -> v3 MIGRATION
+// SAVE MANAGER v4 WITH SEAMLESS v1/v2/v3 -> v4 MIGRATION
 // ============================================================================
 export const SAVE_KEY = 'fridge_king_save_v1';
 
 export const defaultEquip = () => ({ knife: 0, wrap: 0, foil: 0, icepack: 0 });
 export const defaultFormation = () => ['withered_scallion', null, null, null, null];
+export const defaultWishlist = () => ({ red: null, orange: null });
+
+// 校验心愿单英雄是否存在且稀有度匹配
+export const normalizeWishlist = (rawWishlist) => {
+  const base = defaultWishlist();
+  if (!rawWishlist || typeof rawWishlist !== 'object') return base;
+  ['red', 'orange'].forEach((rarity) => {
+    const hid = rawWishlist[rarity];
+    if (hid && HEROES.some((h) => h.id === hid && h.rarity === rarity)) {
+      base[rarity] = hid;
+    }
+  });
+  return base;
+};
 
 // 规范化 5 格阵型并确保与 team 视图严格同步
 export const normalizeFormation = (rawFormation, rawTeam, heroes = {}) => {
@@ -48,7 +63,7 @@ export const formationToTeam = (formation) => (Array.isArray(formation) ? format
 export const createInitialSave = () => {
   const formation = defaultFormation();
   return {
-    saveVersion: 3,
+    saveVersion: 4,
     lastActiveAt: Date.now(),
     stage: 1,
     maxStage: 1,
@@ -63,6 +78,7 @@ export const createInitialSave = () => {
     formation,
     team: formationToTeam(formation),
     boxes: { plastic: 8, glass: 2, vacuum: 1, gold: 0 },
+    wishlist: defaultWishlist(),
     boxMilestonePts: 0,
     boxMilestoneClaimed: [], // e.g. [50, 150]
     towerFloor: 1,
@@ -95,6 +111,7 @@ export const migrateSave = (raw) => {
 
   const formation = normalizeFormation(raw.formation, raw.team, heroes);
   const team = formationToTeam(formation);
+  const wishlist = normalizeWishlist(raw.wishlist);
 
   const today = getTodayKey();
   const prevDaily = raw.dailyBoss || base.dailyBoss;
@@ -105,10 +122,11 @@ export const migrateSave = (raw) => {
   return {
     ...base,
     ...raw,
-    saveVersion: 3,
+    saveVersion: 4,
     heroes,
     formation,
     team,
+    wishlist,
     boxes: { ...base.boxes, ...(raw.boxes || {}) },
     boxMilestonePts: raw.boxMilestonePts ?? raw.boxPoints ?? 0,
     boxMilestoneClaimed: Array.isArray(raw.boxMilestoneClaimed) ? raw.boxMilestoneClaimed : [],

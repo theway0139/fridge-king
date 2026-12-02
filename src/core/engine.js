@@ -2,10 +2,10 @@ import { HEROES } from '../data/heroes.js';
 import { DAILY_BOSS_TIERS } from '../data/stages.js';
 import { BOXES, BOX_MILESTONES } from '../data/boxes.js';
 import { FORMULAS, formatNum } from './formulas.js';
-import { defaultEquip, formationToTeam, normalizeFormation } from './saveManager.js';
+import { defaultEquip, formationToTeam, normalizeFormation, normalizeWishlist } from './saveManager.js';
 
 // ============================================================================
-// 通用阵型索敌规则（前排 slot 0,1 优先；前排全灭后打后排 slot 2,3,4）
+// 通用阵型索敌规则（前排 slot 0,1 优先；支持切后排与随机多段斩击）
 // ============================================================================
 export const pickTargets = (units, rule = 'front_single') => {
   const alive = units.filter((u) => u && u.alive);
@@ -19,6 +19,20 @@ export const pickTargets = (units, rule = 'front_single') => {
       return [...front, ...back];
     case 'front_all':
       return front.length > 0 ? front : back.slice(0, 2);
+    case 'backLowest': {
+      const pool = back.length > 0 ? back : front;
+      const sorted = [...pool].sort((a, b) => a.hp - b.hp || a.slot - b.slot);
+      return [sorted[0]];
+    }
+    case 'random3':
+    case 'random4': {
+      const hits = rule === 'random4' ? 4 : 3;
+      const picked = [];
+      for (let i = 0; i < hits; i++) {
+        picked.push(alive[Math.floor(Math.random() * alive.length)]);
+      }
+      return picked;
+    }
     case 'boss_or_highest_hp': {
       const boss = alive.find((u) => u.isBoss || u.isMiniBoss);
       if (boss) return [boss];
@@ -35,8 +49,29 @@ export const pickTargets = (units, rule = 'front_single') => {
   }
 };
 
+const createHeroBattleState = (hid, slotIdx, maxHp) => ({
+  id: hid,
+  slot: slotIdx,
+  hp: maxHp,
+  maxHp,
+  shield: 0,
+  shieldTimer: 0,
+  reflectTimer: 0,
+  reflectRatio: 0,
+  atkBuffTimer: 0,
+  atkBuffRatio: 0,
+  critBuffTimer: 0,
+  critBuffRatio: 0,
+  atb: Math.random() * 32,
+  energy: 25,
+  alive: true,
+  berserked: false,
+  colaStacks: 0,
+  frozen: 0,
+});
+
 // ============================================================================
-// 战败智能诊断生成（引导前排布阵献祭、极限单核与特性克制）
+// 战败智能诊断生成（引导前排布阵献祭、护盾坦、极限单核与特性克制）
 // ============================================================================
 export const buildBossFailHint = (save, reason = 'timeout', monsterTrait = null) => {
   if (monsterTrait?.counterTip) {
@@ -50,6 +85,9 @@ export const buildBossFailHint = (save, reason = 'timeout', monsterTrait = null)
   const hasSacrificeInFront = frontSlots.includes('half_onion') || frontSlots.includes('withered_scallion');
 
   if (reason === 'wipe') {
+    if (save.heroes?.braised_trotter?.unlocked && !frontSlots.includes('braised_trotter')) {
+      return '💡 前排扛不住：点右下角【布阵】把【三天老卤猪蹄】放前排开护盾+反伤稳住战线！';
+    }
     if (save.heroes?.half_onion?.unlocked && !frontSlots.includes('half_onion')) {
       return '💡 前排扛不住：点右下角【布阵】把【半颗洋葱】放到前排1号位，阵亡群体眩晕+易伤保护主C！';
     }
@@ -72,6 +110,313 @@ export const buildBossFailHint = (save, reason = 'timeout', monsterTrait = null)
 };
 
 // ============================================================================
+// 模块化 16 名食材大招处理器表（与 100ms Tick 循环解耦，易于无限扩展）
+// ============================================================================
+const HERO_ULT_HANDLERS = {
+  // 1. 僵尸肉：横扫敌方前排全体 + 狂暴高额吸血
+  zombie_meat({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'front_all');
+    const ultCritMult = (st.berserked && heroLv >= 100) ? 2.05 : 1.8;
+    const zombieLifesteal = heroLv >= 300 ? 0.55 : 0.45;
+    let totalDealt = 0;
+    targets.forEach((t) => {
+      hooks.onEvent({
+        type: 'vfx',
+        vfxType: st.berserked ? 'zombie_berserk_slash' : 'zombie_slash',
+        heroId: 'zombie_meat',
+        targetEnemyUid: t.uid,
+        heavy: true,
+      });
+      totalDealt += engine.applyDamageToEnemy(save, t, effAtk * 3.1, false, stats.crit, ultCritMult, hooks, st);
+    });
+    if (st.berserked && totalDealt > 0) {
+      const heal = Math.floor(totalDealt * zombieLifesteal);
+      st.hp = Math.min(st.maxHp, st.hp + heal);
+      hooks.onEvent({ type: 'floater', text: `+${formatNum(heal)}`, floaterType: 'heal', heroId: 'zombie_meat' });
+    }
+  },
+
+  // 2. 三天老卤猪蹄：砸击前排 + 自身与我方前排护盾(6s) + 反伤(5s)
+  braised_trotter({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'front_all');
+    targets.forEach((t) => {
+      hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'braised_trotter', targetEnemyUid: t.uid, color: '#fbbf24', heavy: true });
+      engine.applyDamageToEnemy(save, t, effAtk * 1.8, false, stats.crit, 1.65, hooks, st);
+    });
+
+    const shieldRatio = heroLv >= 100 ? 0.38 : 0.30;
+    const reflectRatio = heroLv >= 300 ? 0.35 : 0.25;
+    const shieldAmt = Math.floor(st.maxHp * shieldRatio);
+    const frontAllies = Object.values(engine.state.heroStates).filter(
+      (h) => h.alive && (h.slot <= 1 || h.id === 'braised_trotter')
+    );
+    frontAllies.forEach((ally) => {
+      ally.shield = Math.min(ally.maxHp, Math.max(ally.shield || 0, shieldAmt));
+      ally.shieldTimer = Math.max(ally.shieldTimer || 0, 6);
+      ally.reflectTimer = Math.max(ally.reflectTimer || 0, 5);
+      ally.reflectRatio = Math.max(ally.reflectRatio || 0, reflectRatio);
+    });
+    if (heroLv >= 500) {
+      const selfHeal = Math.floor(st.maxHp * 0.15);
+      st.hp = Math.min(st.maxHp, st.hp + selfHeal);
+      hooks.onEvent({ type: 'floater', text: `+${formatNum(selfHeal)}`, floaterType: 'heal', heroId: 'braised_trotter' });
+    }
+    hooks.onEvent({
+      type: 'vfx',
+      vfxType: 'shield_aura',
+      heroId: 'braised_trotter',
+      targetHeroIds: frontAllies.map((h) => h.id),
+    });
+    hooks.onEvent({ type: 'floater', text: `🛡️ 肉冻护盾+反伤${Math.round(reflectRatio * 100)}%`, floaterType: 'heal', heroId: 'braised_trotter' });
+  },
+
+  // 3. 发芽土豆：锁定最高最大生命目标挂剧毒
+  sprouted_potato({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const target = pickTargets(engine.state.enemies, 'highest_max_hp')[0];
+    if (target) {
+      target.debuffs.poison = Math.max(target.debuffs.poison, heroLv >= 100 ? 8 : 6);
+      target.poisonCap = Math.floor(effAtk * (heroLv >= 500 ? 6.9 : 6.0));
+      hooks.onEvent({ type: 'vfx', vfxType: 'potato_poison', heroId: 'sprouted_potato', targetEnemyUid: target.uid, heavy: true });
+      engine.applyDamageToEnemy(save, target, effAtk * 1.8, false, stats.crit, 1.65, hooks, st);
+    }
+  },
+
+  // 4. 隔夜冷米饭：砸击前排 + 5s「噎住」降攻
+  cold_rice({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'front_all');
+    const atkDownVal = heroLv >= 100 ? 0.22 : 0.15;
+    targets.forEach((t) => {
+      t.debuffs.atkDown = Math.max(t.debuffs.atkDown || 0, 5);
+      t.atkDownRatio = Math.max(t.atkDownRatio || 0, atkDownVal);
+      hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'cold_rice', targetEnemyUid: t.uid, color: '#cbd5e1', heavy: true });
+      engine.applyDamageToEnemy(save, t, effAtk * 1.7, false, stats.crit, 1.65, hooks, st);
+    });
+    hooks.onEvent({ type: 'floater', text: `🍚 噎住降攻-${Math.round(atkDownVal * 100)}%`, floaterType: 'box', heroId: 'cold_rice' });
+  },
+
+  // 5. 老干妈女帝：全体红油洗地 + 灼烧
+  laoganma({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'all');
+    hooks.onEvent({
+      type: 'vfx',
+      vfxType: 'laoganma_ult',
+      heroId: 'laoganma',
+      targetEnemyUids: targets.map((t) => t.uid),
+    });
+    const burnDur = heroLv >= 500 ? 8 : 6;
+    const burnVal = Math.floor(effAtk * (heroLv >= 100 ? 1.125 : 0.9));
+    targets.forEach((t) => {
+      t.debuffs.burn = Math.max(t.debuffs.burn, burnDur);
+      t.burnDmg = Math.max(t.burnDmg || 0, burnVal);
+      engine.applyDamageToEnemy(save, t, effAtk * 2.0, false, stats.crit, 1.65, hooks, st);
+    });
+  },
+
+  // 6. 特辣芥末管：切后排血量最低目标 + 呛鼻沉默
+  wasabi_tube({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const target = pickTargets(engine.state.enemies, 'backLowest')[0];
+    if (!target) return;
+    const ultMult = heroLv >= 500 ? 3.8 : 3.2;
+    const silenceDur = heroLv >= 300 ? 3.0 : 2.2;
+    const backCritBonus = (heroLv >= 100 && target.slot >= 2) ? 0.20 : 0;
+    target.debuffs.silence = Math.max(target.debuffs.silence || 0, silenceDur);
+    hooks.onEvent({
+      type: 'vfx',
+      vfxType: 'backstab_strike',
+      heroId: 'wasabi_tube',
+      targetEnemyUid: target.uid,
+      heavy: true,
+    });
+    hooks.onEvent({ type: 'floater', text: '🔇 呛鼻沉默!', floaterType: 'box', targetEnemyUid: target.uid });
+    engine.applyDamageToEnemy(save, target, effAtk * ultMult, false, stats.crit + backCritBonus, 1.85, hooks, st);
+  },
+
+  // 7. 陈年黑豆瓣：打敌方前排 + 引爆灼烧（不消灼烧）
+  aged_douban({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'front_all');
+    const detonateMult = heroLv >= 100 ? 2.3 : 1.8;
+    let detonatedAny = false;
+    targets.forEach((t) => {
+      const hasBurn = (t.debuffs.burn || 0) > 0;
+      hooks.onEvent({
+        type: 'vfx',
+        vfxType: hasBurn ? 'laoganma_ult' : 'normal_slash',
+        heroId: 'aged_douban',
+        targetEnemyUid: t.uid,
+        targetEnemyUids: hasBurn ? [t.uid] : undefined,
+        color: '#f97316',
+        heavy: true,
+      });
+      engine.applyDamageToEnemy(save, t, effAtk * 1.9, false, stats.crit, 1.65, hooks, st);
+      if (hasBurn && t.alive) {
+        detonatedAny = true;
+        engine.applyDamageToEnemy(save, t, effAtk * detonateMult, false, stats.crit + 0.15, 1.75, hooks, st);
+        hooks.onEvent({ type: 'floater', text: '🔥 灼烧爆燃!', floaterType: 'ult', targetEnemyUid: t.uid });
+      }
+    });
+    if (detonatedAny) engine.emitShake(hooks, false);
+  },
+
+  // 8. 半瓶生抽：打前排 + 给全队攻击力最高的存活队友充能与提鲜加攻
+  half_soysauce({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const target = pickTargets(engine.state.enemies, 'front_single')[0];
+    if (target) {
+      hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'half_soysauce', targetEnemyUid: target.uid, color: '#fbbf24' });
+      engine.applyDamageToEnemy(save, target, effAtk * 1.3, false, stats.crit, 1.65, hooks, st);
+    }
+    const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
+    const aliveAllies = Object.values(engine.state.heroStates).filter((h) => h.alive);
+    const others = aliveAllies.filter((h) => h.id !== 'half_soysauce');
+    const pool = others.length > 0 ? others : aliveAllies;
+    if (pool.length > 0) {
+      pool.sort((a, b) => {
+        const atkA = FORMULAS.getHeroStats(a.id, save.heroes[a.id], colBonus).atk;
+        const atkB = FORMULAS.getHeroStats(b.id, save.heroes[b.id], colBonus).atk;
+        return atkB - atkA;
+      });
+      const ally = pool[0];
+      const energyGain = heroLv >= 100 ? 55 : 40;
+      const atkGain = heroLv >= 300 ? 0.22 : 0.15;
+      ally.energy = Math.min(100, (ally.energy || 0) + energyGain);
+      ally.atkBuffTimer = Math.max(ally.atkBuffTimer || 0, 5);
+      ally.atkBuffRatio = Math.max(ally.atkBuffRatio || 0, atkGain);
+      hooks.onEvent({
+        type: 'vfx',
+        vfxType: 'energy_link',
+        heroId: 'half_soysauce',
+        targetHeroIds: [ally.id],
+      });
+      hooks.onEvent({ type: 'floater', text: `⚡ +${energyGain}怒/+${Math.round(atkGain * 100)}%攻`, floaterType: 'heal', heroId: ally.id });
+    }
+  },
+
+  // 9. 半颗洋葱：敌方全体催泪眩晕 + 100级易伤
+  half_onion({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'all');
+    hooks.onEvent({
+      type: 'vfx',
+      vfxType: 'onion_ult',
+      heroId: 'half_onion',
+      targetEnemyUids: targets.map((t) => t.uid),
+    });
+    const stunDur = heroLv >= 300 ? 2.6 : 2.2;
+    const vulnVal = heroLv >= 500 ? 0.30 : 0.25;
+    targets.forEach((t) => {
+      t.debuffs.stun = Math.max(t.debuffs.stun, stunDur);
+      if (heroLv >= 100) {
+        t.debuffs.vuln = Math.max(t.debuffs.vuln, 5);
+        t.vulnBonus = vulnVal;
+      }
+      engine.applyDamageToEnemy(save, t, effAtk * 1.85, false, stats.crit, 1.65, hooks, st);
+    });
+  },
+
+  // 10. 冰镇半个西瓜：全体冰沙弹幕 + 冰冻 + 对已控目标碎冰增伤
+  iced_watermelon({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'all');
+    const freezeChance = heroLv >= 300 ? 0.55 : 0.40;
+    const freezeDur = heroLv >= 300 ? 2.2 : 1.8;
+    const shatterMult = heroLv >= 100 ? 1.60 : 1.40;
+    hooks.onEvent({
+      type: 'vfx',
+      vfxType: 'ice_barrage',
+      heroId: 'iced_watermelon',
+      targetEnemyUids: targets.map((t) => t.uid),
+    });
+    targets.forEach((t) => {
+      const wasControlled = (t.debuffs.stun || 0) > 0 || (t.debuffs.freeze || 0) > 0;
+      const mult = 1.85 * (wasControlled ? shatterMult : 1.0);
+      engine.applyDamageToEnemy(save, t, effAtk * mult, false, stats.crit, 1.65, hooks, st);
+      if (t.alive && Math.random() < freezeChance) {
+        t.debuffs.freeze = Math.max(t.debuffs.freeze || 0, freezeDur);
+        hooks.onEvent({ type: 'floater', text: '❄️ 冰冻!', floaterType: 'box', targetEnemyUid: t.uid });
+      }
+    });
+  },
+
+  // 11. 独头老蒜王：冲击敌方前排 + 重伤降疗(6s) + 自身回血
+  aged_garlic({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'front_all');
+    const antiHealRatio = heroLv >= 100 ? 0.75 : 0.60;
+    targets.forEach((t) => {
+      t.debuffs.antiHeal = Math.max(t.debuffs.antiHeal || 0, 6);
+      t.antiHealRatio = Math.max(t.antiHealRatio || 0, antiHealRatio);
+      hooks.onEvent({ type: 'vfx', vfxType: 'potato_poison', heroId: 'aged_garlic', targetEnemyUid: t.uid, heavy: true });
+      engine.applyDamageToEnemy(save, t, effAtk * 1.75, false, stats.crit, 1.65, hooks, st);
+    });
+    const healPct = heroLv >= 300 ? 0.26 : 0.18;
+    const healAmt = Math.floor(st.maxHp * healPct);
+    st.hp = Math.min(st.maxHp, st.hp + healAmt);
+    hooks.onEvent({ type: 'floater', text: `🧄 重伤+${formatNum(healAmt)}`, floaterType: 'heal', heroId: 'aged_garlic' });
+  },
+
+  // 12. 过期酸奶：治疗血量最低 2 名队友 + 敌方全体降防
+  expired_yogurt({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const targets = pickTargets(engine.state.enemies, 'all');
+    const defRedRatio = heroLv >= 300 ? 0.45 : 0.40;
+    targets.forEach((t) => {
+      t.debuffs.defDown = Math.max(t.debuffs.defDown, 6);
+      t.defDownRatio = defRedRatio;
+      engine.applyDamageToEnemy(save, t, effAtk * 1.35, false, stats.crit, 1.65, hooks, st);
+    });
+    const healPct = heroLv >= 100 ? 0.32 : 0.28;
+    const healTargets = Object.values(engine.state.heroStates)
+      .filter((h) => h.alive)
+      .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))
+      .slice(0, 2);
+    healTargets.forEach((tState) => {
+      const healAmt = Math.floor(tState.maxHp * healPct);
+      tState.hp = Math.min(tState.maxHp, tState.hp + healAmt);
+    });
+    hooks.onEvent({
+      type: 'vfx',
+      vfxType: 'yogurt_ult',
+      heroId: 'expired_yogurt',
+      targetEnemyUid: targets[0]?.uid || null,
+      targetHeroIds: healTargets.map((h) => h.id),
+    });
+    hooks.onEvent({ type: 'floater', text: '🥛 益生菌回血+群体破防!', floaterType: 'heal', heroId: 'expired_yogurt' });
+  },
+
+  // 13. 铁皮午餐肉：随机 3/4 段切片连斩（可重复命中单体 Boss）
+  canned_spam({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const rule = heroLv >= 300 ? 'random4' : 'random3';
+    const targets = pickTargets(engine.state.enemies, rule);
+    targets.forEach((t) => {
+      if (!t.alive && engine.mode !== 'dailyBoss') return;
+      hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'canned_spam', targetEnemyUid: t.uid, color: '#fb7185', heavy: true });
+      engine.applyDamageToEnemy(save, t, effAtk * 1.4, false, stats.crit, 1.75, hooks, st);
+    });
+  },
+
+  // 14. 剩半包辣条：打前排 + 提升自身与同排队友暴击率(5s)
+  half_latiao({ engine, save, st, stats, effAtk, heroLv, hooks }) {
+    const target = pickTargets(engine.state.enemies, 'front_single')[0];
+    if (target) {
+      hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'half_latiao', targetEnemyUid: target.uid, color: '#ef4444', heavy: true });
+      engine.applyDamageToEnemy(save, target, effAtk * 1.85, false, stats.crit, 1.7, hooks, st);
+    }
+    const isFront = st.slot <= 1;
+    const critGain = heroLv >= 300 ? 0.30 : 0.20;
+    const rowAllies = Object.values(engine.state.heroStates).filter(
+      (h) => h.alive && ((h.slot <= 1) === isFront)
+    );
+    rowAllies.forEach((ally) => {
+      ally.critBuffTimer = Math.max(ally.critBuffTimer || 0, 5);
+      ally.critBuffRatio = Math.max(ally.critBuffRatio || 0, critGain);
+    });
+    hooks.onEvent({ type: 'floater', text: `🌶️ 同排暴击+${Math.round(critGain * 100)}%`, floaterType: 'heal', heroId: 'half_latiao' });
+  },
+};
+
+// 角色普攻目标选择规则（配置化映射）
+const HERO_BASIC_TARGET_RULE = {
+  shaken_cola: 'boss_or_highest_hp',
+  sprouted_potato: 'highest_max_hp',
+  wasabi_tube: 'backLowest',
+};
+
+// ============================================================================
 // 1. 纯 JS 100ms 固定步长多单位战斗引擎 (无 DOM / React 依赖)
 // ============================================================================
 export class BattleEngine {
@@ -85,9 +430,11 @@ export class BattleEngine {
       dailyDamage: 0,
       microwaveEnergy: 40,
       microwaveActive: 0,
-      heroStates: {}, // { [id]: { id, slot, hp, maxHp, atb, energy, alive, berserked, colaStacks, frozen } }
+      heroStates: {},
       scallionBuff: false,
       scallionLv: 1,
+      teamAtkStacks: 0,
+      teamAtkPerStack: 0.06,
       tickCount: 0,
     };
   }
@@ -148,6 +495,7 @@ export class BattleEngine {
       heroStates: heroStatesCopy,
       monsterTrait: this.getPrimaryBossTrait(),
       teamDeadBuff: this.state.scallionBuff,
+      teamAtkStacks: this.state.teamAtkStacks,
     };
   }
 
@@ -156,31 +504,24 @@ export class BattleEngine {
     const formation = normalizeFormation(save.formation, save.team, save.heroes);
     const activeTeam = formationToTeam(formation);
     const platter = FORMULAS.getPlatterBonus(activeTeam);
+    const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
     const states = {};
 
     formation.forEach((hid, slotIdx) => {
       if (!hid) return;
       const hSave = save.heroes[hid];
       if (!hSave || !hSave.unlocked) return;
-      const stats = FORMULAS.getHeroStats(hid, hSave);
+      const stats = FORMULAS.getHeroStats(hid, hSave, colBonus);
       const maxHp = Math.floor(stats.hp * (1 + platter.bonus));
-      states[hid] = {
-        id: hid,
-        slot: slotIdx,
-        hp: maxHp,
-        maxHp,
-        atb: Math.random() * 32,
-        energy: 25,
-        alive: true,
-        berserked: false,
-        colaStacks: 0,
-        frozen: 0,
-      };
+      states[hid] = createHeroBattleState(hid, slotIdx, maxHp);
     });
 
     this.state.heroStates = states;
     this.state.scallionBuff = false;
     this.state.scallionLv = save.heroes?.withered_scallion?.level || 1;
+    this.state.teamAtkStacks = 0;
+    const spamLv = save.heroes?.canned_spam?.level || 1;
+    this.state.teamAtkPerStack = spamLv >= 100 ? 0.08 : 0.06;
   }
 
   // 切换战斗模式 / 生成敌方多怪阵型
@@ -335,8 +676,8 @@ export class BattleEngine {
     return false;
   }
 
-  // 对指定单只敌方单位造成伤害
-  applyDamageToEnemy(save, targetEnemy, rawAtk, isClick = false, heroCrit = 0.12, customCritMult = 1.65, hooks) {
+  // 对指定单只敌方单位造成伤害（含阵营/女帝/小葱/午餐肉叠攻/个人增益乘区）
+  applyDamageToEnemy(save, targetEnemy, rawAtk, isClick = false, heroCrit = 0.12, customCritMult = 1.65, hooks, attackerState = null) {
     if (!targetEnemy || !targetEnemy.alive) return 0;
     const eng = this.state;
     const mode = this.mode;
@@ -346,10 +687,13 @@ export class BattleEngine {
     const laoganmaLv = save.heroes?.laoganma?.level || 1;
     const laoganmaAtkBonus = hasLaoganma ? (laoganmaLv >= 300 ? 0.35 : 0.25) : 0;
     const scallionAtkBonus = eng.scallionBuff ? (eng.scallionLv >= 100 ? 0.25 : 0.20) : 0;
+    const spamAtkBonus = (eng.teamAtkStacks || 0) * (eng.teamAtkPerStack || 0.06);
+    const selfAtkBuff = (attackerState && attackerState.atkBuffTimer > 0) ? (attackerState.atkBuffRatio || 0) : 0;
     const platter = FORMULAS.getPlatterBonus(activeTeam);
 
-    const atkMult = 1 + platter.bonus + laoganmaAtkBonus + scallionAtkBonus;
-    let critRate = heroCrit + (hasLaoganma ? 0.30 : 0);
+    const atkMult = 1 + platter.bonus + laoganmaAtkBonus + scallionAtkBonus + spamAtkBonus + selfAtkBuff;
+    const selfCritBuff = (attackerState && attackerState.critBuffTimer > 0) ? (attackerState.critBuffRatio || 0) : 0;
+    let critRate = heroCrit + (hasLaoganma ? 0.30 : 0) + selfCritBuff;
     if (eng.microwaveActive > 0) critRate = 1.0;
 
     let def = targetEnemy.def;
@@ -453,25 +797,43 @@ export class BattleEngine {
     const mode = this.mode;
     eng.tickCount += 1;
     const dt = 0.1;
+    const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
 
-    // 1. 状态衰减（微波炉 + 我方冰冻 + 每只存活怪独立 Debuff）
+    // 1. 状态衰减（微波炉 + 我方状态/护盾/增益 + 敌方全套 Debuff）
     if (eng.microwaveActive > 0) eng.microwaveActive = Math.max(0, eng.microwaveActive - dt);
     Object.values(eng.heroStates).forEach((st) => {
-      if (st && st.frozen > 0) st.frozen = Math.max(0, st.frozen - dt);
+      if (!st) return;
+      if (st.frozen > 0) st.frozen = Math.max(0, st.frozen - dt);
+      if (st.shieldTimer > 0) {
+        st.shieldTimer = Math.max(0, st.shieldTimer - dt);
+        if (st.shieldTimer <= 0) st.shield = 0;
+      }
+      if (st.reflectTimer > 0) {
+        st.reflectTimer = Math.max(0, st.reflectTimer - dt);
+        if (st.reflectTimer <= 0) st.reflectRatio = 0;
+      }
+      if (st.atkBuffTimer > 0) {
+        st.atkBuffTimer = Math.max(0, st.atkBuffTimer - dt);
+        if (st.atkBuffTimer <= 0) st.atkBuffRatio = 0;
+      }
+      if (st.critBuffTimer > 0) {
+        st.critBuffTimer = Math.max(0, st.critBuffTimer - dt);
+        if (st.critBuffTimer <= 0) st.critBuffRatio = 0;
+      }
     });
     eng.enemies.forEach((enemy) => {
       if (!enemy.alive) return;
-      ['burn', 'poison', 'defDown', 'stun', 'vuln'].forEach((k) => {
+      ['burn', 'poison', 'defDown', 'stun', 'vuln', 'freeze', 'silence', 'antiHeal', 'atkDown'].forEach((k) => {
         if (enemy.debuffs[k] > 0) enemy.debuffs[k] = Math.max(0, enemy.debuffs[k] - dt);
       });
     });
 
-    // 2. 倒计时逻辑（全员眩晕时 Boss/爬塔倒计时暂停）
+    // 2. 倒计时逻辑（全员被眩晕或冰冻时 Boss/爬塔倒计时暂停）
     const needsTimer = mode === 'dailyBoss' || mode === 'tower' || (mode === 'main' && save.stage % 10 === 0 && !save.bossFailed);
     if (needsTimer) {
       const aliveEnemies = eng.enemies.filter((e) => e.alive);
-      const allStunned = aliveEnemies.length > 0 && aliveEnemies.every((e) => e.debuffs.stun > 0);
-      if (mode === 'dailyBoss' || !allStunned) {
+      const allControlled = aliveEnemies.length > 0 && aliveEnemies.every((e) => (e.debuffs.stun || 0) > 0 || (e.debuffs.freeze || 0) > 0);
+      if (mode === 'dailyBoss' || !allControlled) {
         eng.timer = Math.max(0, eng.timer - dt);
       }
       if (eng.timer <= 0) {
@@ -531,23 +893,32 @@ export class BattleEngine {
 
     for (let ei = 0; ei < eng.enemies.length; ei++) {
       const enemy = eng.enemies[ei];
-      if (!enemy.alive || enemy.debuffs.stun > 0) continue;
+      if (!enemy.alive || (enemy.debuffs.stun || 0) > 0 || (enemy.debuffs.freeze || 0) > 0) continue;
 
       const traitId = enemy.monster?.trait?.id || null;
+      const isSilenced = (enemy.debuffs.silence || 0) > 0;
 
-      // 周期性特性技能（💚油腻再生 / ❄️极寒冰封）
-      if (mode !== 'dailyBoss' && traitId === 'regen') {
+      // 周期性特性技能（💚油腻再生 / ❄️极寒冰封；沉默期间暂停读条）
+      if (mode !== 'dailyBoss' && !isSilenced && traitId === 'regen') {
         enemy.traitTimer += dt;
         if (enemy.traitTimer >= 5.0) {
           enemy.traitTimer = 0;
           if (enemy.hp < enemy.maxHp) {
-            const heal = Math.max(1, Math.floor(enemy.maxHp * 0.04));
+            const antiHealMult = (enemy.debuffs.antiHeal || 0) > 0
+              ? Math.max(0.1, 1 - (enemy.antiHealRatio || 0.6))
+              : 1.0;
+            const heal = Math.max(1, Math.floor(enemy.maxHp * 0.04 * antiHealMult));
             enemy.hp = Math.min(enemy.maxHp, enemy.hp + heal);
             hooks.onEvent({ type: 'vfx', vfxType: 'enemy_regen', targetEnemyUid: enemy.uid });
-            hooks.onEvent({ type: 'floater', targetEnemyUid: enemy.uid, text: `💚 +${formatNum(heal)}`, floaterType: 'heal' });
+            hooks.onEvent({
+              type: 'floater',
+              targetEnemyUid: enemy.uid,
+              text: `${antiHealMult < 1 ? '🩸 ' : '💚 '}+${formatNum(heal)}`,
+              floaterType: 'heal',
+            });
           }
         }
-      } else if (mode !== 'dailyBoss' && traitId === 'freeze') {
+      } else if (mode !== 'dailyBoss' && !isSilenced && traitId === 'freeze') {
         enemy.traitTimer += dt;
         if (enemy.traitTimer >= 6.0) {
           enemy.traitTimer = 0;
@@ -574,9 +945,11 @@ export class BattleEngine {
 
         const targetId = targetAlly.id;
         const hSave = save.heroes[targetId];
-        const hStats = FORMULAS.getHeroStats(targetId, hSave);
+        const hStats = FORMULAS.getHeroStats(targetId, hSave, colBonus);
         const isSpicy = traitId === 'spicy';
-        const rawEnemyAtk = enemy.atk * (isSpicy ? 1.22 : 1.0);
+        const silenceAtkMult = isSilenced ? 0.75 : 1.0;
+        const atkDownMult = (enemy.debuffs.atkDown || 0) > 0 ? (1 - (enemy.atkDownRatio || 0.15)) : 1.0;
+        const rawEnemyAtk = enemy.atk * (isSpicy ? 1.22 : 1.0) * silenceAtkMult * atkDownMult;
 
         hooks.onEvent({ type: 'enemyLunge', enemyUid: enemy.uid });
         hooks.onEvent({ type: 'heroHit', heroId: targetId });
@@ -586,32 +959,60 @@ export class BattleEngine {
 
         const scallionRed = eng.scallionBuff ? (eng.scallionLv >= 300 ? 0.75 : 0.80) : 1.0;
         const berserkRed = (targetId === 'zombie_meat' && targetAlly.berserked) ? 0.75 : 1.0;
+        const coldRiceRed = targetId === 'cold_rice' ? ((hSave?.level || 1) >= 300 ? 0.72 : 0.80) : 1.0;
         const defRed = 1000 / (1000 + Math.max(0, hStats.def));
-        const taken = Math.max(1, Math.floor(rawEnemyAtk * defRed * scallionRed * berserkRed));
+        const taken = Math.max(1, Math.floor(rawEnemyAtk * defRed * scallionRed * berserkRed * coldRiceRed));
 
-        hooks.onEvent({ type: 'floater', text: `-${formatNum(taken)}`, floaterType: 'dot', heroId: targetId });
+        // 护盾反伤结算（如三天老卤猪蹄肉冻盾）
+        if (targetAlly.reflectTimer > 0 && targetAlly.reflectRatio > 0 && enemy.alive) {
+          const reflectDmg = Math.max(1, Math.floor(taken * targetAlly.reflectRatio));
+          if (mode === 'dailyBoss') {
+            eng.dailyDamage += reflectDmg;
+          } else {
+            enemy.hp = Math.max(0, enemy.hp - reflectDmg);
+            if (enemy.hp <= 0) enemy.alive = false;
+          }
+          hooks.onEvent({ type: 'enemyHit', targetEnemyUid: enemy.uid });
+          hooks.onEvent({ type: 'floater', targetEnemyUid: enemy.uid, text: `反伤 ${formatNum(reflectDmg)}`, floaterType: 'crit' });
+          if (this.checkSquadVictory(save, hooks)) return null;
+        }
 
-        const nextHp = targetAlly.hp - taken;
+        // 优先扣除护盾
+        let hpLoss = taken;
+        if (targetAlly.shield > 0) {
+          const absorbed = Math.min(targetAlly.shield, hpLoss);
+          targetAlly.shield -= absorbed;
+          hpLoss -= absorbed;
+          if (hpLoss <= 0) {
+            hooks.onEvent({ type: 'floater', text: `🛡️ 吸收 ${formatNum(absorbed)}`, floaterType: 'box', heroId: targetId });
+          }
+        }
 
-        // 僵尸肉「吕布心魔」防秒杀锁血机制
-        if (targetId === 'zombie_meat' && !targetAlly.berserked && nextHp < targetAlly.maxHp * 0.3) {
-          targetAlly.berserked = true;
-          targetAlly.frozen = 0;
-          const lockedHp = Math.max(1, Math.floor(targetAlly.maxHp * 0.1));
-          const healAmt = Math.floor(targetAlly.maxHp * 0.35);
-          targetAlly.hp = Math.min(targetAlly.maxHp, lockedHp + healAmt);
-          hooks.onEvent({ type: 'vfx', vfxType: 'zombie_berserk', heroId: 'zombie_meat' });
-          hooks.onEvent({ type: 'floater', text: '🥩【解冻狂暴】锁血回春！', floaterType: 'ult', heroId: 'zombie_meat' });
-          hooks.onEvent({ type: 'floater', text: `+${formatNum(healAmt)}`, floaterType: 'heal', heroId: 'zombie_meat' });
-          hooks.onEvent({ type: 'sfx', sound: 'ult' });
-        } else {
-          targetAlly.hp = Math.max(0, nextHp);
+        if (hpLoss > 0) {
+          hooks.onEvent({ type: 'floater', text: `-${formatNum(hpLoss)}`, floaterType: 'dot', heroId: targetId });
+          const nextHp = targetAlly.hp - hpLoss;
+
+          // 僵尸肉「吕布心魔」防秒杀锁血机制
+          if (targetId === 'zombie_meat' && !targetAlly.berserked && nextHp < targetAlly.maxHp * 0.3) {
+            targetAlly.berserked = true;
+            targetAlly.frozen = 0;
+            const lockedHp = Math.max(1, Math.floor(targetAlly.maxHp * 0.1));
+            const healAmt = Math.floor(targetAlly.maxHp * 0.35);
+            targetAlly.hp = Math.min(targetAlly.maxHp, lockedHp + healAmt);
+            hooks.onEvent({ type: 'vfx', vfxType: 'zombie_berserk', heroId: 'zombie_meat' });
+            hooks.onEvent({ type: 'floater', text: '🥩【解冻狂暴】锁血回春！', floaterType: 'ult', heroId: 'zombie_meat' });
+            hooks.onEvent({ type: 'floater', text: `+${formatNum(healAmt)}`, floaterType: 'heal', heroId: 'zombie_meat' });
+            hooks.onEvent({ type: 'sfx', sound: 'ult' });
+          } else {
+            targetAlly.hp = Math.max(0, nextHp);
+          }
         }
 
         // 英雄阵亡亡语（1 级 100% 完整触发）
         if (targetAlly.hp <= 0) {
           targetAlly.alive = false;
           targetAlly.frozen = 0;
+          targetAlly.shield = 0;
 
           if (targetId === 'half_onion') {
             const onionLv = hSave?.level || 1;
@@ -664,7 +1065,7 @@ export class BattleEngine {
       }
     }
 
-    // 5. 我方上阵食材自动攻击与技能（按前排→后排顺序行动，差异化单体/前排/全体索敌）
+    // 5. 我方上阵食材自动攻击与技能（按前排→后排顺序行动，模块化技能处理器）
     const globalSpd = (eng.microwaveActive > 0 ? 2.0 : 1.0) * (eng.scallionBuff ? 1.25 : 1.0);
 
     for (let slotIdx = 0; slotIdx < formation.length; slotIdx++) {
@@ -675,25 +1076,14 @@ export class BattleEngine {
       if (!hSave || !hSave.unlocked || !cfg) continue;
 
       if (!eng.heroStates[heroId]) {
-        const stats = FORMULAS.getHeroStats(heroId, hSave);
-        eng.heroStates[heroId] = {
-          id: heroId,
-          slot: slotIdx,
-          hp: stats.hp,
-          maxHp: stats.hp,
-          atb: 20,
-          energy: 25,
-          alive: true,
-          berserked: false,
-          colaStacks: 0,
-          frozen: 0,
-        };
+        const stats = FORMULAS.getHeroStats(heroId, hSave, colBonus);
+        eng.heroStates[heroId] = createHeroBattleState(heroId, slotIdx, stats.hp);
       }
       const st = eng.heroStates[heroId];
       st.slot = slotIdx;
       if (!st.alive || (st.frozen || 0) > 0) continue;
 
-      const stats = FORMULAS.getHeroStats(heroId, hSave);
+      const stats = FORMULAS.getHeroStats(heroId, hSave, colBonus);
       const heroLv = hSave.level || 1;
       st.atb += stats.spd * 10 * globalSpd;
 
@@ -708,6 +1098,20 @@ export class BattleEngine {
           ? stats.atk * zombieBerserkAtkMult
           : stats.atk;
         const isRed = cfg.rarity === 'red';
+
+        // 铁皮午餐肉被动：每次出手为全队永久叠加 +6%/+8% 攻击（本场最多 10 层）
+        if (heroId === 'canned_spam' && eng.teamAtkStacks < 10) {
+          eng.teamAtkPerStack = heroLv >= 100 ? 0.08 : 0.06;
+          eng.teamAtkStacks += 1;
+          if (eng.teamAtkStacks === 1 || eng.teamAtkStacks === 5 || eng.teamAtkStacks === 10) {
+            hooks.onEvent({
+              type: 'floater',
+              text: `🥫 全队攻+${Math.round(eng.teamAtkStacks * eng.teamAtkPerStack * 100)}% (${eng.teamAtkStacks}层)`,
+              floaterType: 'heal',
+              heroId: 'canned_spam',
+            });
+          }
+        }
 
         // 摇晃过的冰可乐：3层气压锁定血量最高/Boss 核爆 + 50ms 顿帧
         if (heroId === 'shaken_cola') {
@@ -724,7 +1128,7 @@ export class BattleEngine {
               hooks.onEvent({ type: 'hitStop', durationMs: 50, targetEnemyUid: target.uid });
               this.emitShake(hooks, true);
               hooks.onEvent({ type: 'floater', text: `🥤【开盖喷射】${Math.round(colaMult * 100)}%!`, floaterType: 'ult', targetEnemyUid: target.uid });
-              this.applyDamageToEnemy(save, target, effAtk * colaMult, false, colaCrit, 1.9, hooks);
+              this.applyDamageToEnemy(save, target, effAtk * colaMult, false, colaCrit, 1.9, hooks, st);
               if (this.checkSquadVictory(save, hooks)) return null;
             }
             continue;
@@ -737,113 +1141,22 @@ export class BattleEngine {
           this.emitShake(hooks, isRed);
           hooks.onEvent({ type: 'floater', text: `【${cfg.ultName}】`, floaterType: 'ult', heroId });
 
-          if (heroId === 'zombie_meat') {
-            // 横扫敌方前排全体（前排全灭则打后排最多 2 名）
-            const targets = pickTargets(eng.enemies, 'front_all');
-            const ultCritMult = (st.berserked && heroLv >= 100) ? 2.05 : 1.8;
-            let totalDealt = 0;
-            targets.forEach((t) => {
-              hooks.onEvent({
-                type: 'vfx',
-                vfxType: st.berserked ? 'zombie_berserk_slash' : 'zombie_slash',
-                heroId: 'zombie_meat',
-                targetEnemyUid: t.uid,
-                heavy: true,
-              });
-              totalDealt += this.applyDamageToEnemy(save, t, effAtk * 3.1, false, stats.crit, ultCritMult, hooks);
-            });
-            if (st.berserked && totalDealt > 0) {
-              const heal = Math.floor(totalDealt * zombieLifesteal);
-              st.hp = Math.min(st.maxHp, st.hp + heal);
-              hooks.onEvent({ type: 'floater', text: `+${formatNum(heal)}`, floaterType: 'heal', heroId: 'zombie_meat' });
-            }
-          } else if (heroId === 'laoganma') {
-            // 敌方全体红油洗地 + 6秒灼烧
-            const targets = pickTargets(eng.enemies, 'all');
-            hooks.onEvent({
-              type: 'vfx',
-              vfxType: 'laoganma_ult',
-              heroId: 'laoganma',
-              targetEnemyUids: targets.map((t) => t.uid),
-            });
-            const burnDur = heroLv >= 500 ? 8 : 6;
-            const burnVal = Math.floor(effAtk * (heroLv >= 100 ? 1.125 : 0.9));
-            targets.forEach((t) => {
-              t.debuffs.burn = Math.max(t.debuffs.burn, burnDur);
-              t.burnDmg = burnVal;
-              this.applyDamageToEnemy(save, t, effAtk * 2.0, false, stats.crit, 1.65, hooks);
-            });
-          } else if (heroId === 'half_onion') {
-            // 敌方全体催泪眩晕 + 100级易伤
-            const targets = pickTargets(eng.enemies, 'all');
-            hooks.onEvent({
-              type: 'vfx',
-              vfxType: 'onion_ult',
-              heroId: 'half_onion',
-              targetEnemyUids: targets.map((t) => t.uid),
-            });
-            const stunDur = heroLv >= 300 ? 2.6 : 2.2;
-            const vulnVal = heroLv >= 500 ? 0.30 : 0.25;
-            targets.forEach((t) => {
-              t.debuffs.stun = Math.max(t.debuffs.stun, stunDur);
-              if (heroLv >= 100) {
-                t.debuffs.vuln = Math.max(t.debuffs.vuln, 5);
-                t.vulnBonus = vulnVal;
-              }
-              this.applyDamageToEnemy(save, t, effAtk * 1.85, false, stats.crit, 1.65, hooks);
-            });
-          } else if (heroId === 'sprouted_potato') {
-            // 锁定最大生命最高目标挂百分比剧毒
-            const target = pickTargets(eng.enemies, 'highest_max_hp')[0];
-            if (target) {
-              target.debuffs.poison = Math.max(target.debuffs.poison, heroLv >= 100 ? 8 : 6);
-              target.poisonCap = Math.floor(effAtk * (heroLv >= 500 ? 6.9 : 6.0));
-              hooks.onEvent({ type: 'vfx', vfxType: 'potato_poison', heroId: 'sprouted_potato', targetEnemyUid: target.uid, heavy: true });
-              this.applyDamageToEnemy(save, target, effAtk * 1.8, false, stats.crit, 1.65, hooks);
-            }
-          } else if (heroId === 'expired_yogurt') {
-            // 治疗血量比例最低 2 名队友 + 敌方全体挂腹泻降防
-            const enemies = pickTargets(eng.enemies, 'all');
-            const defRedRatio = heroLv >= 300 ? 0.45 : 0.40;
-            enemies.forEach((t) => {
-              t.debuffs.defDown = Math.max(t.debuffs.defDown, 6);
-              t.defDownRatio = defRedRatio;
-              this.applyDamageToEnemy(save, t, effAtk * 1.35, false, stats.crit, 1.65, hooks);
-            });
-            const healPct = heroLv >= 100 ? 0.32 : 0.28;
-            const healTargets = Object.values(eng.heroStates)
-              .filter((h) => h.alive)
-              .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))
-              .slice(0, 2);
-            healTargets.forEach((tState) => {
-              const healAmt = Math.floor(tState.maxHp * healPct);
-              tState.hp = Math.min(tState.maxHp, tState.hp + healAmt);
-            });
-            hooks.onEvent({
-              type: 'vfx',
-              vfxType: 'yogurt_ult',
-              heroId: 'expired_yogurt',
-              targetEnemyUid: enemies[0]?.uid || null,
-              targetHeroIds: healTargets.map((h) => h.id),
-            });
-            hooks.onEvent({ type: 'floater', text: '🥛 益生菌回血+群体破防!', floaterType: 'heal', heroId: 'expired_yogurt' });
+          const ultHandler = HERO_ULT_HANDLERS[heroId];
+          if (ultHandler) {
+            ultHandler({ engine: this, save, st, stats, effAtk, heroLv, cfg, hooks });
           } else {
             const target = pickTargets(eng.enemies, 'front_single')[0];
             if (target) {
-              hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId, targetEnemyUid: target.uid, heavy: true });
-              this.applyDamageToEnemy(save, target, effAtk * 1.6, false, stats.crit, 1.65, hooks);
+              hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId, targetEnemyUid: target.uid, color: cfg.slashColor, heavy: true });
+              this.applyDamageToEnemy(save, target, effAtk * 1.6, false, stats.crit, 1.65, hooks, st);
             }
           }
 
           if (this.checkSquadVictory(save, hooks)) return null;
         } else {
-          // 普攻：可乐锁Boss/高血，土豆锁最大血，其余前排优先
+          // 普攻：按配置化规则索敌
           st.energy = Math.min(100, st.energy + 34);
-          const rule = heroId === 'shaken_cola'
-            ? 'boss_or_highest_hp'
-            : heroId === 'sprouted_potato'
-            ? 'highest_max_hp'
-            : 'front_single';
+          const rule = HERO_BASIC_TARGET_RULE[heroId] || 'front_single';
           const target = pickTargets(eng.enemies, rule)[0];
           if (target) {
             if (heroId === 'zombie_meat') {
@@ -858,26 +1171,32 @@ export class BattleEngine {
             } else if (heroId === 'shaken_cola') {
               hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'shaken_cola', targetEnemyUid: target.uid, color: '#f59e0b' });
               hooks.onEvent({ type: 'vfx', vfxType: 'cola_bubble', heroId: 'shaken_cola', targetEnemyUid: target.uid });
-            } else if (heroId === 'laoganma') {
-              hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'laoganma', targetEnemyUid: target.uid, color: '#f87171' });
-            } else if (heroId === 'half_onion') {
-              hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'half_onion', targetEnemyUid: target.uid, color: '#c084fc' });
-            } else if (heroId === 'expired_yogurt') {
-              hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'expired_yogurt', targetEnemyUid: target.uid, color: '#38bdf8' });
-            } else if (heroId === 'withered_scallion') {
-              hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'withered_scallion', targetEnemyUid: target.uid, color: '#4ade80' });
+            } else if (heroId === 'wasabi_tube') {
+              hooks.onEvent({ type: 'vfx', vfxType: 'backstab_strike', heroId: 'wasabi_tube', targetEnemyUid: target.uid });
             } else {
-              hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId, targetEnemyUid: target.uid });
+              hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId, targetEnemyUid: target.uid, color: cfg.slashColor || '#38bdf8' });
             }
 
-            const dealt = this.applyDamageToEnemy(save, target, effAtk, false, stats.crit, 1.65, hooks);
+            const basicCrit = stats.crit + (heroId === 'wasabi_tube' && heroLv >= 100 && target.slot >= 2 ? 0.20 : 0);
+            const dealt = this.applyDamageToEnemy(save, target, effAtk, false, basicCrit, 1.65, hooks, st);
+
+            // 角色普攻附加效果
             if (heroId === 'zombie_meat' && st.berserked && dealt > 0) {
               st.hp = Math.min(st.maxHp, st.hp + Math.floor(dealt * zombieLifesteal));
-            }
-            if (heroId === 'sprouted_potato') {
+            } else if (heroId === 'sprouted_potato') {
               target.debuffs.poison = Math.max(target.debuffs.poison, heroLv >= 100 ? 6 : 4);
               target.poisonCap = Math.floor(effAtk * (heroLv >= 500 ? 6.9 : 6.0));
+            } else if (heroId === 'aged_douban' && heroLv >= 300 && target.alive && Math.random() < 0.40) {
+              target.debuffs.burn = Math.max(target.debuffs.burn, 4);
+              target.burnDmg = Math.max(target.burnDmg || 0, Math.floor(effAtk * 0.75));
+            } else if (heroId === 'half_latiao' && target.alive) {
+              const doubleChance = heroLv >= 100 ? 0.50 : 0.35;
+              if (Math.random() < doubleChance) {
+                hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'half_latiao', targetEnemyUid: target.uid, color: '#fb923c' });
+                this.applyDamageToEnemy(save, target, effAtk * 0.75, false, basicCrit, 1.65, hooks, st);
+              }
             }
+
             if (this.checkSquadVictory(save, hooks)) return null;
           }
         }
@@ -901,14 +1220,15 @@ const syncFormationOnSave = (prev, nextFormation) => {
   };
 };
 
-// 智能一键最优 2-3 布阵（高坦/献祭位放前排 0,1；主输出/辅助放后排 2,3,4）
+// 智能一键最优 2-3 布阵（高坦/献祭位放前排 0,1；刺客/主输出/辅助放后排 2,3,4）
 export const computeSmartFormation = (save) => {
+  const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
   const unlocked = HEROES
     .filter((h) => save.heroes[h.id]?.unlocked)
     .map((h) => ({
       id: h.id,
-      stats: FORMULAS.getHeroStats(h.id, save.heroes[h.id]),
-      isFrontPref: h.id === 'zombie_meat' || h.id === 'half_onion' || h.id === 'withered_scallion',
+      stats: FORMULAS.getHeroStats(h.id, save.heroes[h.id], colBonus),
+      isFrontPref: Boolean(h.frontPref),
     }));
 
   if (unlocked.length === 0) return [null, null, null, null, null];
@@ -918,13 +1238,17 @@ export const computeSmartFormation = (save) => {
     .sort((a, b) => (b.stats.atk * 5 + b.stats.hp * 0.35) - (a.stats.atk * 5 + a.stats.hp * 0.35))
     .slice(0, 5);
 
+  const frontPriority = {
+    braised_trotter: 0,
+    half_onion: 1,
+    withered_scallion: 2,
+    zombie_meat: 3,
+    aged_garlic: 4,
+    cold_rice: 5,
+  };
   const frontCandidates = top5
     .filter((u) => u.isFrontPref)
-    .sort((a, b) => {
-      // 优先让献祭挂件/僵尸肉站前排
-      const order = { half_onion: 0, withered_scallion: 1, zombie_meat: 2 };
-      return (order[a.id] ?? 9) - (order[b.id] ?? 9);
-    });
+    .sort((a, b) => (frontPriority[a.id] ?? 9) - (frontPriority[b.id] ?? 9));
   const backCandidates = top5.filter((u) => !u.isFrontPref).sort((a, b) => b.stats.atk - a.stats.atk);
 
   const slots = [null, null, null, null, null];
@@ -1237,13 +1561,37 @@ export const calcUpgradeAllEquipEvenly = (prev, heroId) => {
   return { nextSave: prev, changed: false, toast: '食盐不足以强化任何装备' };
 };
 
-// 抽取保鲜盒掉落结果（纯逻辑计算）
+// 设置或取消保鲜盒心愿食材（红将/橙将各 1 个，抽中对应稀有度时 50% 概率必出）
+export const calcSetWishlist = (prev, rarity, heroId) => {
+  if (rarity !== 'red' && rarity !== 'orange') return { nextSave: prev, changed: false };
+  const current = normalizeWishlist(prev.wishlist);
+  if (!heroId || current[rarity] === heroId) {
+    if (!current[rarity]) return { nextSave: prev, changed: false };
+    return {
+      nextSave: { ...prev, wishlist: { ...current, [rarity]: null } },
+      changed: true,
+      sound: 'tap',
+      toast: `已取消${rarity === 'red' ? '红将' : '橙将'}心愿单`,
+    };
+  }
+  const cfg = HEROES.find((h) => h.id === heroId && h.rarity === rarity);
+  if (!cfg) return { nextSave: prev, changed: false };
+  return {
+    nextSave: { ...prev, wishlist: { ...current, [rarity]: heroId } },
+    changed: true,
+    sound: 'tap',
+    toast: `心愿已设为【${cfg.shortName || cfg.name}】(命中率 50%)`,
+  };
+};
+
+// 抽取保鲜盒掉落结果（纯逻辑计算，支持红/橙心愿单 50% 命中）
 export const rollBoxesOpening = (save, boxId, count) => {
   const cfg = BOXES[boxId];
   const available = save.boxes[boxId] || 0;
   const actualCount = Math.min(count, available);
   if (actualCount <= 0) return { error: '保鲜盒数量不足' };
 
+  const wishlist = normalizeWishlist(save.wishlist);
   let totalSalt = 0;
   let totalWraps = 0;
   const shardMap = {};
@@ -1260,7 +1608,21 @@ export const rollBoxesOpening = (save, boxId, count) => {
     else if (r < cfg.rarityWeights.red + cfg.rarityWeights.orange) rarity = 'orange';
 
     const pool = HEROES.filter((h) => h.rarity === rarity);
-    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const wishId = (rarity === 'red' || rarity === 'orange') ? wishlist[rarity] : null;
+    const wishHero = wishId ? pool.find((h) => h.id === wishId) : null;
+
+    let picked;
+    if (wishHero && pool.length > 1) {
+      if (Math.random() < 0.5) {
+        picked = wishHero;
+      } else {
+        const others = pool.filter((h) => h.id !== wishHero.id);
+        picked = others[Math.floor(Math.random() * others.length)];
+      }
+    } else {
+      picked = pool[Math.floor(Math.random() * pool.length)];
+    }
+
     const amt = cfg.shards[0] + Math.floor(Math.random() * (cfg.shards[1] - cfg.shards[0] + 1));
     shardMap[picked.id] = (shardMap[picked.id] || 0) + amt;
   }

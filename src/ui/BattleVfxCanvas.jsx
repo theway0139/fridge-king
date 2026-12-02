@@ -1371,6 +1371,109 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
           break;
         }
 
+        case 'shield_aura': {
+          // 🛡️ 肉冻护盾：目标前排角色展开双层金白光盾环 + 晶莹粒子
+          const targets = Array.isArray(options.targets) && options.targets.length > 0
+            ? options.targets
+            : [{ x: fx, y: fy }];
+          targets.forEach((pos) => {
+            for (let i = 0; i < 2; i++) {
+              const ring = allocEffect(rt);
+              ring.kind = 'ring';
+              ring.x = pos.x;
+              ring.y = pos.y;
+              ring.delay = i * 0.08;
+              ring.radius = 10;
+              ring.maxRadius = 38 + i * 10;
+              ring.life = 0.5;
+              ring.color = i === 0 ? '#fde68a' : '#7dd3fc';
+            }
+            spawnHitSparks(rt, pos.x, pos.y, '#fef08a', 5);
+          });
+          break;
+        }
+
+        case 'ice_barrage': {
+          // ❄️ 冰沙弹幕：向敌方全体齐射冰晶轨迹 + 碎冰爆裂
+          const targets = Array.isArray(options.targets) && options.targets.length > 0
+            ? options.targets
+            : [{ x: tx, y: ty }];
+          targets.forEach((pos) => {
+            spawnStrikeTrail(rt, fx, fy, pos.x, pos.y, '#38bdf8', goldOutline);
+            const ring = allocEffect(rt);
+            ring.kind = 'ring';
+            ring.x = pos.x;
+            ring.y = pos.y;
+            ring.radius = 8;
+            ring.maxRadius = 36;
+            ring.life = 0.44;
+            ring.color = '#7dd3fc';
+            for (let i = 0; i < 6; i++) {
+              const p = allocParticle(rt);
+              const a = Math.random() * Math.PI * 2;
+              const spd = 45 + Math.random() * 75;
+              p.kind = 'triangle';
+              p.x = pos.x + (Math.random() - 0.5) * 14;
+              p.y = pos.y + (Math.random() - 0.5) * 14;
+              p.vx = Math.cos(a) * spd;
+              p.vy = Math.sin(a) * spd - 22;
+              p.g = 210;
+              p.size = 4.5 + Math.random() * 3;
+              p.angle = Math.random() * Math.PI * 2;
+              p.vAngle = (Math.random() - 0.5) * 14;
+              p.life = 0.48;
+              p.color = i % 2 === 0 ? '#e0f2fe' : '#38bdf8';
+            }
+          });
+          break;
+        }
+
+        case 'backstab_strike': {
+          // 🗡️ 芥末切后排：高速翠绿突袭射线 + 十字毒辣斩
+          spawnStrikeTrail(rt, fx, fy, tx, ty, '#84cc16', goldOutline);
+          const count = options.heavy ? 2 : 1;
+          for (let i = 0; i < count; i++) {
+            const ef = allocEffect(rt);
+            ef.kind = 'slash';
+            ef.x = tx;
+            ef.y = ty;
+            ef.angle = i === 0 ? -0.68 : 0.68;
+            ef.scale = options.heavy ? 1.38 : 1.08;
+            ef.life = options.heavy ? 0.4 : 0.3;
+            ef.color = '#84cc16';
+            ef.secondaryColor = '#ecfccb';
+            ef.goldOutline = goldOutline;
+          }
+          spawnHitSparks(rt, tx, ty, '#bef264', options.heavy ? 8 : 5);
+          break;
+        }
+
+        case 'energy_link': {
+          // ⚡ 鲜味充能：金色能量粒子弧线飞向主 C 并炸开金环
+          const targets = Array.isArray(options.targets) && options.targets.length > 0
+            ? options.targets
+            : [{ x: fx, y: fy }];
+          targets.forEach((pos) => {
+            for (let i = 0; i < 7; i++) {
+              const p = allocParticle(rt);
+              p.kind = 'bubble';
+              p.curved = true;
+              p.sx = fx + (Math.random() - 0.5) * 10;
+              p.sy = fy;
+              p.tx = pos.x + (Math.random() - 0.5) * 10;
+              p.ty = pos.y;
+              p.cx = (p.sx + p.tx) * 0.5;
+              p.cy = Math.min(p.sy, p.ty) - (36 + Math.random() * 28);
+              p.size = 4.2 + Math.random() * 2.4;
+              p.life = 0.36 + Math.random() * 0.14;
+              p.color = 'rgba(250, 204, 21, 0.85)';
+              p.strokeColor = '#fef9c3';
+              if (i === 0) p.onArrive = 'gold_ring';
+            }
+          });
+          break;
+        }
+
         case 'normal_slash':
         default: {
           const slashColor = options.color || '#38bdf8';

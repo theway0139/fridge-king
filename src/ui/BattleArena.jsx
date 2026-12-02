@@ -21,16 +21,6 @@ const RARITY_AURA = {
   purple: 'bg-purple-500/26 border-purple-400/50 shadow-[0_0_10px_rgba(168,85,247,0.38)]',
 };
 
-const HERO_SHORT_NAMES = {
-  zombie_meat: '僵尸肉',
-  laoganma: '老干妈',
-  half_onion: '半颗洋葱',
-  shaken_cola: '冰可乐',
-  sprouted_potato: '发芽土豆',
-  expired_yogurt: '过期酸奶',
-  withered_scallion: '干瘪小葱',
-};
-
 const BattleArena = forwardRef(function BattleArena(
   {
     battleMode,
@@ -745,6 +735,13 @@ const BattleArena = forwardRef(function BattleArena(
                       </span>
                     )}
 
+                    {/* 护盾/反伤角标 */}
+                    {st.alive && (st.shield || 0) > 0 && (
+                      <span className="absolute bottom-1 right-0 text-[9px] bg-cyan-500/95 border border-white/80 text-slate-950 px-1 rounded-full font-black shadow">
+                        🛡️
+                      </span>
+                    )}
+
                     {/* 可乐气压层数徽章 */}
                     {hid === 'shaken_cola' && (st.colaStacks || 0) > 0 && st.alive && (
                       <span className="absolute top-0 -left-1 text-[9px] bg-amber-500 border border-slate-950 text-slate-950 px-1.5 rounded-full font-black shadow">
@@ -763,9 +760,15 @@ const BattleArena = forwardRef(function BattleArena(
                     </button>
                   )}
 
-                  {/* 独立加宽血条 + 怒气条 */}
-                  <div className="w-14 h-1.5 bg-slate-950/90 rounded-full -mt-1 overflow-hidden border border-slate-800 shadow">
+                  {/* 独立加宽血条（支持青白护盾叠加层）+ 怒气条 */}
+                  <div className="relative w-14 h-1.5 bg-slate-950/90 rounded-full -mt-1 overflow-hidden border border-slate-800 shadow">
                     <div className="h-full bg-gradient-to-r from-emerald-500 to-lime-300 transition-all duration-100" style={{ width: `${Math.max(0, (st.hp / st.maxHp) * 100)}%` }} />
+                    {(st.shield || 0) > 0 && (
+                      <div
+                        className="absolute inset-y-0 left-0 bg-gradient-to-r from-cyan-200/90 to-white/95 transition-all duration-100"
+                        style={{ width: `${Math.min(100, (st.shield / Math.max(1, st.maxHp)) * 100)}%` }}
+                      />
+                    )}
                   </div>
                   <div className="w-14 h-1 bg-slate-950/90 rounded-full mt-0.5 overflow-hidden">
                     <div
@@ -775,7 +778,7 @@ const BattleArena = forwardRef(function BattleArena(
                   </div>
                   {/* 角色简称 + 等级微标 */}
                   <span className="text-[8px] font-black text-slate-100/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] mt-0.5 whitespace-nowrap">
-                    {HERO_SHORT_NAMES[hid] || cfg.name} <span className="text-amber-300">Lv.{hSave?.level || 1}</span>
+                    {cfg.shortName || cfg.name} <span className="text-amber-300">Lv.{hSave?.level || 1}</span>
                   </span>
                 </div>
               ) : (
@@ -814,6 +817,8 @@ const BattleArena = forwardRef(function BattleArena(
           const slotScale = slotDef.scale || 1;
           const baseZ = (slotDef.zIndex || 12) + (enemy.isBoss ? 2 : 0);
           const isStunned = (enemy.debuffs?.stun || 0) > 0;
+          const isEnemyFrozen = (enemy.debuffs?.freeze || 0) > 0;
+          const isControlled = isStunned || isEnemyFrozen;
 
           return (
             <div
@@ -853,8 +858,8 @@ const BattleArena = forwardRef(function BattleArena(
                 onAnimationEnd={(e) => e.currentTarget.classList.remove('animate-enemy-hit', 'animate-enemy-lunge')}
                 className="relative flex flex-col items-center"
               >
-                {/* 头顶状态小图标（不与血条重叠） */}
-                <div className="flex items-center gap-0.5 mb-0.5 min-h-[14px]">
+                {/* 头顶状态小图标（含冰冻/沉默/重伤/降攻） */}
+                <div className="flex items-center justify-center flex-wrap gap-0.5 mb-0.5 min-h-[14px] max-w-[82px]">
                   {enemy.monster?.trait && (
                     <span className="text-[9px] px-1 rounded bg-slate-950/85 border border-slate-600 shadow">
                       {enemy.monster.trait.icon}
@@ -864,13 +869,19 @@ const BattleArena = forwardRef(function BattleArena(
                   {enemy.debuffs?.poison > 0 && <span className="text-[9px] bg-lime-600/90 px-0.5 rounded">☠️</span>}
                   {enemy.debuffs?.defDown > 0 && <span className="text-[9px] bg-sky-600/90 px-0.5 rounded">💧</span>}
                   {isStunned && <span className="text-[9px] bg-purple-600/90 px-0.5 rounded">💫</span>}
+                  {isEnemyFrozen && <span className="text-[9px] bg-cyan-500/95 px-0.5 rounded">❄️</span>}
+                  {enemy.debuffs?.silence > 0 && <span className="text-[9px] bg-emerald-600/95 px-0.5 rounded">🔇</span>}
+                  {enemy.debuffs?.antiHeal > 0 && <span className="text-[9px] bg-rose-700/95 px-0.5 rounded">🩸</span>}
+                  {enemy.debuffs?.atkDown > 0 && <span className="text-[9px] bg-slate-600/95 px-0.5 rounded">⬇️</span>}
                   {enemy.debuffs?.vuln > 0 && <span className="text-[9px] bg-rose-600/90 px-0.5 rounded">💔</span>}
                 </div>
 
-                {/* 怪物待机呼吸层 + 漫画投影 */}
+                {/* 怪物待机呼吸层 + 漫画投影（冰冻态叠加微冰光） */}
                 <div
-                  className={`drop-shadow-[0_6px_8px_rgba(2,6,23,0.75)] ${enemy.alive && !isStunned ? 'animate-unit-idle' : ''}`}
-                  style={enemy.alive && !isStunned ? { animationDelay: `${(idx + 1) * 0.41}s` } : undefined}
+                  className={`relative drop-shadow-[0_6px_8px_rgba(2,6,23,0.75)] ${enemy.alive && !isControlled ? 'animate-unit-idle' : ''} ${
+                    isEnemyFrozen ? 'brightness-110 drop-shadow-[0_0_10px_rgba(56,189,248,0.85)]' : ''
+                  }`}
+                  style={enemy.alive && !isControlled ? { animationDelay: `${(idx + 1) * 0.41}s` } : undefined}
                 >
                   <EnemyAvatar
                     mode={battleMode}

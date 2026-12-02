@@ -98,11 +98,13 @@ export const FORMULAS = {
             alive: true,
             isBoss: true,
             isMiniBoss: false,
-            debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 },
+            debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0, freeze: 0, silence: 0, antiHeal: 0, atkDown: 0 },
             burnDmg: 0,
             poisonCap: 0,
             defDownRatio: 0.4,
             vulnBonus: 0.25,
+            antiHealRatio: 0.6,
+            atkDownRatio: 0.15,
             traitTimer: 0,
           },
         ],
@@ -135,11 +137,13 @@ export const FORMULAS = {
         alive: true,
         isBoss: Boolean(u.isBoss),
         isMiniBoss: Boolean(u.isMiniBoss),
-        debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0 },
+        debuffs: { burn: 0, poison: 0, defDown: 0, stun: 0, vuln: 0, freeze: 0, silence: 0, antiHeal: 0, atkDown: 0 },
         burnDmg: 0,
         poisonCap: 0,
         defDownRatio: 0.4,
         vulnBonus: 0.25,
+        antiHealRatio: 0.6,
+        atkDownRatio: 0.15,
         traitTimer: 0,
       };
     });
@@ -287,14 +291,38 @@ export const FORMULAS = {
     return Math.floor(20 * Math.pow(1.028, lv - 1) * Math.pow(1.65, bt));
   },
 
+  // 冰箱图鉴收集全局加成：每解锁 1 名 +3% 全队攻血，每额外升 1 星 +1% 全队攻血
+  getCollectionBonus(heroesSave = {}) {
+    let unlockedCount = 0;
+    let totalStars = 0;
+    let extraStars = 0;
+    HEROES.forEach((cfg) => {
+      const h = heroesSave?.[cfg.id];
+      if (h && h.unlocked) {
+        unlockedCount += 1;
+        const s = Math.max(1, h.stars || 1);
+        totalStars += s;
+        extraStars += Math.max(0, s - 1);
+      }
+    });
+    const bonus = unlockedCount * 0.03 + extraStars * 0.01;
+    return {
+      unlockedCount,
+      totalCount: HEROES.length,
+      totalStars,
+      bonus,
+    };
+  },
+
   // 主角实际砸蛋伤害：主角基础伤害 + 全队最高攻击力角色的 12%
   getEggTapDamage(save) {
     const base = this.getEggAtk(save.eggLevel, save.eggBreakthrough);
+    const colBonus = this.getCollectionBonus(save.heroes).bonus;
     let maxHeroAtk = 0;
     (save.team || []).forEach((id) => {
       const h = save.heroes?.[id];
       if (h && h.unlocked) {
-        const st = this.getHeroStats(id, h);
+        const st = this.getHeroStats(id, h, colBonus);
         if (st.atk > maxHeroAtk) maxHeroAtk = st.atk;
       }
     });
@@ -302,8 +330,8 @@ export const FORMULAS = {
     return { total: base + inherited, base, inherited };
   },
 
-  // 角色核心属性：等级复利(1.028) × 突破大乘区(1.65^bt) × 升星大乘区(1.32^(stars-1)) × 装备百分比/固定加成
-  getHeroStats(heroId, heroSave) {
+  // 角色核心属性：等级复利(1.028) × 突破大乘区(1.65^bt) × 升星大乘区(1.32^(stars-1)) × 图鉴全局收集加成 × 装备加成
+  getHeroStats(heroId, heroSave, collectionBonus = 0) {
     const cfg = HEROES.find((h) => h.id === heroId);
     if (!cfg || !heroSave) return { atk: 0, hp: 100, def: 0, crit: 0.1, spd: 1.0 };
 
@@ -316,13 +344,20 @@ export const FORMULAS = {
     const starMult = Math.pow(1.32, stars - 1);
     const btMult = Math.pow(1.65, bt);
 
-    // 300/500 级被动属性小幅阶跃
-    const p300Atk = (lv >= 300 && (heroId === 'zombie_meat' || heroId === 'sprouted_potato')) ? 1.18 : 1.0;
+    // 300/500 级被动属性阶跃（含全部 16 名食材）
+    const p300Atk = (lv >= 300 && (heroId === 'zombie_meat' || heroId === 'sprouted_potato' || heroId === 'wasabi_tube')) ? 1.18 : 1.0;
+    const p300Hp = (lv >= 300 && heroId === 'braised_trotter') ? 1.18 : (lv >= 300 && heroId === 'aged_garlic') ? 1.15 : 1.0;
     const p500All = lv >= 500 ? 1.2 : 1.0;
-    const p500Spd = (lv >= 500 && heroId === 'shaken_cola') ? 1.12 : (lv >= 500 && heroId === 'expired_yogurt') ? 1.10 : 1.0;
+    const p500Atk = (lv >= 500 && (heroId === 'aged_douban' || heroId === 'iced_watermelon')) ? 1.15 : 1.0;
+    const p500Spd = (lv >= 500 && (heroId === 'shaken_cola' || heroId === 'canned_spam'))
+      ? 1.12
+      : (lv >= 500 && heroId === 'expired_yogurt')
+      ? 1.10
+      : 1.0;
+    const colMult = 1 + Math.max(0, collectionBonus || 0);
 
-    const rawAtk = cfg.baseAtk * rMult * lvMult * starMult * btMult * p300Atk * p500All;
-    const rawHp = cfg.baseHp * rMult * lvMult * starMult * btMult * p500All;
+    const rawAtk = cfg.baseAtk * rMult * lvMult * starMult * btMult * p300Atk * p500All * p500Atk * colMult;
+    const rawHp = cfg.baseHp * rMult * lvMult * starMult * btMult * p300Hp * p500All * colMult;
     const rawDef = cfg.baseDef * rMult * Math.pow(1.022, lv - 1) * starMult * Math.pow(1.35, bt) * p500All;
 
     const eq = this.getEquipBonus(heroSave.equip, lv);
@@ -345,28 +380,34 @@ export const FORMULAS = {
 
   getPlatterBonus(teamIds) {
     const counts = {};
-    teamIds.forEach((id) => {
+    (teamIds || []).forEach((id) => {
       const h = HEROES.find((x) => x.id === id);
       if (h) counts[h.faction] = (counts[h.faction] || 0) + 1;
     });
     let bestFaction = null;
     let maxCount = 0;
+    let pairCount = 0;
+    const distinctFactions = Object.keys(counts).length;
     Object.entries(counts).forEach(([f, c]) => {
       if (c > maxCount) { maxCount = c; bestFaction = f; }
+      if (c >= 2) pairCount += 1;
     });
     if (maxCount >= 5) return { active: true, count: 5, faction: bestFaction, bonus: 0.5, label: '5同阵营 满汉全席 (+50%攻血)' };
     if (maxCount === 4) return { active: true, count: 4, faction: bestFaction, bonus: 0.3, label: '4同阵营 豪华拼盘 (+30%攻血)' };
     if (maxCount === 3) return { active: true, count: 3, faction: bestFaction, bonus: 0.15, label: '3同阵营 精致拼盘 (+15%攻血)' };
+    if (distinctFactions >= 4) return { active: true, count: 4, faction: null, bonus: 0.12, label: '4阵营 冰箱大杂烩 (+12%攻血)' };
+    if (pairCount >= 2) return { active: true, count: 4, faction: null, bonus: 0.1, label: '2+2 双拼套餐 (+10%攻血)' };
     return { active: false, count: maxCount, faction: null, bonus: 0, label: '未激活阵营拼盘光环' };
   },
 
-  getTotalPower(save, platterBonus) {
+  getTotalPower(save, platterBonus, collectionBonusObj = null) {
     const bonus = platterBonus ? platterBonus.bonus : this.getPlatterBonus(save.team).bonus;
+    const colBonus = collectionBonusObj ? collectionBonusObj.bonus : this.getCollectionBonus(save.heroes).bonus;
     let power = this.getEggTapDamage(save).total * 3;
-    save.team.forEach((id) => {
+    (save.team || []).forEach((id) => {
       const h = save.heroes[id];
       if (h && h.unlocked) {
-        const st = this.getHeroStats(id, h);
+        const st = this.getHeroStats(id, h, colBonus);
         power += st.atk * 5 + st.hp * 0.35 + st.def * 4;
       }
     });

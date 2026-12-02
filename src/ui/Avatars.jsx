@@ -269,6 +269,262 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
         </svg>
       );
 
+    // 8. 三天老卤猪蹄（红将·前排护盾/反伤坦：油亮酱色猪蹄 + 晶莹肉冻厚盾 + 坚毅粗眉）
+    case 'braised_trotter':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 战靴 */}
+          <ellipse cx="26" cy="69" rx="6.5" ry="3.8" fill="#451a03" stroke="#0f172a" strokeWidth="2.4" />
+          <ellipse cx="44" cy="69" rx="6.5" ry="3.8" fill="#451a03" stroke="#0f172a" strokeWidth="2.4" />
+          {/* 顶部露出的大骨头 */}
+          <rect x="29" y="10" width="12" height="14" rx="4" fill="#fef3c7" stroke="#0f172a" strokeWidth="2.6" />
+          <circle cx="30" cy="11" r="4.5" fill="#fefce8" stroke="#0f172a" strokeWidth="2.4" />
+          <circle cx="40" cy="11" r="4.5" fill="#fefce8" stroke="#0f172a" strokeWidth="2.4" />
+          {/* 酱红油亮大猪蹄身躯 */}
+          <path d="M16 26 C16 18 52 18 54 28 C58 45 54 64 36 66 C18 66 12 52 16 26 Z" fill="#9a3412" stroke="#0f172a" strokeWidth="3.2" />
+          {/* 焦糖卤汁高光 */}
+          <path d="M21 28 Q34 22 47 28" fill="none" stroke="#fb923c" strokeWidth="4" strokeLinecap="round" opacity="0.7" />
+          <ellipse cx="24" cy="36" rx="3.2" ry="6" transform="rotate(-15 24 36)" fill="#fed7aa" opacity="0.55" />
+          {/* 坚毅重甲粗眉 + 严肃眼神 */}
+          <path d="M23 36 L34 39 M48 36 L39 39" stroke="#0f172a" strokeWidth="3.2" strokeLinecap="round" />
+          <circle cx="29" cy="43" r="3.4" fill="#fef08a" stroke="#0f172a" strokeWidth="1.6" />
+          <circle cx="44" cy="43" r="3.4" fill="#fef08a" stroke="#0f172a" strokeWidth="1.6" />
+          <circle cx="30.2" cy="43" r="1.5" fill="#0f172a" />
+          <circle cx="45.2" cy="43" r="1.5" fill="#0f172a" />
+          <path d="M31 53 L43 52" stroke="#0f172a" strokeWidth="2.8" strokeLinecap="round" />
+          {/* 右手持晶莹胶原肉冻大盾牌 */}
+          <path d="M54 27 L73 31 L71 54 L62 64 L52 54 Z" fill="#fde68a" stroke="#0f172a" strokeWidth="2.8" strokeLinejoin="round" />
+          <path d="M57 32 L69 35 L67 51 L62 58 L56 51 Z" fill="#f59e0b" opacity="0.65" />
+          <line x1="60" y1="36" x2="65" y2="41" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" opacity="0.85" />
+        </svg>
+      );
+
+    // 9. 隔夜冷米饭（紫将·前排减伤/降攻：青边白瓷碗 + 冻成硬块冷饭团 + 银色铁勺）
+    case 'cold_rice':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 碗底脚丫 */}
+          <ellipse cx="30" cy="69" rx="5.5" ry="3.2" fill="#334155" stroke="#0f172a" strokeWidth="2.2" />
+          <ellipse cx="48" cy="69" rx="5.5" ry="3.2" fill="#334155" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 结成冰硬棱角方块的隔夜米饭山 */}
+          <polygon points="18,40 24,20 40,15 56,21 60,40" fill="#f8fafc" stroke="#0f172a" strokeWidth="3" strokeLinejoin="round" />
+          <polygon points="24,22 36,18 30,34" fill="#e0f2fe" opacity="0.75" />
+          {/* 米粒纹理与冰硬裂纹 */}
+          <path d="M44 21 L41 29 L46 33" fill="none" stroke="#64748b" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="30" cy="27" r="1.5" fill="#94a3b8" />
+          <circle cx="50" cy="29" r="1.5" fill="#94a3b8" />
+          {/* 白瓷碗身 + 蓝花边 */}
+          <path d="M14 40 L64 40 C62 58 52 67 39 67 C26 67 16 58 14 40 Z" fill="#e2e8f0" stroke="#0f172a" strokeWidth="3.2" strokeLinejoin="round" />
+          <path d="M18 47 L60 47" stroke="#38bdf8" strokeWidth="3.5" strokeLinecap="round" />
+          {/* 硬扛呆萌坚定表情 */}
+          <path d="M27 51 L35 53 M51 51 L43 53" stroke="#0f172a" strokeWidth="2.6" strokeLinecap="round" />
+          <circle cx="32" cy="56" r="2.6" fill="#0f172a" />
+          <circle cx="46" cy="56" r="2.6" fill="#0f172a" />
+          <line x1="36" y1="61" x2="43" y2="61" stroke="#0f172a" strokeWidth="2.4" strokeLinecap="round" />
+          {/* 右手硬顶小铁勺 */}
+          <path d="M60 50 L70 30" stroke="#0f172a" strokeWidth="4.5" strokeLinecap="round" />
+          <path d="M60 50 L70 30" stroke="#cbd5e1" strokeWidth="2.2" strokeLinecap="round" />
+          <ellipse cx="71" cy="26" rx="5.5" ry="7" transform="rotate(20 71 26)" fill="#e2e8f0" stroke="#0f172a" strokeWidth="2.2" />
+        </svg>
+      );
+
+    // 10. 特辣芥末管（红将·切后排刺客/沉默：翠绿芥末软管忍者 + 蒙面斜眼 + 毒辣绿刃）
+    case 'wasabi_tube':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 飘扬的暗绿忍者头巾尾 */}
+          <path d="M24 24 L8 17 L13 24 L6 30 L24 29 Z" fill="#14532d" stroke="#0f172a" strokeWidth="2.2" strokeLinejoin="round" />
+          {/* 疾风忍者小鞋 */}
+          <ellipse cx="29" cy="69" rx="5.5" ry="3.4" fill="#14532d" stroke="#0f172a" strokeWidth="2.2" />
+          <ellipse cx="49" cy="69" rx="5.5" ry="3.4" fill="#14532d" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 尾部压扁折痕 */}
+          <rect x="24" y="11" width="28" height="7" rx="2" fill="#bef264" stroke="#0f172a" strokeWidth="2.4" />
+          {/* 翠绿芥末软管身体 */}
+          <path d="M22 18 L54 18 L50 61 L26 61 Z" fill="#65a30d" stroke="#0f172a" strokeWidth="3.2" strokeLinejoin="round" />
+          {/* 白色螺旋小尖盖（底部/斜侧） */}
+          <rect x="33" y="61" width="10" height="6" rx="2" fill="#f8fafc" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 忍者蒙面头带与犀利红眸 */}
+          <rect x="22" y="25" width="32" height="14" rx="2" fill="#14532d" stroke="#0f172a" strokeWidth="2.2" />
+          <rect x="26" y="28" width="25" height="8" rx="3" fill="#ecfccb" />
+          <path d="M29 30 L37 32 M49 30 L41 32" stroke="#0f172a" strokeWidth="2.4" strokeLinecap="round" />
+          <circle cx="34" cy="33" r="2" fill="#dc2626" />
+          <circle cx="45" cy="33" r="2" fill="#dc2626" />
+          {/* 管身「辣」字腰带 */}
+          <rect x="25" y="45" width="26" height="10" rx="3" fill="#fef08a" stroke="#0f172a" strokeWidth="1.8" />
+          <text x="38" y="52.5" fontSize="7" fill="#14532d" textAnchor="middle" fontWeight="900">芥末</text>
+          {/* 右手毒辣绿雾苦无短刃 */}
+          <path d="M52 46 L73 36 L67 48 Z" fill="#a3e635" stroke="#0f172a" strokeWidth="2.4" strokeLinejoin="round" />
+          <circle cx="71" cy="31" r="2.8" fill="#bef264" opacity="0.85" />
+          <circle cx="74" cy="43" r="2.2" fill="#84cc16" opacity="0.85" />
+        </svg>
+      );
+
+    // 11. 陈年黑豆瓣（橙将·灼烧引爆/副C：暗红陶罐 + 辣椒火纹 + 烈焰红油火把）
+    case 'aged_douban':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 脚丫 */}
+          <ellipse cx="28" cy="69" rx="5.5" ry="3.5" fill="#450a0a" stroke="#0f172a" strokeWidth="2.2" />
+          <ellipse cx="47" cy="69" rx="5.5" ry="3.5" fill="#450a0a" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 陶罐木塞盖 + 红绳 */}
+          <rect x="25" y="14" width="26" height="10" rx="3" fill="#b45309" stroke="#0f172a" strokeWidth="2.6" />
+          <line x1="23" y1="24" x2="53" y2="24" stroke="#ef4444" strokeWidth="3.5" strokeLinecap="round" />
+          {/* 厚重暗红豆瓣酱缸 */}
+          <path d="M21 25 C12 38 14 58 24 66 L52 66 C62 58 64 38 55 25 Z" fill="#7f1d1d" stroke="#0f172a" strokeWidth="3.2" strokeLinejoin="round" />
+          {/* 溢出滚烫辣油 */}
+          <path d="M21 26 Q28 35 35 27 Q44 37 55 26" fill="none" stroke="#f97316" strokeWidth="4" strokeLinecap="round" />
+          {/* 狂热烈焰双眸 + 咧嘴 */}
+          <path d="M25 38 L35 42 M51 38 L42 42" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="31" cy="44" r="3.6" fill="#fef08a" stroke="#0f172a" strokeWidth="1.5" />
+          <circle cx="46" cy="44" r="3.6" fill="#fef08a" stroke="#0f172a" strokeWidth="1.5" />
+          <circle cx="32" cy="44" r="1.6" fill="#dc2626" />
+          <circle cx="47" cy="44" r="1.6" fill="#dc2626" />
+          <path d="M31 54 Q39 59 48 53" fill="none" stroke="#fde68a" strokeWidth="2.6" strokeLinecap="round" />
+          {/* 右手高举烈焰红油火把 */}
+          <path d="M57 50 L67 34" stroke="#0f172a" strokeWidth="5" strokeLinecap="round" />
+          <path d="M57 50 L67 34" stroke="#92400e" strokeWidth="2.6" strokeLinecap="round" />
+          <path d="M67 16 C75 23 75 33 67 36 C59 33 60 24 67 16 Z" fill="#f97316" stroke="#0f172a" strokeWidth="2.2" />
+          <path d="M67 22 C71 26 71 32 67 34 C63 32 64 26 67 22 Z" fill="#fef08a" />
+        </svg>
+      );
+
+    // 12. 半瓶生抽（紫将·怒气充电/提鲜辅：琥珀黑玻璃酱油瓶 + 金色闪电头饰 + 能量滴）
+    case 'half_soysauce':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 脚丫 */}
+          <ellipse cx="30" cy="69" rx="5" ry="3.2" fill="#1c1917" stroke="#0f172a" strokeWidth="2.2" />
+          <ellipse cx="46" cy="69" rx="5" ry="3.2" fill="#1c1917" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 红色翻盖瓶嘴 */}
+          <rect x="31" y="10" width="14" height="10" rx="3" fill="#dc2626" stroke="#0f172a" strokeWidth="2.5" />
+          {/* 玻璃瓶肩与瓶身（上半透明下半酱油） */}
+          <path d="M29 20 L47 20 L55 34 L55 64 Q55 67 50 67 L26 67 Q21 67 21 64 L21 34 Z" fill="#e2e8f0" stroke="#0f172a" strokeWidth="3" strokeLinejoin="round" />
+          {/* 半瓶浓黑生抽液面 */}
+          <path d="M22 41 Q38 37 54 41 L54 64 Q54 66 50 66 L26 66 Q22 66 22 64 Z" fill="#292524" />
+          {/* 金黄提鲜标签 + 微笑表情 */}
+          <rect x="24" y="42" width="28" height="20" rx="3" fill="#fef3c7" stroke="#d97706" strokeWidth="1.8" />
+          <circle cx="33" cy="49" r="2.4" fill="#0f172a" />
+          <circle cx="44" cy="49" r="2.4" fill="#0f172a" />
+          <path d="M35 55 Q39 59 43 55" fill="none" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+          {/* 充能金色大闪电徽章（右上方） */}
+          <polygon points="62,15 53,31 61,31 56,46 72,26 63,26" fill="#facc15" stroke="#0f172a" strokeWidth="2.2" strokeLinejoin="round" />
+          <circle cx="67" cy="47" r="3" fill="#fde047" stroke="#0f172a" strokeWidth="1.6" />
+        </svg>
+      );
+
+    // 13. 冰镇半个西瓜（红将·全体冰冻/控场法核：红瓤翠皮半圆瓜 + 霜雪皇冠 + 冰沙弹幕）
+    case 'iced_watermelon':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 霜雪冰皇冠 */}
+          <path d="M26 24 L31 12 L39 20 L47 12 L52 24 Z" fill="#7dd3fc" stroke="#0f172a" strokeWidth="2.4" strokeLinejoin="round" />
+          {/* 脚丫 */}
+          <ellipse cx="29" cy="69" rx="5.5" ry="3.4" fill="#15803d" stroke="#0f172a" strokeWidth="2.2" />
+          <ellipse cx="48" cy="69" rx="5.5" ry="3.4" fill="#15803d" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 翠绿瓜皮外弧 */}
+          <path d="M12 38 C12 61 25 68 39 68 C53 68 65 61 65 38 Z" fill="#16a34a" stroke="#0f172a" strokeWidth="3.2" strokeLinejoin="round" />
+          {/* 浅白瓜皮内圈 */}
+          <path d="M16 39 C16 57 26 63 39 63 C52 63 61 57 61 39 Z" fill="#dcfce7" />
+          {/* 鲜红冰镇瓜瓤 + 冰霜高光 */}
+          <path d="M19 39 C19 54 27 59 39 59 C51 59 58 54 58 39 Z" fill="#f43f5e" stroke="#be123c" strokeWidth="1.5" />
+          <path d="M12 38 Q38 25 65 38 Z" fill="#fb7185" stroke="#0f172a" strokeWidth="2.8" strokeLinejoin="round" />
+          {/* 西瓜籽 */}
+          <ellipse cx="26" cy="44" rx="1.6" ry="2.6" fill="#0f172a" />
+          <ellipse cx="52" cy="45" rx="1.6" ry="2.6" fill="#0f172a" />
+          {/* 冰冷霸气表情（朝右） */}
+          <path d="M29 44 L36 46 M49 44 L42 46" stroke="#0f172a" strokeWidth="2.6" strokeLinecap="round" />
+          <circle cx="34" cy="49" r="3" fill="#e0f2fe" stroke="#0f172a" strokeWidth="1.5" />
+          <circle cx="46" cy="49" r="3" fill="#e0f2fe" stroke="#0f172a" strokeWidth="1.5" />
+          <circle cx="35" cy="49" r="1.4" fill="#0284c7" />
+          <circle cx="47" cy="49" r="1.4" fill="#0284c7" />
+          <path d="M36 55 Q40 53 45 55" fill="none" stroke="#0f172a" strokeWidth="2.2" strokeLinecap="round" />
+          {/* 右侧悬浮冰晶弹幕 */}
+          <polygon points="71,22 76,28 71,34 66,28" fill="#bae6fd" stroke="#0284c7" strokeWidth="1.8" />
+          <polygon points="71,43 75,48 71,53 67,48" fill="#e0f2fe" stroke="#0284c7" strokeWidth="1.6" />
+        </svg>
+      );
+
+    // 14. 独头老蒜王（橙将·重伤克奶/副坦：胖白紫纹独头蒜 + 霸气胡须 + 蒜瓣重锤）
+    case 'aged_garlic':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 战靴 */}
+          <ellipse cx="27" cy="69" rx="6" ry="3.5" fill="#6b21a8" stroke="#0f172a" strokeWidth="2.2" />
+          <ellipse cx="46" cy="69" rx="6" ry="3.5" fill="#6b21a8" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 蒜尖发髻 */}
+          <path d="M37 10 C35 18 22 25 18 42 C15 58 24 66 37 66 C50 66 58 58 56 42 C53 25 40 18 37 10 Z" fill="#f8fafc" stroke="#0f172a" strokeWidth="3.2" strokeLinejoin="round" />
+          {/* 淡紫蒜皮纹理 */}
+          <path d="M26 29 Q23 46 27 63 M47 29 Q51 46 47 63" fill="none" stroke="#c084fc" strokeWidth="2.2" opacity="0.6" />
+          {/* 霸气浓白眉与大胡子 */}
+          <path d="M23 39 L35 42 M51 39 L40 42" stroke="#0f172a" strokeWidth="3.2" strokeLinecap="round" />
+          <circle cx="30" cy="45" r="3" fill="#0f172a" />
+          <circle cx="44" cy="45" r="3" fill="#0f172a" />
+          <circle cx="31" cy="44" r="1" fill="#ffffff" />
+          <circle cx="45" cy="44" r="1" fill="#ffffff" />
+          <path d="M25 53 Q37 49 49 53 Q44 63 37 60 Q30 63 25 53 Z" fill="#e2e8f0" stroke="#0f172a" strokeWidth="2" />
+          {/* 右手翠绿蒜毒重锤 */}
+          <path d="M56 50 L66 35" stroke="#0f172a" strokeWidth="4.6" strokeLinecap="round" />
+          <path d="M56 50 L66 35" stroke="#92400e" strokeWidth="2.2" strokeLinecap="round" />
+          <rect x="59" y="19" width="16" height="13" rx="4" transform="rotate(24 67 25)" fill="#86efac" stroke="#0f172a" strokeWidth="2.5" />
+          <circle cx="71" cy="18" r="2.6" fill="#4ade80" opacity="0.85" />
+        </svg>
+      );
+
+    // 15. 铁皮午餐肉（红将·叠攻战神/持久核心：蓝黄铁皮方罐头 + 卷起铁盖 + 双刀肉片）
+    case 'canned_spam':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 战靴 */}
+          <rect x="20" y="62" width="12" height="8" rx="3.5" fill="#1e3a8a" stroke="#0f172a" strokeWidth="2.4" />
+          <rect x="44" y="62" width="12" height="8" rx="3.5" fill="#1e3a8a" stroke="#0f172a" strokeWidth="2.4" />
+          {/* 卷起掀开的金属拉环盖 + 露出的粉红肉砖头顶 */}
+          <rect x="17" y="17" width="42" height="10" rx="3" fill="#fb7185" stroke="#0f172a" strokeWidth="2.6" />
+          <path d="M16 18 Q24 8 36 12 L42 18" fill="#cbd5e1" stroke="#0f172a" strokeWidth="2.4" strokeLinejoin="round" />
+          {/* 经典蓝铁皮方罐体 */}
+          <rect x="15" y="25" width="46" height="40" rx="5" fill="#1d4ed8" stroke="#0f172a" strokeWidth="3.2" />
+          {/* 经典明黄战神腰带标签 */}
+          <rect x="18" y="34" width="40" height="22" rx="3" fill="#facc15" stroke="#0f172a" strokeWidth="2" />
+          {/* 热血战神粗眉大眼 */}
+          <path d="M24 38 L34 41 M52 38 L42 41" stroke="#0f172a" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="30" cy="44" r="3.4" fill="#ffffff" stroke="#0f172a" strokeWidth="1.5" />
+          <circle cx="46" cy="44" r="3.4" fill="#ffffff" stroke="#0f172a" strokeWidth="1.5" />
+          <circle cx="31.2" cy="44" r="1.6" fill="#0f172a" />
+          <circle cx="47.2" cy="44" r="1.6" fill="#0f172a" />
+          <path d="M32 52 Q38 56 46 51" fill="none" stroke="#991b1b" strokeWidth="2.6" strokeLinecap="round" />
+          {/* 右手亮银切片菜刀 */}
+          <path d="M59 49 L66 43" stroke="#0f172a" strokeWidth="4.6" strokeLinecap="round" />
+          <path d="M62 24 L76 28 L72 45 L61 42 Z" fill="#e2e8f0" stroke="#0f172a" strokeWidth="2.5" strokeLinejoin="round" />
+          <line x1="72" y1="29" x2="69" y2="41" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+
+    // 16. 剩半包辣条（紫将·高速连击/暴击辅：火红撕口零食袋 + 窜出油亮辣条 + 嚣张墨镜）
+    case 'half_latiao':
+      return (
+        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+          {/* 疾驰跑鞋 */}
+          <ellipse cx="27" cy="69" rx="6" ry="3.5" fill="#facc15" stroke="#0f172a" strokeWidth="2.2" />
+          <ellipse cx="49" cy="69" rx="6" ry="3.5" fill="#facc15" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 袋口窜出的几根油亮麻辣辣条 */}
+          <rect x="24" y="9" width="7" height="20" rx="3" transform="rotate(-14 27 19)" fill="#ea580c" stroke="#0f172a" strokeWidth="2.2" />
+          <rect x="35" y="7" width="7" height="22" rx="3" fill="#dc2626" stroke="#0f172a" strokeWidth="2.2" />
+          <rect x="46" y="10" width="7" height="20" rx="3" transform="rotate(14 49 20)" fill="#f97316" stroke="#0f172a" strokeWidth="2.2" />
+          {/* 撕开锯齿口火红包装袋 */}
+          <path d="M16 26 L24 22 L31 27 L39 22 L47 27 L55 22 L60 27 L57 65 L19 65 Z" fill="#ef4444" stroke="#0f172a" strokeWidth="3.2" strokeLinejoin="round" />
+          {/* 亮黄包装条纹 */}
+          <rect x="20" y="51" width="36" height="10" rx="2" fill="#facc15" stroke="#0f172a" strokeWidth="1.8" />
+          <text x="38" y="58.5" fontSize="6.8" fill="#b91c1c" textAnchor="middle" fontWeight="900">大辣条</text>
+          {/* 嚣张尖角黑墨镜 */}
+          <polygon points="21,34 37,36 35,44 23,43" fill="#0f172a" />
+          <polygon points="40,36 57,34 55,43 42,44" fill="#0f172a" />
+          <line x1="36" y1="37" x2="41" y2="37" stroke="#0f172a" strokeWidth="2.4" />
+          <line x1="25" y1="37" x2="31" y2="38" stroke="#fef08a" strokeWidth="1.6" strokeLinecap="round" />
+          <line x1="44" y1="38" x2="51" y2="37" stroke="#fef08a" strokeWidth="1.6" strokeLinecap="round" />
+          {/* 狂奔速度线 */}
+          <path d="M63 34 L73 34 M65 42 L75 42 M63 50 L71 50" stroke="#fb923c" strokeWidth="2.6" strokeLinecap="round" />
+        </svg>
+      );
+
     default:
       return null;
   }
