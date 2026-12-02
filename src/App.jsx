@@ -54,71 +54,31 @@ export default function App() {
   const [importText, setImportText] = useState('');
   const [toastMsg, setToastMsg] = useState('');
 
-  // 战斗引擎实例（纯 JS）与战斗模式
+  // 战斗引擎实例（纯 JS）与战场 VFX 句柄
   const engineRef = useRef(null);
   if (!engineRef.current) {
     engineRef.current = new BattleEngine(initialLoad.data.stage);
   }
+  const battleArenaRef = useRef(null);
   const [battleMode, setBattleMode] = useState('main');
 
-  // 战斗渲染快照
-  const [battleUI, setBattleUI] = useState(() => ({
-    ...engineRef.current.getSnapshot(),
-    enemyHit: false,
-    eggBounce: false,
-    screenShake: false,
-  }));
-
-  const [floaters, setFloaters] = useState([]);
-  const floaterIdRef = useRef(0);
+  // 战斗渲染快照（仅包含低频 100ms 状态，不含高频粒子/飘字）
+  const [battleUI, setBattleUI] = useState(() => engineRef.current.getSnapshot());
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg((prev) => (prev === msg ? '' : prev)), 2200);
   }, []);
 
-  const addFloater = useCallback((text, type = 'normal') => {
-    const id = ++floaterIdRef.current;
-    const x = 50 + (Math.random() * 38 - 19);
-    const y = type === 'ult' ? 18 : 32 + (Math.random() * 14 - 7);
-    setFloaters((prev) => [...prev.slice(-14), { id, text, type, x, y }]);
-    setTimeout(() => {
-      setFloaters((prev) => prev.filter((f) => f.id !== id));
-    }, type === 'ult' ? 1100 : 750);
-  }, []);
-
-  const triggerShake = useCallback(() => {
-    setBattleUI((prev) => ({ ...prev, screenShake: true }));
-    setTimeout(() => setBattleUI((prev) => ({ ...prev, screenShake: false })), 140);
-  }, []);
-
   const syncBattleSnapshot = useCallback((snapshot = engineRef.current.getSnapshot()) => {
-    setBattleUI((prev) => ({
-      ...prev,
-      enemyHp: snapshot.enemyHp,
-      enemyMaxHp: snapshot.enemyMaxHp,
-      timer: snapshot.timer,
-      dailyDamage: snapshot.dailyDamage,
-      microwaveEnergy: snapshot.microwaveEnergy,
-      microwaveActive: snapshot.microwaveActive,
-      heroStates: snapshot.heroStates,
-      debuffs: snapshot.debuffs,
-      teamDeadBuff: snapshot.teamDeadBuff,
-      lungingHero: snapshot.lungingHero,
-    }));
+    setBattleUI(snapshot);
   }, []);
 
-  // 引擎事件分发器（桥接纯逻辑事件与音效/动效/弹窗）
+  // 引擎事件分发器（桥接纯逻辑事件与音效 / Canvas VFX / 打击感 / 弹窗）
   const handleEngineEvent = useCallback((event) => {
     switch (event.type) {
       case 'sfx':
         if (typeof SFX[event.sound] === 'function') SFX[event.sound]();
-        break;
-      case 'floater':
-        addFloater(event.text, event.floaterType);
-        break;
-      case 'shake':
-        triggerShake();
         break;
       case 'toast':
         showToast(event.message);
@@ -129,10 +89,19 @@ export default function App() {
       case 'modeChange':
         setBattleMode(event.mode);
         break;
+      case 'vfx':
+      case 'floater':
+      case 'shake':
+      case 'enemyHit':
+      case 'heroLunge':
+      case 'eggBounce':
+      case 'hitStop':
+        battleArenaRef.current?.handleVfxEvent(event);
+        break;
       default:
         break;
     }
-  }, [addFloater, triggerShake, showToast]);
+  }, [showToast]);
 
   const engineHooks = useMemo(() => ({
     onSaveUpdate: (updater) => {
@@ -147,6 +116,7 @@ export default function App() {
 
   // 切换战斗模式
   const startBattleMode = useCallback((mode, customStageOrFloor = null) => {
+    battleArenaRef.current?.clearVfx();
     const snap = engineRef.current.startBattleMode(mode, saveRef.current, customStageOrFloor, handleEngineEvent);
     syncBattleSnapshot(snap);
   }, [handleEngineEvent, syncBattleSnapshot]);
@@ -218,20 +188,9 @@ export default function App() {
   }, [showToast, syncBattleSnapshot]);
 
   // 战场交互动作
-  const handleStageTap = () => {
-    const snap = engineRef.current.tapStage(saveRef.current, engineHooks);
-    setBattleUI((prev) => ({
-      ...prev,
-      enemyHp: snap.enemyHp,
-      enemyMaxHp: snap.enemyMaxHp,
-      dailyDamage: snap.dailyDamage,
-      microwaveEnergy: snap.microwaveEnergy,
-      enemyHit: true,
-      eggBounce: true,
-    }));
-    setTimeout(() => {
-      setBattleUI((prev) => ({ ...prev, enemyHit: false, eggBounce: false }));
-    }, 105);
+  const handleStageTap = (clickPos) => {
+    const snap = engineRef.current.tapStage(saveRef.current, engineHooks, clickPos);
+    syncBattleSnapshot(snap);
   };
 
   const activateMicrowave = () => {
@@ -337,28 +296,6 @@ export default function App() {
       {/* 9:16 移动端竖屏主容器 */}
       <div className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[880px] sm:max-w-[430px] bg-slate-900 sm:rounded-[32px] sm:border-4 sm:border-sky-900/80 shadow-2xl flex flex-col overflow-hidden">
 
-        <style>{`
-          @keyframes floatUp {
-            0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
-            25% { opacity: 1; transform: translate(-50%, -18px) scale(1.15); }
-            100% { opacity: 0; transform: translate(-50%, -48px) scale(0.95); }
-          }
-          @keyframes hitShake {
-            0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-7px) rotate(-4deg); }
-            75% { transform: translateX(7px) rotate(4deg); }
-          }
-          @keyframes arenaShake {
-            0%, 100% { transform: translate(0, 0); }
-            33% { transform: translate(-3px, 2px); }
-            66% { transform: translate(3px, -2px); }
-          }
-          .animate-float { animation: floatUp 0.75s ease-out forwards; }
-          .animate-float-ult { animation: floatUp 1.1s ease-out forwards; }
-          .animate-hit { animation: hitShake 0.11s ease-in-out; filter: brightness(2); }
-          .animate-arena-shake { animation: arenaShake 0.14s ease-in-out; }
-        `}</style>
-
         {/* ================= 1. 顶部 HUD ================= */}
         <header className="px-3 pt-2.5 pb-2 bg-slate-950/95 border-b border-sky-900/50 flex items-center justify-between gap-2 shrink-0 z-20">
           <div className="flex flex-col min-w-0">
@@ -398,12 +335,12 @@ export default function App() {
 
         {/* ================= 2. 上半屏：核心挂机战场 (~39%) ================= */}
         <BattleArena
+          ref={battleArenaRef}
           battleMode={battleMode}
           stageInfo={stageInfo}
           save={save}
           battleUI={battleUI}
           platterBonus={platterBonus}
-          floaters={floaters}
           onStageTap={handleStageTap}
           onReturnMain={() => startBattleMode('main')}
           onRetryBoss={handleRetryBoss}

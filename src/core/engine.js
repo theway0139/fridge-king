@@ -244,12 +244,13 @@ export class BattleEngine {
       eng.microwaveEnergy = Math.min(100, eng.microwaveEnergy + (isClick ? 3.0 : 1.1));
     }
 
+    hooks.onEvent({ type: 'enemyHit', isCrit, isClick });
     hooks.onEvent({
       type: 'floater',
       text: (isCrit ? '暴击 ' : '') + formatNum(dmg),
       floaterType: isCrit ? 'crit' : 'normal',
     });
-    if (isCrit) hooks.onEvent({ type: 'shake' });
+    if (isCrit) hooks.onEvent({ type: 'shake', heavy: false });
 
     if (isClick) {
       hooks.onEvent({ type: 'sfx', sound: isCrit ? 'crit' : 'tap' });
@@ -262,7 +263,9 @@ export class BattleEngine {
   }
 
   // 点击战场砸蛋
-  tapStage(save, hooks) {
+  tapStage(save, hooks, clickPos = null) {
+    hooks.onEvent({ type: 'eggBounce' });
+    hooks.onEvent({ type: 'vfx', vfxType: 'egg_tap', clickPos });
     const eggAtk = FORMULAS.getEggAtk(save.eggLevel, save.eggBreakthrough);
     this.applyDamage(save, eggAtk, true, 0.15, 1.65, hooks);
     return this.getSnapshot();
@@ -275,7 +278,7 @@ export class BattleEngine {
     eng.microwaveEnergy = 0;
     eng.microwaveActive = 10;
     hooks.onEvent({ type: 'sfx', sound: 'microwaveDing' });
-    hooks.onEvent({ type: 'shake' });
+    hooks.onEvent({ type: 'shake', heavy: true });
     hooks.onEvent({ type: 'floater', text: '叮！微波炉高火暴走 10s', floaterType: 'ult' });
     return true;
   }
@@ -361,6 +364,7 @@ export class BattleEngine {
           // 冻成砖的僵尸肉：<30% 触发彻底解冻狂暴
           if (targetId === 'zombie_meat' && !st.berserked && st.hp > 0 && st.hp / st.maxHp < 0.3) {
             st.berserked = true;
+            hooks.onEvent({ type: 'vfx', vfxType: 'zombie_berserk', heroId: 'zombie_meat' });
             hooks.onEvent({ type: 'floater', text: '🥩 僵尸肉彻底解冻！攻+100%', floaterType: 'ult' });
             hooks.onEvent({ type: 'sfx', sound: 'ult' });
           }
@@ -370,9 +374,13 @@ export class BattleEngine {
             st.alive = false;
             if (targetId === 'half_onion') {
               eng.debuffs.stun = 2.5;
+              hooks.onEvent({ type: 'vfx', vfxType: 'onion_death', heroId: 'half_onion' });
+              hooks.onEvent({ type: 'shake', heavy: true });
               hooks.onEvent({ type: 'floater', text: '🧅 洋葱阵亡爆催泪弹！眩晕', floaterType: 'ult' });
             } else if (targetId === 'withered_scallion') {
               eng.scallionBuff = true;
+              const survivors = save.team.filter((id) => id !== 'withered_scallion' && eng.heroStates[id]?.alive);
+              hooks.onEvent({ type: 'vfx', vfxType: 'scallion_sacrifice', heroId: 'withered_scallion', targetHeroIds: survivors });
               hooks.onEvent({ type: 'floater', text: '🥬 葱花提鲜！全队+25%速/20%减伤', floaterType: 'ult' });
             }
           }
@@ -402,7 +410,9 @@ export class BattleEngine {
       if (st.atb >= 100 && (mode === 'dailyBoss' || eng.enemyHp > 0)) {
         st.atb -= 100;
         lunged = heroId;
+        hooks.onEvent({ type: 'heroLunge', heroId });
         const effAtk = st.berserked ? stats.atk * 2.0 : stats.atk;
+        const isRed = cfg.rarity === 'red';
 
         // 摇晃过的冰可乐：3层气压触发开盖喷射
         if (heroId === 'shaken_cola') {
@@ -411,7 +421,9 @@ export class BattleEngine {
             st.colaStacks = 0;
             st.energy = 0;
             hooks.onEvent({ type: 'sfx', sound: 'ult' });
-            hooks.onEvent({ type: 'shake' });
+            hooks.onEvent({ type: 'vfx', vfxType: 'cola_ult', heroId: 'shaken_cola' });
+            hooks.onEvent({ type: 'hitStop', durationMs: 50 });
+            hooks.onEvent({ type: 'shake', heavy: true });
             hooks.onEvent({ type: 'floater', text: '🥤【开盖喷射】420%爆发!', floaterType: 'ult' });
             this.applyDamage(save, effAtk * 4.2, false, stats.crit, 1.9, hooks);
             return;
@@ -421,26 +433,35 @@ export class BattleEngine {
         if (st.energy >= 100) {
           st.energy = 0;
           hooks.onEvent({ type: 'sfx', sound: 'ult' });
-          hooks.onEvent({ type: 'shake' });
+          hooks.onEvent({ type: 'shake', heavy: isRed });
           hooks.onEvent({ type: 'floater', text: `【${cfg.ultName}】`, floaterType: 'ult' });
 
           if (heroId === 'zombie_meat') {
+            hooks.onEvent({
+              type: 'vfx',
+              vfxType: st.berserked ? 'zombie_berserk_slash' : 'zombie_slash',
+              heroId: 'zombie_meat',
+              heavy: true,
+            });
             const dealt = this.applyDamage(save, effAtk * 3.4, false, stats.crit, 1.8, hooks);
             if (st.berserked) {
               const heal = Math.floor(dealt * 0.5);
               st.hp = Math.min(st.maxHp, st.hp + heal);
-              hooks.onEvent({ type: 'floater', text: `+${formatNum(heal)}`, floaterType: 'heal' });
+              hooks.onEvent({ type: 'floater', text: `+${formatNum(heal)}`, floaterType: 'heal', heroId: 'zombie_meat' });
             }
           } else if (heroId === 'laoganma') {
             eng.debuffs.burn = 6;
             eng.burnDmg = Math.floor(effAtk * 0.9);
+            hooks.onEvent({ type: 'vfx', vfxType: 'laoganma_ult', heroId: 'laoganma' });
             this.applyDamage(save, effAtk * 2.2, false, stats.crit, 1.65, hooks);
           } else if (heroId === 'half_onion') {
             eng.debuffs.stun = 2.2;
+            hooks.onEvent({ type: 'vfx', vfxType: 'onion_ult', heroId: 'half_onion' });
             this.applyDamage(save, effAtk * 2.0, false, stats.crit, 1.65, hooks);
           } else if (heroId === 'sprouted_potato') {
             eng.debuffs.poison = 6;
             eng.poisonCap = effAtk * 15;
+            hooks.onEvent({ type: 'vfx', vfxType: 'potato_poison', heroId: 'sprouted_potato', heavy: true });
             this.applyDamage(save, effAtk * 1.8, false, stats.crit, 1.65, hooks);
           } else if (heroId === 'expired_yogurt') {
             eng.debuffs.defDown = 6;
@@ -455,13 +476,38 @@ export class BattleEngine {
               const healAmt = Math.floor(tState.maxHp * 0.28);
               tState.hp = Math.min(tState.maxHp, tState.hp + healAmt);
             });
+            hooks.onEvent({ type: 'vfx', vfxType: 'yogurt_ult', heroId: 'expired_yogurt', targetHeroIds: targets });
             hooks.onEvent({ type: 'floater', text: '🥛 益生菌回血!', floaterType: 'heal' });
           } else {
+            hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId, heavy: true });
             this.applyDamage(save, effAtk * 1.6, false, stats.crit, 1.65, hooks);
           }
         } else {
           // 普攻
           st.energy = Math.min(100, st.energy + 34);
+          if (heroId === 'zombie_meat') {
+            hooks.onEvent({
+              type: 'vfx',
+              vfxType: st.berserked ? 'zombie_berserk_slash' : 'zombie_slash',
+              heroId: 'zombie_meat',
+            });
+          } else if (heroId === 'sprouted_potato') {
+            hooks.onEvent({ type: 'vfx', vfxType: 'potato_poison', heroId: 'sprouted_potato' });
+          } else if (heroId === 'shaken_cola') {
+            hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'shaken_cola', color: '#f59e0b' });
+            hooks.onEvent({ type: 'vfx', vfxType: 'cola_bubble', heroId: 'shaken_cola' });
+          } else if (heroId === 'laoganma') {
+            hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'laoganma', color: '#f87171' });
+          } else if (heroId === 'half_onion') {
+            hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'half_onion', color: '#c084fc' });
+          } else if (heroId === 'expired_yogurt') {
+            hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'expired_yogurt', color: '#38bdf8' });
+          } else if (heroId === 'withered_scallion') {
+            hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId: 'withered_scallion', color: '#4ade80' });
+          } else {
+            hooks.onEvent({ type: 'vfx', vfxType: 'normal_slash', heroId });
+          }
+
           const dealt = this.applyDamage(save, effAtk, false, stats.crit, 1.65, hooks);
           if (heroId === 'zombie_meat' && st.berserked) {
             st.hp = Math.min(st.maxHp, st.hp + Math.floor(dealt * 0.5));
