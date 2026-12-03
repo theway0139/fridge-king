@@ -43,26 +43,26 @@ const HERO_BY_ID = Object.fromEntries(HEROES.map((h) => [h.id, h]));
 
 const RARITY_CARD_THEME = {
   red: {
-    cardBg: 'bg-gradient-to-r from-[#2c1524] via-[#1b243b] to-[#162238]',
-    portraitBg: 'bg-gradient-to-b from-rose-950/90 to-[#0c1426]',
+    cardBg: 'bg-gradient-to-r from-[var(--fk-tint-red)] via-[var(--fk-surface-3)] to-[var(--fk-surface)]',
+    portraitBg: 'bg-gradient-to-b from-rose-950/90 to-[var(--fk-frame)]',
     stripe: 'bg-gradient-to-r from-rose-500 via-red-500 to-amber-400',
-    spotlightBg: 'from-rose-950 via-[#2a1426] to-[#101b30]',
+    spotlightBg: 'from-rose-950 via-[var(--fk-tint-red)] to-[var(--fk-surface)]',
     rayColor: 'rgba(244, 63, 94, 0.24)',
     frameBorder: 'border-rose-400',
   },
   orange: {
-    cardBg: 'bg-gradient-to-r from-[#2c2112] via-[#1b253c] to-[#162238]',
-    portraitBg: 'bg-gradient-to-b from-amber-950/90 to-[#0c1426]',
+    cardBg: 'bg-gradient-to-r from-[var(--fk-tint-amber)] via-[var(--fk-surface-3)] to-[var(--fk-surface)]',
+    portraitBg: 'bg-gradient-to-b from-amber-950/90 to-[var(--fk-frame)]',
     stripe: 'bg-gradient-to-r from-amber-400 via-orange-400 to-yellow-300',
-    spotlightBg: 'from-amber-950 via-[#2b1f12] to-[#101b30]',
+    spotlightBg: 'from-amber-950 via-[var(--fk-tint-amber)] to-[var(--fk-surface)]',
     rayColor: 'rgba(251, 191, 36, 0.24)',
     frameBorder: 'border-amber-400',
   },
   purple: {
-    cardBg: 'bg-gradient-to-r from-[#231736] via-[#1a243b] to-[#162238]',
-    portraitBg: 'bg-gradient-to-b from-purple-950/90 to-[#0c1426]',
+    cardBg: 'bg-gradient-to-r from-[var(--fk-tint-purple)] via-[var(--fk-surface-2)] to-[var(--fk-surface)]',
+    portraitBg: 'bg-gradient-to-b from-purple-950/90 to-[var(--fk-frame)]',
     stripe: 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-sky-400',
-    spotlightBg: 'from-purple-950 via-[#221636] to-[#101b30]',
+    spotlightBg: 'from-purple-950 via-[var(--fk-tint-purple)] to-[var(--fk-surface)]',
     rayColor: 'rgba(192, 132, 252, 0.24)',
     frameBorder: 'border-purple-400',
   },
@@ -165,19 +165,19 @@ export default function HeroesTab({
   return (
     <>
       {/* 1. 冰箱图鉴收集 + 羁绊全局加成条 */}
-      <div className="rounded-2xl comic-card-sm bg-[#162540] overflow-hidden">
+      <div className="rounded-2xl comic-card-sm bg-[var(--fk-surface-3)] overflow-hidden">
         <div className="px-3 py-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-black text-sky-100 min-w-0 tabular-nums">
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-black text-sky-100 min-w-0 tabular-nums">
             <BookOpen className="w-4 h-4 text-amber-300 shrink-0" />
             <span className="truncate">食材图鉴 {colInfo.unlockedCount}/{colInfo.totalCount}</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-400/60 text-amber-200 font-black shrink-0">
+            <span className="text-[0.625rem] px-1.5 py-0.5 rounded-md bg-amber-400/20 border border-amber-400/60 text-amber-200 font-black shrink-0">
               全队 +{Math.round(colInfo.bonus * 100)}%
             </span>
           </div>
           <button
             type="button"
             onClick={() => setShowBonds((p) => !p)}
-            className={`shrink-0 text-[10px] font-black px-2.5 py-1 rounded-xl flex items-center gap-1 whitespace-nowrap ${
+            className={`shrink-0 text-[0.625rem] font-black px-2.5 py-1 rounded-xl flex items-center gap-1 whitespace-nowrap ${
               activeBond.activeCount > 0 ? 'comic-btn comic-btn-gold' : 'comic-btn comic-btn-slate'
             }`}
           >
@@ -189,8 +189,8 @@ export default function HeroesTab({
 
         {/* 可展开：8 组冰箱羁绊图鉴 */}
         {showBonds && (
-          <div className="px-2.5 pb-2.5 pt-2 border-t-2 border-[#080d18] space-y-1.5 bg-[#0e192f]">
-            <div className="text-[9.5px] text-slate-300 font-bold">
+          <div className="px-2.5 pb-2.5 pt-2 border-t-2 border-[#080d18] space-y-1.5 bg-[var(--fk-surface-2)]">
+            <div className="text-[0.59375rem] text-slate-300 font-bold">
               收集对应食材即永久全局生效，随全员最低星级升阶 (1★ / 3★ / 6★)
             </div>
             <div className="grid grid-cols-1 gap-1.5">
@@ -200,16 +200,16 @@ export default function HeroesTab({
                   <div
                     key={bond.id}
                     className={`p-2 rounded-xl comic-card-sm space-y-1 ${
-                      isActive ? 'bg-[#241f18]' : 'bg-[#121e33] opacity-80'
+                      isActive ? 'bg-[var(--fk-tint-amber)]' : 'bg-[var(--fk-surface)] opacity-80'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="text-xs">{bond.icon}</span>
-                        <span className={`text-[11px] font-black truncate ${isActive ? 'text-amber-200' : 'text-slate-300'}`}>
+                        <span className={`text-[0.6875rem] font-black truncate ${isActive ? 'text-amber-200' : 'text-slate-300'}`}>
                           {bond.name}
                         </span>
-                        <span className={`text-[9px] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black shrink-0 tabular-nums ${
+                        <span className={`text-[0.5625rem] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black shrink-0 tabular-nums ${
                           bond.level >= 3
                             ? 'bg-rose-500 text-white'
                             : bond.level === 2
@@ -221,7 +221,7 @@ export default function HeroesTab({
                           {isActive ? `Lv.${bond.level}` : `${bond.unlockedNum}/${bond.totalNum}`}
                         </span>
                       </div>
-                      <span className={`text-[9.5px] font-black shrink-0 ${isActive ? 'text-emerald-300' : 'text-slate-400'}`}>
+                      <span className={`text-[0.59375rem] font-black shrink-0 ${isActive ? 'text-emerald-300' : 'text-slate-400'}`}>
                         {bond.desc}
                       </span>
                     </div>
@@ -234,7 +234,7 @@ export default function HeroesTab({
                           return (
                             <span
                               key={hid}
-                              className={`text-[9px] px-1.5 py-[1px] rounded-md border font-black ${
+                              className={`text-[0.5625rem] px-1.5 py-[1px] rounded-md border font-black ${
                                 un
                                   ? 'bg-emerald-950 border-emerald-500/70 text-emerald-200'
                                   : 'bg-slate-950 border-slate-700 text-slate-500'
@@ -246,7 +246,7 @@ export default function HeroesTab({
                         })}
                       </div>
                       {isActive && bond.nextStarLevel && (
-                        <span className="text-[9px] text-sky-300 font-black tabular-nums">
+                        <span className="text-[0.5625rem] text-sky-300 font-black tabular-nums">
                           全员≥{bond.nextStarLevel.minStars}★ → Lv.{bond.nextStarLevel.level}
                         </span>
                       )}
@@ -261,21 +261,21 @@ export default function HeroesTab({
 
       {/* 2. 顶部布阵栏 + 升级挡位 */}
       <div className="flex items-center justify-between gap-2">
-        <div className="comic-inset px-2.5 py-1 rounded-xl text-[11px] font-black text-sky-200 tabular-nums">
+        <div className="comic-inset px-2.5 py-1 rounded-xl text-[0.6875rem] font-black text-sky-200 tabular-nums">
           已上阵 <span className="text-amber-300">{deployedCount}</span> / 5
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenFormation}
-            className="px-2.5 py-1.5 rounded-xl comic-btn comic-btn-slate text-sky-200 text-[11px] font-black flex items-center gap-1 whitespace-nowrap"
+            className="px-2.5 py-1.5 rounded-xl comic-btn comic-btn-slate text-sky-200 text-[0.6875rem] font-black flex items-center gap-1 whitespace-nowrap"
           >
             <LayoutGrid className="w-3.5 h-3.5" /> 2-3 布阵
           </button>
           <button
             type="button"
             onClick={onAutoBestTeam}
-            className="px-2.5 py-1.5 rounded-xl comic-btn comic-btn-sky text-[11px] font-black flex items-center gap-1 whitespace-nowrap"
+            className="px-2.5 py-1.5 rounded-xl comic-btn comic-btn-sky text-[0.6875rem] font-black flex items-center gap-1 whitespace-nowrap"
           >
             <Sparkles className="w-3.5 h-3.5" /> 一键最优
           </button>
@@ -283,17 +283,17 @@ export default function HeroesTab({
       </div>
 
       <div className="flex items-center justify-between gap-1.5 comic-inset p-1 rounded-xl">
-        <span className="text-[10px] font-black text-slate-300 pl-2 shrink-0">升级挡位</span>
+        <span className="text-[0.625rem] font-black text-slate-300 pl-2 shrink-0">升级挡位</span>
         <div className="flex items-center gap-1">
           {UPGRADE_MODES.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => setUpgradeMode(m.id)}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-lg text-[0.625rem] font-black whitespace-nowrap ${
                 upgradeMode === m.id
                   ? 'comic-btn comic-btn-gold'
-                  : 'bg-[#172642] border border-[#080d18] text-slate-300 hover:text-white'
+                  : 'bg-[var(--fk-surface-3)] border border-[#080d18] text-slate-300 hover:text-slate-50'
               }`}
             >
               {m.label}
@@ -303,24 +303,24 @@ export default function HeroesTab({
       </div>
 
       {/* 3. 主角「临期鸡蛋」专属金卡 */}
-      <div className="rounded-2xl comic-card bg-gradient-to-r from-[#2e2212] via-[#1c263f] to-[#162238] overflow-hidden">
+      <div className="rounded-2xl comic-card bg-gradient-to-r from-[var(--fk-tint-amber)] via-[var(--fk-surface-3)] to-[var(--fk-surface)] overflow-hidden">
         <div className="h-1 bg-gradient-to-r from-amber-300 via-yellow-400 to-orange-500" />
         <div className="p-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-[#0d1629] border-2 border-amber-400 shadow-[0_2px_0_#080d18] flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[var(--fk-surface-2)] border-2 border-amber-400 shadow-[0_2px_0_#080d18] flex items-center justify-center shrink-0">
               <HeroAvatar id="egg" size={40} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="font-black text-xs text-amber-200 comic-text-stroke truncate">临期鸡蛋</span>
-                <span className="text-[9.5px] bg-amber-400 text-[#080d18] border border-[#080d18] px-1.5 py-[1px] rounded-md font-black shrink-0 tabular-nums">
+                <span className="text-[0.59375rem] bg-amber-400 text-[#080d18] border border-[#080d18] px-1.5 py-[1px] rounded-md font-black shrink-0 tabular-nums">
                   主角 Lv.{save.eggLevel}
                 </span>
               </div>
-              <div className="text-[10px] text-slate-200 font-bold mt-1 truncate tabular-nums">
+              <div className="text-[0.625rem] text-slate-200 font-bold mt-1 truncate tabular-nums">
                 砸蛋伤害 <span className="text-amber-300 font-black">{formatNum(eggTap.total)}</span>
                 {eggTap.inherited > 0 && (
-                  <span className="text-sky-300 ml-1 text-[9.5px]">(含主C +{formatNum(eggTap.inherited)})</span>
+                  <span className="text-sky-300 ml-1 text-[0.59375rem]">(含主C +{formatNum(eggTap.inherited)})</span>
                 )}
               </div>
             </div>
@@ -328,7 +328,7 @@ export default function HeroesTab({
           <button
             type="button"
             onClick={() => onUpgradeEgg(upgradeMode)}
-            className={`shrink-0 min-w-[74px] px-2.5 py-1.5 rounded-xl text-[11px] font-black flex flex-col items-center justify-center leading-tight whitespace-nowrap ${
+            className={`shrink-0 min-w-[4.625rem] px-2.5 py-1.5 rounded-xl text-[0.6875rem] font-black flex flex-col items-center justify-center leading-tight whitespace-nowrap ${
               eggPreview.needBt
                 ? (eggPreview.affordable ? 'comic-btn comic-btn-emerald' : 'comic-btn comic-btn-slate opacity-65')
                 : (eggPreview.affordable ? 'comic-btn comic-btn-gold' : 'comic-btn comic-btn-slate opacity-65')
@@ -341,7 +341,7 @@ export default function HeroesTab({
                 ? `升级 +${eggPreview.steps}`
                 : `升级 ${modeLabel}`}
             </span>
-            <span className="text-[9.5px] flex items-center gap-0.5 mt-0.5 tabular-nums">
+            <span className="text-[0.59375rem] flex items-center gap-0.5 mt-0.5 tabular-nums">
               {eggPreview.needBt ? (
                 <>
                   <WrapIcon size={11} />
@@ -367,7 +367,7 @@ export default function HeroesTab({
               key={f.id}
               type="button"
               onClick={() => setFactionFilter(f.id)}
-              className={`shrink-0 px-3 py-1 rounded-xl text-[10.5px] font-black whitespace-nowrap ${
+              className={`shrink-0 px-3 py-1 rounded-xl text-[0.65625rem] font-black whitespace-nowrap ${
                 active ? 'comic-btn comic-btn-sky' : 'comic-btn comic-btn-slate text-slate-300'
               }`}
             >
@@ -434,7 +434,7 @@ export default function HeroesTab({
                       <HeroAvatar id={cfg.id} size={46} className={h.unlocked ? 'group-hover:scale-105 transition' : 'grayscale opacity-50'} />
                       {!h.unlocked && <Lock className="w-4 h-4 text-slate-200 absolute drop-shadow" />}
                       {slotDef && (
-                        <span className={`absolute -top-1.5 -left-1.5 text-[8.5px] font-black px-1.5 py-[1px] rounded-md border border-[#080d18] shadow-[0_1.5px_0_#080d18] ${
+                        <span className={`absolute -top-1.5 -left-1.5 text-[0.53125rem] font-black px-1.5 py-[1px] rounded-md border border-[#080d18] shadow-[0_1.5px_0_#080d18] ${
                           slotDef.row === 'front' ? 'bg-amber-400 text-[#080d18]' : 'bg-sky-500 text-white'
                         }`}>
                           {slotDef.shortLabel}
@@ -447,42 +447,42 @@ export default function HeroesTab({
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1 flex-wrap">
-                        <span className={`text-[9px] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black ${rStyle.badge}`}>
+                        <span className={`text-[0.5625rem] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black ${rStyle.badge}`}>
                           {rStyle.label}
                         </span>
                         <button
                           type="button"
                           onClick={() => openHeroSpotlight(cfg.id)}
-                          className="font-black text-[13px] text-white comic-text-stroke truncate hover:text-amber-200 text-left"
+                          className="font-black text-[0.8125rem] text-white comic-text-stroke truncate hover:text-amber-200 text-left"
                         >
                           {cfg.name}
                         </button>
                         {h.unlocked && (
-                          <span className="text-[10.5px] text-amber-300 font-black tabular-nums shrink-0">
+                          <span className="text-[0.65625rem] text-amber-300 font-black tabular-nums shrink-0">
                             Lv.{h.level}
                           </span>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1 mt-1 text-[9.5px] flex-wrap">
+                      <div className="flex items-center gap-1 mt-1 text-[0.59375rem] flex-wrap">
                         <span className={`px-1.5 py-[1px] rounded-md border font-black ${fStyle.bg} ${fStyle.color}`}>
                           {fStyle.name}
                         </span>
                         <span className="text-slate-300 font-bold">{cfg.role}</span>
                         {h.unlocked && starTier && (
-                          <span className={`px-1.5 py-[1px] rounded-md border text-[9px] font-black inline-flex items-center ${starTier.badgeClass}`}>
+                          <span className={`px-1.5 py-[1px] rounded-md border text-[0.5625rem] font-black inline-flex items-center ${starTier.badgeClass}`}>
                             {starTier.shortBadge}
                           </span>
                         )}
                       </div>
 
                       {stats ? (
-                        <div className="flex items-center gap-2.5 mt-1 text-[10px] font-black tabular-nums">
+                        <div className="flex items-center gap-2.5 mt-1 text-[0.625rem] font-black tabular-nums">
                           <span className="text-rose-300">攻 {formatNum(stats.atk)}</span>
                           <span className="text-emerald-300">血 {formatNum(stats.hp)}</span>
                         </div>
                       ) : (
-                        <div className="mt-1 text-[10px] text-slate-300 truncate font-bold">
+                        <div className="mt-1 text-[0.625rem] text-slate-300 truncate font-bold">
                           <span className={rStyle.text}>【{cfg.ultName}】</span>
                         </div>
                       )}
@@ -496,7 +496,7 @@ export default function HeroesTab({
                         <button
                           type="button"
                           onClick={() => onToggleDeploy(cfg.id)}
-                          className={`px-2.5 py-2 rounded-xl text-[11px] font-black whitespace-nowrap ${
+                          className={`px-2.5 py-2 rounded-xl text-[0.6875rem] font-black whitespace-nowrap ${
                             inTeam ? 'comic-btn comic-btn-sky' : 'comic-btn comic-btn-slate'
                           }`}
                         >
@@ -505,7 +505,7 @@ export default function HeroesTab({
                         <button
                           type="button"
                           onClick={() => onUpgradeHero(cfg.id, upgradeMode)}
-                          className={`min-w-[66px] px-2 py-1.5 rounded-xl text-[11px] font-black flex flex-col items-center justify-center leading-tight whitespace-nowrap ${
+                          className={`min-w-[4.125rem] px-2 py-1.5 rounded-xl text-[0.6875rem] font-black flex flex-col items-center justify-center leading-tight whitespace-nowrap ${
                             heroPreview.needBt
                               ? (heroPreview.affordable ? 'comic-btn comic-btn-emerald' : 'comic-btn comic-btn-slate opacity-65')
                               : (heroPreview.affordable ? 'comic-btn comic-btn-gold' : 'comic-btn comic-btn-slate opacity-65')
@@ -518,7 +518,7 @@ export default function HeroesTab({
                               ? `+${heroPreview.steps}`
                               : modeLabel}
                           </span>
-                          <span className="text-[9.5px] flex items-center gap-0.5 mt-0.5 tabular-nums">
+                          <span className="text-[0.59375rem] flex items-center gap-0.5 mt-0.5 tabular-nums">
                             {heroPreview.needBt ? (
                               <>
                                 <WrapIcon size={11} />
@@ -537,7 +537,7 @@ export default function HeroesTab({
                       <button
                         type="button"
                         onClick={() => onStarUpOrUnlockHero(cfg.id)}
-                        className={`px-3 py-2 rounded-xl text-[11px] font-black tabular-nums whitespace-nowrap ${
+                        className={`px-3 py-2 rounded-xl text-[0.6875rem] font-black tabular-nums whitespace-nowrap ${
                           canShard ? 'comic-btn comic-btn-emerald' : 'comic-btn comic-btn-slate opacity-75'
                         }`}
                       >
@@ -552,7 +552,7 @@ export default function HeroesTab({
                   <button
                     type="button"
                     onClick={() => openHeroSpotlight(cfg.id)}
-                    className={`px-2.5 py-1 rounded-xl text-[10px] font-black flex items-center gap-1 whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-xl text-[0.625rem] font-black flex items-center gap-1 whitespace-nowrap ${
                       hasUnpickedTalent ? 'comic-btn comic-btn-emerald' : 'comic-btn comic-btn-slate text-sky-200'
                     }`}
                   >
@@ -568,7 +568,7 @@ export default function HeroesTab({
 
                   {h.unlocked ? (
                     <div className="flex items-center gap-2 flex-1 justify-end min-w-0">
-                      <div className="hidden xs:block flex-1 max-w-[72px] h-2 bg-[#0b1324] rounded-full border border-[#080d18] overflow-hidden">
+                      <div className="hidden xs:block flex-1 max-w-[4.5rem] h-2 bg-[var(--fk-well)] rounded-full border border-[#080d18] overflow-hidden">
                         <div
                           className={`h-full ${canShard ? 'bg-amber-400' : 'bg-sky-400'}`}
                           style={{ width: `${shardPct}%` }}
@@ -577,7 +577,7 @@ export default function HeroesTab({
                       <button
                         type="button"
                         onClick={() => onStarUpOrUnlockHero(cfg.id)}
-                        className={`shrink-0 px-2.5 py-1 rounded-xl text-[10px] font-black flex items-center gap-1 tabular-nums whitespace-nowrap ${
+                        className={`shrink-0 px-2.5 py-1 rounded-xl text-[0.625rem] font-black flex items-center gap-1 tabular-nums whitespace-nowrap ${
                           canShard ? 'comic-btn comic-btn-gold' : 'comic-btn comic-btn-slate text-slate-300'
                         }`}
                       >
@@ -586,11 +586,11 @@ export default function HeroesTab({
                       </button>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-1.5 flex-1 justify-end max-w-[140px]">
-                      <div className="flex-1 h-2 bg-[#0b1324] rounded-full border border-[#080d18] overflow-hidden">
+                    <div className="flex items-center gap-1.5 flex-1 justify-end max-w-[8.75rem]">
+                      <div className="flex-1 h-2 bg-[var(--fk-well)] rounded-full border border-[#080d18] overflow-hidden">
                         <div className="h-full bg-emerald-400" style={{ width: `${shardPct}%` }} />
                       </div>
-                      <span className="text-[9.5px] font-black text-slate-300 tabular-nums shrink-0">
+                      <span className="text-[0.59375rem] font-black text-slate-300 tabular-nums shrink-0">
                         {shardPct}%
                       </span>
                     </div>
@@ -633,17 +633,17 @@ export default function HeroesTab({
         return createPortal(
           <div
             onClick={closeHeroSpotlight}
-            className="absolute inset-0 z-50 bg-slate-950/84 backdrop-blur-[2px] flex items-center justify-center p-3"
+            className="absolute inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-3"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-[390px] max-h-[86dvh] rounded-[26px] comic-modal bg-[#111d34] flex flex-col overflow-hidden animate-comic-pop"
+              className="w-full max-w-[24.375rem] max-h-[86dvh] rounded-[1.625rem] comic-modal bg-[var(--fk-surface)] flex flex-col overflow-hidden animate-comic-pop"
             >
               {/* 顶部漫画高光立绘舞台 */}
               <div className={`relative px-4 pt-3.5 pb-3 bg-gradient-to-b ${theme.spotlightBg} border-b-[2.5px] border-[#080d18] overflow-hidden shrink-0`}>
                 {/* 旋转漫画放射光线 */}
                 <div
-                  className="absolute left-1/2 top-1/2 w-[360px] h-[360px] pointer-events-none animate-sunburst"
+                  className="absolute left-1/2 top-1/2 w-[22.5rem] h-[22.5rem] pointer-events-none animate-sunburst"
                   style={{
                     background: `repeating-conic-gradient(${theme.rayColor} 0deg 14deg, transparent 14deg 30deg)`,
                   }}
@@ -652,13 +652,13 @@ export default function HeroesTab({
                 {/* 顶部标签行 + 关闭按钮 */}
                 <div className="relative z-10 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-lg border-2 border-[#080d18] shadow-[0_2px_0_#080d18] font-black ${rStyle.badge}`}>
+                    <span className={`text-[0.625rem] px-2 py-0.5 rounded-lg border-2 border-[#080d18] shadow-[0_2px_0_#080d18] font-black ${rStyle.badge}`}>
                       {rStyle.label}将
                     </span>
-                    <span className={`text-[10px] px-2 py-0.5 rounded-lg border-2 border-[#080d18] font-black ${fStyle.bg} ${fStyle.color}`}>
+                    <span className={`text-[0.625rem] px-2 py-0.5 rounded-lg border-2 border-[#080d18] font-black ${fStyle.bg} ${fStyle.color}`}>
                       {fStyle.name}
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-lg bg-[#0d1629]/90 border-2 border-[#080d18] text-slate-200 font-black">
+                    <span className="text-[0.625rem] px-2 py-0.5 rounded-lg bg-[var(--fk-surface-2)] border-2 border-[#080d18] text-slate-200 font-black">
                       {cfg.role}
                     </span>
                   </div>
@@ -678,7 +678,7 @@ export default function HeroesTab({
                     <HeroAvatar id={cfg.id} size={104} className={h.unlocked ? 'animate-unit-idle' : 'grayscale opacity-65'} />
                     {!h.unlocked && (
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="px-2.5 py-1 rounded-xl bg-slate-950/90 border-2 border-[#080d18] text-xs font-black text-slate-200 flex items-center gap-1">
+                        <span className="px-2.5 py-1 rounded-xl bg-black/70 border-2 border-[#080d18] text-xs font-black text-slate-200 flex items-center gap-1">
                           <Lock className="w-3.5 h-3.5" /> 未解锁
                         </span>
                       </div>
@@ -693,7 +693,7 @@ export default function HeroesTab({
                       </span>
                     )}
                     {h.unlocked && starTier && (
-                      <span className={`text-[10px] px-2 py-0.5 rounded-lg border-2 border-[#080d18] font-black ${starTier.badgeClass}`}>
+                      <span className={`text-[0.625rem] px-2 py-0.5 rounded-lg border-2 border-[#080d18] font-black ${starTier.badgeClass}`}>
                         {starTier.icon} {starTier.name} {h.stars}★
                       </span>
                     )}
@@ -703,20 +703,20 @@ export default function HeroesTab({
                   {stats && (
                     <div className="grid grid-cols-4 gap-1.5 w-full mt-2.5">
                       <div className="comic-inset rounded-xl py-1.5 px-1 text-center">
-                        <div className="text-[9px] text-slate-400 font-bold">攻击</div>
-                        <div className="text-[11px] font-black text-rose-300 tabular-nums">{formatNum(stats.atk)}</div>
+                        <div className="text-[0.5625rem] text-slate-400 font-bold">攻击</div>
+                        <div className="text-[0.6875rem] font-black text-rose-300 tabular-nums">{formatNum(stats.atk)}</div>
                       </div>
                       <div className="comic-inset rounded-xl py-1.5 px-1 text-center">
-                        <div className="text-[9px] text-slate-400 font-bold">生命</div>
-                        <div className="text-[11px] font-black text-emerald-300 tabular-nums">{formatNum(stats.hp)}</div>
+                        <div className="text-[0.5625rem] text-slate-400 font-bold">生命</div>
+                        <div className="text-[0.6875rem] font-black text-emerald-300 tabular-nums">{formatNum(stats.hp)}</div>
                       </div>
                       <div className="comic-inset rounded-xl py-1.5 px-1 text-center">
-                        <div className="text-[9px] text-slate-400 font-bold">防御</div>
-                        <div className="text-[11px] font-black text-sky-300 tabular-nums">{formatNum(stats.def || 0)}</div>
+                        <div className="text-[0.5625rem] text-slate-400 font-bold">防御</div>
+                        <div className="text-[0.6875rem] font-black text-sky-300 tabular-nums">{formatNum(stats.def || 0)}</div>
                       </div>
                       <div className="comic-inset rounded-xl py-1.5 px-1 text-center">
-                        <div className="text-[9px] text-slate-400 font-bold">暴击</div>
-                        <div className="text-[11px] font-black text-amber-300 tabular-nums">
+                        <div className="text-[0.5625rem] text-slate-400 font-bold">暴击</div>
+                        <div className="text-[0.6875rem] font-black text-amber-300 tabular-nums">
                           {Math.round((stats.crit || 0.1) * 100)}%
                         </div>
                       </div>
@@ -726,7 +726,7 @@ export default function HeroesTab({
               </div>
 
               {/* 中段可滚动详情内容 */}
-              <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#111d34]">
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[var(--fk-surface)]">
                 {/* 专属大招 */}
                 <div className="p-2.5 rounded-2xl comic-inset space-y-1">
                   <div className="flex items-center justify-between gap-2">
@@ -738,19 +738,19 @@ export default function HeroesTab({
                           closeHeroSpotlight();
                           onOpenFormation?.();
                         }}
-                        className="px-2 py-0.5 rounded-lg comic-btn comic-btn-sky text-[9.5px] font-black flex items-center gap-1"
+                        className="px-2 py-0.5 rounded-lg comic-btn comic-btn-sky text-[0.59375rem] font-black flex items-center gap-1"
                       >
                         <LayoutGrid className="w-2.5 h-2.5" />
                         {slotDef.label} · 调位
                       </button>
                     )}
                   </div>
-                  <p className="text-[11px] text-slate-200 leading-relaxed font-medium">{cfg.ultDesc}</p>
+                  <p className="text-[0.6875rem] text-slate-200 leading-relaxed font-medium">{cfg.ultDesc}</p>
                 </div>
 
                 {/* 彩色星阶质变条 */}
                 {h.unlocked && starTier && starTier.minStars >= 6 && (
-                  <div className={`px-3 py-1.5 rounded-xl border-2 border-[#080d18] text-[10px] font-black flex items-center justify-between gap-2 ${starTier.badgeClass}`}>
+                  <div className={`px-3 py-1.5 rounded-xl border-2 border-[#080d18] text-[0.625rem] font-black flex items-center justify-between gap-2 ${starTier.badgeClass}`}>
                     <span>{starTier.icon} {starTier.name}质变 ({h.stars}★)</span>
                     <span>{starTier.desc}</span>
                   </div>
@@ -759,7 +759,7 @@ export default function HeroesTab({
                 {/* 100 / 300 / 500 级突破被动 */}
                 {cfg.passives && (
                   <div className="space-y-1.5">
-                    <div className="text-[11px] font-black text-amber-200">突破被动里程碑</div>
+                    <div className="text-[0.6875rem] font-black text-amber-200">突破被动里程碑</div>
                     <div className="space-y-1.5">
                       {cfg.passives.map((p) => {
                         const active = h.unlocked && h.level >= p.lv;
@@ -767,20 +767,20 @@ export default function HeroesTab({
                           <div
                             key={p.lv}
                             className={`p-2 rounded-xl border-2 border-[#080d18] ${
-                              active ? 'bg-[#262216] text-amber-100' : 'bg-[#0e172a] text-slate-400'
+                              active ? 'bg-[var(--fk-tint-amber)] text-amber-100' : 'bg-[var(--fk-surface-2)] text-slate-400'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className={`text-[11px] font-black ${active ? 'text-amber-300' : 'text-slate-300'}`}>
+                              <span className={`text-[0.6875rem] font-black ${active ? 'text-amber-300' : 'text-slate-300'}`}>
                                 Lv.{p.lv} · {p.name}
                               </span>
-                              <span className={`text-[9px] px-1.5 py-[1px] rounded-md font-black ${
+                              <span className={`text-[0.5625rem] px-1.5 py-[1px] rounded-md font-black ${
                                 active ? 'bg-emerald-500 text-[#080d18]' : 'bg-slate-800 text-slate-400'
                               }`}>
                                 {active ? '已激活' : '未解锁'}
                               </span>
                             </div>
-                            <div className="text-[10px] mt-0.5 leading-snug opacity-90">{p.desc}</div>
+                            <div className="text-[0.625rem] mt-0.5 leading-snug opacity-90">{p.desc}</div>
                           </div>
                         );
                       })}
@@ -790,13 +790,13 @@ export default function HeroesTab({
 
                 {/* 觉醒天赋树（已解锁可用） */}
                 {h.unlocked && onSelectHeroTalent && (
-                  <div className="p-2.5 rounded-2xl comic-card-sm bg-[#16233d] space-y-2">
+                  <div className="p-2.5 rounded-2xl comic-card-sm bg-[var(--fk-surface-3)] space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black text-purple-200 flex items-center gap-1">
+                      <span className="text-[0.6875rem] font-black text-purple-200 flex items-center gap-1">
                         <GitBranch className="w-3.5 h-3.5 text-purple-300" />
                         觉醒天赋树（免费随时切换）
                       </span>
-                      <span className="text-[9.5px] text-slate-400 font-bold">
+                      <span className="text-[0.59375rem] text-slate-400 font-bold">
                         {cfg.frontPref ? '前排推荐右路' : '输出推荐左路'}
                       </span>
                     </div>
@@ -807,7 +807,7 @@ export default function HeroesTab({
                         const recChoice = cfg.frontPref ? 'b' : 'a';
                         return (
                           <div key={tier.key} className="space-y-1">
-                            <div className="flex items-center justify-between text-[9.5px]">
+                            <div className="flex items-center justify-between text-[0.59375rem]">
                               <span className={`font-black ${unlockedTier ? 'text-amber-300' : 'text-slate-500'}`}>
                                 {tier.title} (Lv.{tier.unlockLv})
                               </span>
@@ -825,19 +825,19 @@ export default function HeroesTab({
                                     onClick={() => onSelectHeroTalent(cfg.id, tier.key, choice)}
                                     className={`text-left p-2 rounded-xl border-2 transition ${
                                       !unlockedTier
-                                        ? 'border-[#080d18] bg-[#0d1629] text-slate-500 cursor-not-allowed'
+                                        ? 'border-[#080d18] bg-[var(--fk-surface-2)] text-slate-500 cursor-not-allowed'
                                         : selected
                                         ? `${br.style} border-amber-300 shadow-[0_2px_0_#080d18]`
-                                        : 'border-[#080d18] bg-[#0f1c33] text-slate-200 hover:bg-[#192b4a] active:translate-y-[1px]'
+                                        : 'border-[#080d18] bg-[var(--fk-surface-2)] text-slate-200 hover:bg-[var(--fk-surface-3)] active:translate-y-[1px]'
                                     }`}
                                   >
                                     <div className="flex items-center justify-between gap-1">
-                                      <span className="text-[10.5px] font-black">{br.name}</span>
-                                      <span className="text-[8.5px] px-1 rounded bg-slate-950/70 font-black">
+                                      <span className="text-[0.65625rem] font-black">{br.name}</span>
+                                      <span className="text-[0.53125rem] px-1 rounded bg-slate-950/70 font-black">
                                         {selected ? '已选' : (recChoice === choice ? '推荐' : br.tag)}
                                       </span>
                                     </div>
-                                    <div className="text-[9.5px] opacity-90 mt-0.5 leading-tight">{br.desc}</div>
+                                    <div className="text-[0.59375rem] opacity-90 mt-0.5 leading-tight">{br.desc}</div>
                                   </button>
                                 );
                               })}
@@ -860,7 +860,7 @@ export default function HeroesTab({
                             setRebirthConfirm(false);
                             setShowInheritPicker((v) => !v);
                           }}
-                          className={`px-3 py-1.5 rounded-xl text-[10.5px] font-black flex items-center gap-1 ${
+                          className={`px-3 py-1.5 rounded-xl text-[0.65625rem] font-black flex items-center gap-1 ${
                             showInheritPicker ? 'comic-btn comic-btn-sky' : 'comic-btn comic-btn-slate text-sky-200'
                           }`}
                         >
@@ -874,7 +874,7 @@ export default function HeroesTab({
                             setShowInheritPicker(false);
                             setRebirthConfirm((v) => !v);
                           }}
-                          className={`px-3 py-1.5 rounded-xl text-[10.5px] font-black flex items-center gap-1 ${
+                          className={`px-3 py-1.5 rounded-xl text-[0.65625rem] font-black flex items-center gap-1 ${
                             rebirthConfirm ? 'comic-btn comic-btn-crimson' : 'comic-btn comic-btn-slate text-emerald-300'
                           }`}
                         >
@@ -885,7 +885,7 @@ export default function HeroesTab({
 
                     {rebirthConfirm && canRebirth && (
                       <div className="p-2 rounded-xl bg-rose-950/90 border-2 border-[#080d18] flex items-center justify-between gap-2">
-                        <div className="text-[10px] font-black text-rose-100 flex items-center gap-1.5 flex-wrap tabular-nums">
+                        <div className="text-[0.625rem] font-black text-rose-100 flex items-center gap-1.5 flex-wrap tabular-nums">
                           <span>返还</span>
                           <span className="inline-flex items-center gap-0.5 text-amber-200">
                             <SaltIcon size={12} /> {formatNum(totalRefundSalt)}
@@ -903,14 +903,14 @@ export default function HeroesTab({
                               onRebirthHero(cfg.id);
                               setRebirthConfirm(false);
                             }}
-                            className="px-2.5 py-1 rounded-lg comic-btn comic-btn-crimson text-[10px] font-black"
+                            className="px-2.5 py-1 rounded-lg comic-btn comic-btn-crimson text-[0.625rem] font-black"
                           >
                             确认重生
                           </button>
                           <button
                             type="button"
                             onClick={() => setRebirthConfirm(false)}
-                            className="px-2 py-1 rounded-lg comic-btn comic-btn-slate text-[10px] font-black"
+                            className="px-2 py-1 rounded-lg comic-btn comic-btn-slate text-[0.625rem] font-black"
                           >
                             取消
                           </button>
@@ -920,7 +920,7 @@ export default function HeroesTab({
 
                     {showInheritPicker && onInheritHero && (
                       <div className="space-y-1.5 pt-1">
-                        <div className="text-[10px] font-black text-sky-200">
+                        <div className="text-[0.625rem] font-black text-sky-200">
                           选择互换对象（等级 / 突破 / 厨具 / 词条全额互换，星级保留）：
                         </div>
                         <div className="flex flex-wrap gap-1.5">
@@ -937,7 +937,7 @@ export default function HeroesTab({
                                     onInheritHero(cfg.id, other.id);
                                     setShowInheritPicker(false);
                                   }}
-                                  className={`px-2.5 py-1 rounded-xl comic-btn comic-btn-slate text-[10px] font-black flex items-center gap-1 ${oStyle.border}`}
+                                  className={`px-2.5 py-1 rounded-xl comic-btn comic-btn-slate text-[0.625rem] font-black flex items-center gap-1 ${oStyle.border}`}
                                 >
                                   <span>{other.shortName || other.name}</span>
                                   <span className="text-amber-300 tabular-nums">Lv.{oh?.level || 1}</span>
@@ -952,7 +952,7 @@ export default function HeroesTab({
               </div>
 
               {/* 底部粘性 3D 养成操作栏 */}
-              <div className="shrink-0 p-3 bg-[#0c1629] border-t-[2.5px] border-[#080d18] flex items-center gap-2">
+              <div className="shrink-0 p-3 bg-[var(--fk-bar)] border-t-[2.5px] border-[#080d18] flex items-center gap-2">
                 {h.unlocked && heroPreview ? (
                   <>
                     <button
@@ -990,7 +990,7 @@ export default function HeroesTab({
                           ? `升级 +${heroPreview.steps}`
                           : `升级 ${modeLabel}`}
                       </span>
-                      <span className="text-[10px] flex items-center gap-0.5 tabular-nums">
+                      <span className="text-[0.625rem] flex items-center gap-0.5 tabular-nums">
                         {heroPreview.needBt ? (
                           <>
                             <WrapIcon size={12} />

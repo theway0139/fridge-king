@@ -75,15 +75,15 @@ export default function EquipTab({
               }}
               className={`shrink-0 flex flex-col items-center p-1.5 rounded-2xl transition ${
                 active
-                  ? 'comic-card-sm bg-gradient-to-b from-amber-500/30 to-[#1a2947] ring-2 ring-amber-400 -translate-y-0.5'
-                  : `comic-card-sm bg-[#121e35] opacity-75 hover:opacity-100 ${rStyle.border}`
+                  ? 'comic-card-sm bg-gradient-to-b from-amber-500/30 to-[var(--fk-surface-3)] ring-2 ring-amber-400 -translate-y-0.5'
+                  : `comic-card-sm bg-[var(--fk-surface)] opacity-75 hover:opacity-100 ${rStyle.border}`
               }`}
             >
               <HeroAvatar id={cfg.id} size={38} />
-              <span className="text-[10px] font-black text-white mt-0.5 max-w-[58px] truncate">
+              <span className="text-[0.625rem] font-black text-slate-100 mt-0.5 max-w-[3.625rem] truncate">
                 {cfg.shortName || cfg.name}
               </span>
-              <span className="text-[8.5px] font-bold text-amber-300 tabular-nums leading-none">Lv.{lv}</span>
+              <span className="text-[0.53125rem] font-bold text-amber-300 tabular-nums leading-none">Lv.{lv}</span>
             </button>
           );
         })}
@@ -91,17 +91,17 @@ export default function EquipTab({
 
       {/* 2. 强化挡位切换条 */}
       <div className="flex items-center justify-between gap-1.5 comic-inset p-1 rounded-xl">
-        <span className="text-[10px] font-black text-slate-300 pl-2 shrink-0">强化挡位</span>
+        <span className="text-[0.625rem] font-black text-slate-300 pl-2 shrink-0">强化挡位</span>
         <div className="flex items-center gap-1">
           {EQUIP_MODES.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => setEquipMode(m.id)}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-black whitespace-nowrap ${
+              className={`px-2.5 py-1 rounded-lg text-[0.625rem] font-black whitespace-nowrap ${
                 equipMode === m.id
                   ? 'comic-btn comic-btn-gold'
-                  : 'bg-[#172642] border border-[#080d18] text-slate-300 hover:text-white'
+                  : 'bg-[var(--fk-surface-3)] border border-[#080d18] text-slate-300 hover:text-slate-50'
               }`}
             >
               {m.label}
@@ -113,35 +113,35 @@ export default function EquipTab({
       {/* 3. 选中英雄总览 + 一键平均强化 + 极限主武器 + 装备无损重生 */}
       {activeEquipHeroCfg && activeEquipHeroSave && (
         <>
-          <div className="p-3 rounded-2xl comic-card bg-[#162540] space-y-2.5">
+          <div className="p-3 rounded-2xl comic-card bg-[var(--fk-surface-3)] space-y-2.5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
                 <div className="font-black text-sm text-white flex items-center gap-1.5 comic-text-stroke">
                   <span className="truncate">{activeEquipHeroCfg.name}</span>
-                  <span className="text-[10px] px-1.5 py-[1px] rounded-md bg-amber-400 text-[#080d18] border border-[#080d18] font-black shrink-0 tabular-nums">
+                  <span className="text-[0.625rem] px-1.5 py-[1px] rounded-md bg-amber-400 text-[#080d18] border border-[#080d18] font-black shrink-0 tabular-nums">
                     Lv.{activeEquipHeroSave.level}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[10.5px] text-slate-200 mt-1.5 flex-wrap tabular-nums">
-                  <span className="px-1.5 py-0.5 rounded-md bg-[#0d1629] border border-[#080d18]">
+                <div className="flex items-center gap-1.5 text-[0.65625rem] text-slate-200 mt-1.5 flex-wrap tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
                     攻 <strong className="text-rose-300">{formatNum(activeEquipHeroStats.atk)}</strong>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-[#0d1629] border border-[#080d18]">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
                     血 <strong className="text-emerald-300">{formatNum(activeEquipHeroStats.hp)}</strong>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-[#0d1629] border border-[#080d18]">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
                     防 <strong className="text-sky-300">{formatNum(activeEquipHeroStats.def)}</strong>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-[#0d1629] border border-[#080d18]">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
                     暴 <strong className="text-amber-300">{Math.round(activeEquipHeroStats.crit * 100)}%</strong>
                   </span>
                   {activeEquipHeroStats.startEnergy > 25 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-[#0d1629] border border-[#080d18]">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
                       初怒 <strong className="text-purple-300">{activeEquipHeroStats.startEnergy}</strong>
                     </span>
                   )}
                   {activeEquipHeroStats.dmgReduce > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-[#0d1629] border border-[#080d18]">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
                       减伤 <strong className="text-cyan-300">{Math.round(activeEquipHeroStats.dmgReduce * 100)}%</strong>
                     </span>
                   )}
@@ -151,7 +151,7 @@ export default function EquipTab({
               {hasEquipRefund && (
                 confirmRebirth ? (
                   <div className="flex items-center gap-1 bg-rose-950 border-2 border-[#080d18] px-2 py-1 rounded-xl shrink-0">
-                    <span className="text-[9.5px] text-rose-100 font-black inline-flex items-center gap-0.5 tabular-nums">
+                    <span className="text-[0.59375rem] text-rose-100 font-black inline-flex items-center gap-0.5 tabular-nums">
                       返<SaltIcon size={11} />{formatNum(equipRefund.salt)}
                       {equipRefund.wraps > 0 && (
                         <>+<WrapIcon size={11} />{equipRefund.wraps}</>
@@ -163,14 +163,14 @@ export default function EquipTab({
                         onRebirthEquip(activeEquipHeroId);
                         setConfirmRebirth(false);
                       }}
-                      className="px-1.5 py-0.5 rounded-md comic-btn comic-btn-crimson text-[9px] font-black"
+                      className="px-1.5 py-0.5 rounded-md comic-btn comic-btn-crimson text-[0.5625rem] font-black"
                     >
                       确认
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmRebirth(false)}
-                      className="px-1.5 py-0.5 rounded-md comic-btn comic-btn-slate text-[9px] font-black"
+                      className="px-1.5 py-0.5 rounded-md comic-btn comic-btn-slate text-[0.5625rem] font-black"
                     >
                       取消
                     </button>
@@ -179,7 +179,7 @@ export default function EquipTab({
                   <button
                     type="button"
                     onClick={() => setConfirmRebirth(true)}
-                    className="px-2.5 py-1.5 rounded-xl comic-btn comic-btn-slate text-emerald-300 text-[10px] font-black flex items-center gap-1 shrink-0 whitespace-nowrap"
+                    className="px-2.5 py-1.5 rounded-xl comic-btn comic-btn-slate text-emerald-300 text-[0.625rem] font-black flex items-center gap-1 shrink-0 whitespace-nowrap"
                   >
                     <RotateCcw className="w-3 h-3" /> 无损重生
                   </button>
@@ -207,33 +207,33 @@ export default function EquipTab({
 
           {/* 4. 四件套「厨具共鸣」套装光环条 */}
           <div className={`px-3 py-2 rounded-2xl comic-card-sm space-y-1.5 ${
-            resonance.active ? resonance.active.badgeClass : 'bg-[#121e35] text-slate-300'
+            resonance.active ? resonance.active.badgeClass : 'bg-[var(--fk-surface)] text-slate-300'
           }`}>
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-1 text-[11px] font-black">
+                <div className="flex items-center gap-1 text-[0.6875rem] font-black">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">
                     {resonance.active ? `厨具共鸣 · ${resonance.active.name}` : '四件套厨具共鸣（未激活）'}
                   </span>
                 </div>
-                <div className="text-[9.5px] font-bold opacity-90 mt-0.5 truncate">
+                <div className="text-[0.59375rem] font-bold opacity-90 mt-0.5 truncate">
                   {resonance.active ? resonance.active.desc : '四件厨具同时达到 Lv.25 解锁全队攻血加成'}
                 </div>
               </div>
               <div className="shrink-0 text-right tabular-nums">
                 {resonance.next ? (
-                  <div className="text-[9.5px] font-black px-2 py-0.5 rounded-lg bg-slate-950/70 border border-[#080d18] text-amber-200">
+                  <div className="text-[0.59375rem] font-black px-2 py-0.5 rounded-lg bg-slate-950/70 border border-[#080d18] text-amber-200">
                     全套 {resonance.minLv}/{resonance.next.minLv}
                   </div>
                 ) : (
-                  <div className="text-[9.5px] font-black px-2 py-0.5 rounded-lg bg-amber-400 text-[#080d18] border border-[#080d18]">
+                  <div className="text-[0.59375rem] font-black px-2 py-0.5 rounded-lg bg-amber-400 text-[#080d18] border border-[#080d18]">
                     神话满鸣
                   </div>
                 )}
               </div>
             </div>
-            <div className="w-full h-2 bg-[#0b1324] rounded-full border border-[#080d18] overflow-hidden">
+            <div className="w-full h-2 bg-[var(--fk-well)] rounded-full border border-[#080d18] overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-yellow-300 transition-all duration-200"
                 style={{ width: `${resonancePct}%` }}
@@ -264,39 +264,39 @@ export default function EquipTab({
               return (
                 <div
                   key={slot.id}
-                  className={`p-2.5 rounded-2xl comic-card bg-[#172642] ${tierInfo.glow} space-y-2 transition`}
+                  className={`p-2.5 rounded-2xl comic-card bg-[var(--fk-surface-3)] ${tierInfo.glow} space-y-2 transition`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className={`w-13 h-13 rounded-2xl bg-[#0d1629] border-2 ${tierInfo.border} shadow-[0_2.5px_0_#080d18] flex items-center justify-center shrink-0`}>
+                      <div className={`w-13 h-13 rounded-2xl bg-[var(--fk-surface-2)] border-2 ${tierInfo.border} shadow-[0_2.5px_0_#080d18] flex items-center justify-center shrink-0`}>
                         <EquipIcon slotId={slot.id} size={38} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1 flex-wrap">
-                          <span className={`text-[9px] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black shrink-0 ${tierInfo.badge}`}>
+                          <span className={`text-[0.5625rem] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black shrink-0 ${tierInfo.badge}`}>
                             {tierInfo.label}
                           </span>
                           <span className="font-black text-xs text-white comic-text-stroke truncate">
                             {tierInfo.displayName}
                           </span>
-                          <span className="text-[10px] px-1.5 py-[1px] rounded-md bg-[#0b1324] border border-[#080d18] text-amber-300 font-black shrink-0 tabular-nums">
+                          <span className="text-[0.625rem] px-1.5 py-[1px] rounded-md bg-[var(--fk-well)] border border-[#080d18] text-amber-300 font-black shrink-0 tabular-nums">
                             Lv.{lv}
                           </span>
                           {tierInfo.mult > 1 && (
-                            <span className="text-[9px] px-1 py-[1px] rounded-md bg-amber-400/20 border border-amber-400/60 text-amber-200 font-black shrink-0 tabular-nums">
+                            <span className="text-[0.5625rem] px-1 py-[1px] rounded-md bg-amber-400/20 border border-amber-400/60 text-amber-200 font-black shrink-0 tabular-nums">
                               ×{tierInfo.mult}
                             </span>
                           )}
                         </div>
-                        <div className={`text-[11px] font-black mt-1 truncate tabular-nums ${slot.color}`}>
+                        <div className={`text-[0.6875rem] font-black mt-1 truncate tabular-nums ${slot.color}`}>
                           {slot.statLabel} {statVal}
                         </div>
                         {tierInfo.pendingGate ? (
-                          <div className="text-[9.5px] font-black text-emerald-300 mt-0.5 truncate">
+                          <div className="text-[0.59375rem] font-black text-emerald-300 mt-0.5 truncate">
                             已达品阶门限，进阶进化→【{tierInfo.pendingGate.targetTierName}】
                           </div>
                         ) : tierInfo.nextTier && (
-                          <div className="text-[9.5px] text-slate-300/80 font-bold mt-0.5 truncate tabular-nums">
+                          <div className="text-[0.59375rem] text-slate-300/80 font-bold mt-0.5 truncate tabular-nums">
                             Lv.{tierInfo.nextTier.minLv} 进化→ {tierInfo.nextTier.label}·{tierInfo.nextTier.names[slot.id]} (×{tierInfo.nextTier.mult})
                           </div>
                         )}
@@ -306,7 +306,7 @@ export default function EquipTab({
                     <button
                       type="button"
                       onClick={() => onUpgradeEquipSlot(activeEquipHeroId, slot.id, equipMode)}
-                      className={`shrink-0 min-w-[70px] px-2.5 py-1.5 rounded-xl text-[11px] font-black flex flex-col items-center justify-center leading-tight whitespace-nowrap ${
+                      className={`shrink-0 min-w-[4.375rem] px-2.5 py-1.5 rounded-xl text-[0.6875rem] font-black flex flex-col items-center justify-center leading-tight whitespace-nowrap ${
                         preview.needAscend
                           ? (preview.affordable ? 'comic-btn comic-btn-emerald' : 'comic-btn comic-btn-slate opacity-65')
                           : (preview.affordable ? 'comic-btn comic-btn-gold' : 'comic-btn comic-btn-slate opacity-65')
@@ -319,7 +319,7 @@ export default function EquipTab({
                           ? `+${preview.steps}`
                           : modeLabel}
                       </span>
-                      <span className="text-[9.5px] flex items-center gap-0.5 mt-0.5 tabular-nums">
+                      <span className="text-[0.59375rem] flex items-center gap-0.5 mt-0.5 tabular-nums">
                         {preview.needAscend ? (
                           <>
                             <WrapIcon size={11} />
@@ -338,7 +338,7 @@ export default function EquipTab({
                   {/* 精炼词条洗炼区 */}
                   <div className="pt-2 border-t border-slate-800/90 flex items-center justify-between gap-2 flex-wrap">
                     {unlockedSlots === 0 ? (
-                      <span className="text-[9.5px] text-slate-300/85 font-bold">
+                      <span className="text-[0.59375rem] text-slate-300/85 font-bold">
                         ✨ 精炼词条：强化至 <strong className="text-sky-300">Lv.50 精良</strong> 解锁洗炼（可锁定红/橙极品词条）
                       </span>
                     ) : (
@@ -351,7 +351,7 @@ export default function EquipTab({
                               return (
                                 <span
                                   key={u.slotIdx}
-                                  className="px-1.5 py-0.5 rounded-lg border border-[#080d18] bg-[#0c1426] text-slate-500 text-[9px] font-black"
+                                  className="px-1.5 py-0.5 rounded-lg border border-[#080d18] bg-[var(--fk-frame)] text-slate-500 text-[0.5625rem] font-black"
                                 >
                                   🔒 {u.minLv}级
                                 </span>
@@ -361,7 +361,7 @@ export default function EquipTab({
                               return (
                                 <span
                                   key={u.slotIdx}
-                                  className="px-1.5 py-0.5 rounded-lg border border-dashed border-purple-400/60 bg-purple-950/40 text-purple-200 text-[9px] font-black"
+                                  className="px-1.5 py-0.5 rounded-lg border border-dashed border-purple-400/60 bg-purple-950/40 text-purple-200 text-[0.5625rem] font-black"
                                 >
                                   待洗炼
                                 </span>
@@ -374,7 +374,7 @@ export default function EquipTab({
                                 type="button"
                                 onClick={() => onToggleAffixLock?.(activeEquipHeroId, slot.id, u.slotIdx)}
                                 title={af.locked ? '点击解锁词条' : '点击锁定词条（洗炼时保留，额外+2保鲜膜）'}
-                                className={`px-1.5 py-0.5 rounded-lg border-2 border-[#080d18] text-[9.5px] font-black inline-flex items-center gap-0.5 active:translate-y-[1px] transition ${rMeta.pillClass} ${
+                                className={`px-1.5 py-0.5 rounded-lg border-2 border-[#080d18] text-[0.59375rem] font-black inline-flex items-center gap-0.5 active:translate-y-[1px] transition ${rMeta.pillClass} ${
                                   af.locked ? 'ring-2 ring-amber-300' : ''
                                 }`}
                               >
@@ -391,7 +391,7 @@ export default function EquipTab({
                         <button
                           type="button"
                           onClick={() => onRollEquipAffixes?.(activeEquipHeroId, slot.id)}
-                          className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[10px] font-black flex items-center gap-1 whitespace-nowrap ${
+                          className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[0.625rem] font-black flex items-center gap-1 whitespace-nowrap ${
                             canAffordRefine
                               ? 'comic-btn comic-btn-purple'
                               : 'comic-btn comic-btn-slate opacity-65'

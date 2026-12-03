@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Volume2, VolumeX, Swords, Package,
-  Settings, Layers, Wrench, Users, X, Music, Map
+  Settings, Layers, Wrench, Users, X, Music, Map,
+  Sun, Moon, Maximize2, Minimize2, FastForward,
 } from 'lucide-react';
 
 import { BGM_TRACKS } from './data/bgmTracks';
@@ -14,8 +15,11 @@ import {
   encodeSaveCode,
   decodeSaveCode,
   formationToTeam,
+  BATTLE_SPEED_UNLOCK_STAGE,
+  isBattleSpeedUnlocked,
 } from './core/saveManager';
 import { SFX } from './core/sound';
+import { applyUiScale, applyTheme, watchSystemTheme, resolveTheme } from './platform/uiPrefs';
 import {
   BattleEngine,
   computeSmartFormation,
@@ -70,6 +74,14 @@ export default function App() {
 
   // 导航、抽屉与布阵状态（activePanel === null 时为全屏沉浸战斗态）
   const [activePanel, setActivePanel] = useState(null); // null | 'heroes' | 'equip' | 'boxes' | 'dungeons'
+  // 记忆各面板在本次会话中是否展开为全屏（默认半屏）
+  const [drawerFullByPanel, setDrawerFullByPanel] = useState({
+    heroes: false,
+    equip: false,
+    boxes: false,
+    dungeons: false,
+  });
+  const drawerDragStartYRef = useRef(null);
   const [formationEditMode, setFormationEditMode] = useState(false);
   const [selectedEquipHero, setSelectedEquipHero] = useState(initialLoad.data.team[0] || 'withered_scallion');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -181,6 +193,21 @@ export default function App() {
     SFX.setBgmEnabled(save.bgmEnabled);
   }, [save.bgmEnabled]);
 
+  // 同步全局 UI 缩放档位与白天/黑夜主题（含跟随系统监听）
+  const [resolvedTheme, setResolvedTheme] = useState(() => resolveTheme(initialLoad.data.uiTheme));
+
+  useEffect(() => {
+    applyUiScale(save.uiScale);
+  }, [save.uiScale]);
+
+  useEffect(() => {
+    setResolvedTheme(applyTheme(save.uiTheme));
+    if (save.uiTheme !== 'auto') return undefined;
+    return watchSystemTheme(() => {
+      setResolvedTheme(applyTheme('auto'));
+    });
+  }, [save.uiTheme]);
+
   // 首次用户交互解锁移动端浏览器音频策略并启动 BGM
   useEffect(() => {
     const unlock = () => {
@@ -239,10 +266,15 @@ export default function App() {
     };
   }, [persistSave]);
 
-  // 100ms 固定步长战斗主循环
+  // 100ms 固定步长战斗主循环（支持 ×2 倍速单间隔执行 2 次 stepTick，不提高重渲染频率）
   useEffect(() => {
     const interval = setInterval(() => {
-      const snap = engineRef.current.stepTick(saveRef.current, engineHooks);
+      const curSave = saveRef.current;
+      const times = isBattleSpeedUnlocked(curSave) && curSave.battleSpeed === 2 ? 2 : 1;
+      let snap = null;
+      for (let i = 0; i < times; i++) {
+        snap = engineRef.current.stepTick(saveRef.current, engineHooks) || snap;
+      }
       if (snap) syncBattleSnapshot(snap);
       else syncBattleSnapshot();
     }, 100);
@@ -302,6 +334,74 @@ export default function App() {
   const activateMicrowave = () => {
     if (engineRef.current.activateMicrowave(engineHooks)) {
       syncBattleSnapshot();
+    }
+  };
+
+  const handleToggleBattleSpeed = () => {
+    if (!isBattleSpeedUnlocked(saveRef.current)) {
+      showToast(`通关第 ${BATTLE_SPEED_UNLOCK_STAGE} 关解锁二倍速！`);
+      return;
+    }
+    const nextSpeed = saveRef.current.battleSpeed === 2 ? 1 : 2;
+    const next = { ...saveRef.current, battleSpeed: nextSpeed };
+    saveRef.current = next;
+    setSave(next);
+    SFX.tap?.();
+    showToast(nextSpeed === 2 ? '⚡ 已开启 ×2 二倍速战斗' : '已切换为 ×1 标准速度');
+  };
+
+  const handleSetBattleSpeed = (speed) => {
+    if (speed === 2 && !isBattleSpeedUnlocked(saveRef.current)) {
+      showToast(`通关第 ${BATTLE_SPEED_UNLOCK_STAGE} 关解锁二倍速！`);
+      return;
+    }
+    const nextSpeed = speed === 2 ? 2 : 1;
+    const next = { ...saveRef.current, battleSpeed: nextSpeed };
+    saveRef.current = next;
+    setSave(next);
+  };
+
+  const handleSetUiScale = (scaleId) => {
+    const next = { ...saveRef.current, uiScale: scaleId };
+    saveRef.current = next;
+    setSave(next);
+  };
+
+  const handleSetUiTheme = (themeId) => {
+    const next = { ...saveRef.current, uiTheme: themeId };
+    saveRef.current = next;
+    setSave(next);
+  };
+
+  const handleQuickToggleTheme = () => {
+    const nextTheme = resolvedTheme === 'day' ? 'night' : 'day';
+    handleSetUiTheme(nextTheme);
+    showToast(nextTheme === 'day' ? '☀️ 已切换至白天模式（冰箱开灯）' : '🌙 已切换至黑夜模式');
+  };
+
+  const isDrawerFull = Boolean(activePanel && drawerFullByPanel[activePanel]);
+
+  const toggleDrawerFull = () => {
+    if (!activePanel) return;
+    setDrawerFullByPanel((prev) => ({ ...prev, [activePanel]: !prev[activePanel] }));
+  };
+
+  const handleDrawerHeaderPointerDown = (e) => {
+    drawerDragStartYRef.current = e.clientY;
+  };
+
+  const handleDrawerHeaderPointerUp = (e) => {
+    if (drawerDragStartYRef.current === null || !activePanel) return;
+    const dy = e.clientY - drawerDragStartYRef.current;
+    drawerDragStartYRef.current = null;
+    if (dy < -28 && !drawerFullByPanel[activePanel]) {
+      setDrawerFullByPanel((prev) => ({ ...prev, [activePanel]: true }));
+    } else if (dy > 28) {
+      if (drawerFullByPanel[activePanel]) {
+        setDrawerFullByPanel((prev) => ({ ...prev, [activePanel]: false }));
+      } else {
+        setActivePanel(null);
+      }
     }
   };
 
@@ -423,6 +523,8 @@ export default function App() {
   };
 
   const stageInfo = FORMULAS.getStageInfo(save.stage);
+  const speedUnlocked = isBattleSpeedUnlocked(save);
+  const effectiveBattleSpeed = speedUnlocked && save.battleSpeed === 2 ? 2 : 1;
   const totalBoxesCount = Object.values(save.boxes).reduce((a, b) => a + b, 0);
   const heroActionDot = useMemo(() => hasHeroActionBadge(save), [save]);
   const equipActionDot = useMemo(() => hasEquipActionBadge(save), [save]);
@@ -433,17 +535,17 @@ export default function App() {
 
   return (
     <div
-      className="min-h-[100dvh] w-full bg-[#070c18] flex items-center justify-center sm:p-3 text-slate-100 overflow-hidden"
+      className="min-h-[100dvh] w-full bg-[var(--fk-app)] flex items-center justify-center sm:p-3 text-slate-100 overflow-hidden"
       style={{ touchAction: 'manipulation', userSelect: 'none', overscrollBehavior: 'none', WebkitUserSelect: 'none' }}
     >
       {/* 9:16 移动端竖屏主容器（粗描边午夜冰箱漫画机框） */}
       <div
         id="fridge-app-frame"
-        className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[880px] sm:max-w-[430px] bg-[#0c1426] sm:rounded-[30px] sm:border-[3px] sm:border-[#080d18] sm:shadow-[0_24px_60px_rgba(0,0,0,0.9),0_0_0_2px_rgba(56,189,248,0.22)] flex flex-col overflow-hidden"
+        className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[55rem] sm:max-w-[26.875rem] bg-[var(--fk-frame)] sm:rounded-[1.875rem] sm:border-[3px] sm:border-[#080d18] sm:shadow-[0_24px_60px_rgba(0,0,0,0.9),0_0_0_2px_rgba(56,189,248,0.22)] flex flex-col overflow-hidden"
       >
 
         {/* ================= 1. 顶部漫画风控制顶栏 ================= */}
-        <header className="px-2.5 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 bg-[#0d182d] border-b-[2.5px] border-[#080d18] shadow-[0_3px_0_rgba(8,13,24,0.72)] flex items-center justify-between gap-1.5 shrink-0 z-30">
+        <header className="px-2.5 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 bg-[var(--fk-bar)] border-b-[2.5px] border-[#080d18] shadow-[0_3px_0_rgba(8,13,24,0.72)] flex items-center justify-between gap-1.5 shrink-0 z-30">
           <div className="flex flex-col min-w-0">
             <button
               type="button"
@@ -451,15 +553,15 @@ export default function App() {
               className="relative flex items-center gap-1.5 text-left group active:translate-y-[1px] transition min-w-0"
               title="点击查看 5 大温区地图与首通礼盒"
             >
-              <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-lg comic-btn comic-btn-sky flex items-center gap-0.5 leading-none tabular-nums whitespace-nowrap">
+              <span className="shrink-0 text-[0.625rem] font-black px-1.5 py-0.5 rounded-lg comic-btn comic-btn-sky flex items-center gap-0.5 leading-none tabular-nums whitespace-nowrap">
                 <Map className="w-2.5 h-2.5" />
                 第{save.stage}关
               </span>
-              <span className={`text-[10.5px] font-black truncate comic-text-stroke tabular-nums ${stageInfo.zone.accent}`}>
-                {stageInfo.zone.name} {stageInfo.zoneStage}/{stageInfo.stagesPerZone}
+              <span className={`text-[0.65625rem] font-black truncate comic-text-stroke tabular-nums ${stageInfo.zone.accent}`}>
+                {stageInfo.zone.name}
               </span>
               {stageInfo.loopNum > 1 && (
-                <span className="shrink-0 text-[8.5px] font-black px-1 py-[1px] rounded border border-[#080d18] bg-fuchsia-600 text-white shadow-[0_1.5px_0_#080d18]">
+                <span className="shrink-0 text-[0.53125rem] font-black px-1 py-[1px] rounded border border-[#080d18] bg-fuchsia-600 text-white shadow-[0_1.5px_0_#080d18]">
                   {stageInfo.loopNum}周
                 </span>
               )}
@@ -467,19 +569,19 @@ export default function App() {
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shrink-0 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
               )}
             </button>
-            <div className="flex items-center gap-1 text-[11px] text-amber-300 font-black mt-1 tabular-nums comic-text-stroke">
+            <div className="flex items-center gap-1 text-[0.6875rem] text-amber-300 font-black mt-1 tabular-nums comic-text-stroke">
               <Swords className="w-3 h-3 text-amber-400 shrink-0" />
               <span className="truncate">战力 {formatNum(totalPower)}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <div className="flex items-center gap-1 comic-inset px-2 py-1 rounded-xl text-[11px] font-black text-amber-100 tabular-nums">
-              <SaltIcon size={15} />
+            <div className="flex items-center gap-0.5 comic-inset px-1.5 py-0.5 rounded-xl text-[0.65625rem] font-black text-amber-100 tabular-nums">
+              <SaltIcon size={14} />
               <span>{formatNum(save.salt)}</span>
             </div>
-            <div className="flex items-center gap-1 comic-inset px-2 py-1 rounded-xl text-[11px] font-black text-sky-100 tabular-nums">
-              <WrapIcon size={15} />
+            <div className="flex items-center gap-0.5 comic-inset px-1.5 py-0.5 rounded-xl text-[0.65625rem] font-black text-sky-100 tabular-nums">
+              <WrapIcon size={14} />
               <span>{formatNum(save.wraps)}</span>
             </div>
             <button
@@ -490,27 +592,40 @@ export default function App() {
                 if (next) SFX.unlockAndStartBgm();
                 showToast(next ? `背景音乐已开启 (${BGM_TRACKS[activeBgmTrack]?.name})` : '背景音乐已关闭');
               }}
-              className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
+              className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
               aria-label="切换背景音乐"
               title={save.bgmEnabled ? `音乐开：${BGM_TRACKS[activeBgmTrack]?.name}` : '背景音乐已关闭'}
             >
-              <Music className={`w-3.5 h-3.5 ${save.bgmEnabled ? 'text-amber-300' : 'text-slate-500'}`} />
+              <Music className={`w-3 h-3 ${save.bgmEnabled ? 'text-amber-300' : 'text-slate-500'}`} />
             </button>
             <button
               type="button"
               onClick={() => setSave((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
-              className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
+              className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
               aria-label="切换音效"
             >
-              {save.soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-sky-300" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
+              {save.soundEnabled ? <Volume2 className="w-3 h-3 text-sky-300" /> : <VolumeX className="w-3 h-3 text-slate-500" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleQuickToggleTheme}
+              className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
+              aria-label="切换白天/黑夜模式"
+              title={resolvedTheme === 'day' ? '当前：白天模式（点击切黑夜）' : '当前：黑夜模式（点击切白天）'}
+            >
+              {resolvedTheme === 'day' ? (
+                <Sun className="w-3 h-3 text-amber-500" />
+              ) : (
+                <Moon className="w-3 h-3 text-indigo-300" />
+              )}
             </button>
             <button
               type="button"
               onClick={() => setShowSettingsModal(true)}
-              className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
+              className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
               aria-label="打开设置"
             >
-              <Settings className="w-3.5 h-3.5 text-slate-100" />
+              <Settings className="w-3 h-3 text-slate-100" />
             </button>
           </div>
         </header>
@@ -528,8 +643,13 @@ export default function App() {
             stageBanner={stageBanner}
             nextStageMilestone={nextStageMilestone}
             drawerOpen={activePanel !== null}
+            drawerFull={isDrawerFull}
+            uiScale={save.uiScale}
+            battleSpeed={effectiveBattleSpeed}
+            speedUnlocked={speedUnlocked}
             formationEditMode={formationEditMode}
             onToggleFormationMode={handleToggleFormationMode}
+            onToggleBattleSpeed={handleToggleBattleSpeed}
             onSwapOrMoveSlot={swapOrMoveSlot}
             onAssignHeroToSlot={assignHeroToSlot}
             onRemoveFromSlot={removeFromSlot}
@@ -544,40 +664,96 @@ export default function App() {
             onOpenStageMap={(tab = 'zones') => setShowStageMapModal(tab)}
           />
 
-          {/* 底部滑出功能抽屉（占中间区 66% 高度，顶部 34% 透出实时战场） */}
+          {/* 底部滑出功能抽屉（默认 66% 半屏透出 34% 实时战场；支持一键或上拉展开全屏 + 迷你战况条） */}
           {activePanel && (
             <aside
               onClick={(e) => e.stopPropagation()}
-              className="absolute inset-x-0 bottom-0 h-[66%] z-40 flex flex-col bg-[#111d34] border-t-[3px] border-[#080d18] rounded-t-[26px] shadow-[0_-12px_36px_rgba(2,6,23,0.92),inset_0_2px_0_rgba(125,211,252,0.22)] animate-drawer-up overflow-hidden"
+              className={`absolute inset-x-0 bottom-0 z-40 flex flex-col bg-[var(--fk-surface)] shadow-[0_-12px_36px_rgba(2,6,23,0.92),inset_0_2px_0_rgba(125,211,252,0.22)] animate-drawer-up overflow-hidden transition-[height,border-radius] duration-200 ${
+                isDrawerFull
+                  ? 'h-full rounded-t-none border-t-0'
+                  : 'h-[66%] border-t-[3px] border-[#080d18] rounded-t-[1.625rem]'
+              }`}
             >
-              {/* 抽屉顶部漫画标题栏与拖拽把手 */}
-              <div className="shrink-0 px-3.5 pt-2 pb-2 border-b-[2.5px] border-[#080d18] bg-[#0c1629]">
+              {/* 全屏模式专属：顶部紧凑实时迷你战况条（后台战斗持续运行） */}
+              {isDrawerFull && (
+                <div className="shrink-0 px-3 py-1 bg-[var(--fk-well)] border-b-2 border-[#080d18] flex items-center justify-between gap-2 text-[0.65625rem] font-black">
+                  <div className="flex items-center gap-1.5 min-w-0 truncate">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                    <span className="truncate text-slate-200">
+                      {battleMode === 'dailyBoss'
+                        ? `👹 饿死鬼 · 伤害 ${formatNum(battleUI.dailyDamage)}`
+                        : battleMode === 'tower'
+                        ? `🧹 大扫除 · 第 ${save.towerFloor} 层`
+                        : `⚔️ 第 ${save.stage} 关 · 波次 ${(battleUI.waveIndex || 0) + 1}/${battleUI.totalWaves || 1}`}
+                    </span>
+                    {effectiveBattleSpeed === 2 && (
+                      <span className="shrink-0 px-1 py-[0.5px] rounded bg-amber-400 text-[#080d18] border border-[#080d18] text-[0.5625rem] leading-none flex items-center gap-0.5">
+                        <FastForward className="w-2.5 h-2.5" />×2
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[0.59375rem] text-slate-400 tabular-nums">敌血</span>
+                    <div className="w-20 h-2 bg-slate-950 rounded-full border border-[#080d18] overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-150"
+                        style={{
+                          width: `${
+                            battleMode === 'dailyBoss'
+                              ? 100
+                              : Math.max(0, Math.min(100, (battleUI.totalEnemyHp / Math.max(1, battleUI.totalEnemyMaxHp)) * 100))
+                          }%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 抽屉顶部漫画标题栏与拖拽把手（支持上下滑动切换全屏/半屏） */}
+              <div
+                onPointerDown={handleDrawerHeaderPointerDown}
+                onPointerUp={handleDrawerHeaderPointerUp}
+                className="shrink-0 px-3.5 pt-2 pb-2 border-b-[2.5px] border-[#080d18] bg-[var(--fk-bar)] touch-none"
+              >
                 <button
                   type="button"
-                  onClick={() => setActivePanel(null)}
+                  onClick={() => (isDrawerFull ? toggleDrawerFull() : setActivePanel(null))}
                   className="mx-auto mb-1.5 block w-12 h-1.5 rounded-full bg-slate-600 border border-[#080d18] hover:bg-slate-400"
-                  aria-label="收起面板"
+                  aria-label={isDrawerFull ? '恢复半屏面板' : '收起面板'}
                 />
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-4 rounded-sm bg-amber-400 border-[1.5px] border-[#080d18] shadow-[0_1.5px_0_#080d18]" />
-                    <span className="text-[13px] font-black text-amber-200 tracking-wide comic-text-stroke">
+                    <span className="text-[0.8125rem] font-black text-amber-200 tracking-wide comic-text-stroke">
                       {PANEL_TITLES[activePanel] || ''}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setActivePanel(null)}
-                    className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center text-slate-200"
-                    aria-label="关闭面板"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={toggleDrawerFull}
+                      className="h-7 px-2 rounded-lg comic-btn comic-btn-slate flex items-center gap-1 text-[0.65625rem] font-black text-slate-200"
+                      aria-label={isDrawerFull ? '切换半屏' : '展开全屏'}
+                      title={isDrawerFull ? '恢复半屏（露出顶部战场）' : '展开为全屏面板'}
+                    >
+                      {isDrawerFull ? <Minimize2 className="w-3 h-3" /> : <Maximize2 className="w-3 h-3" />}
+                      <span>{isDrawerFull ? '半屏' : '全屏'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActivePanel(null)}
+                      className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center text-slate-200"
+                      aria-label="关闭面板"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
               {/* 抽屉可滚动功能区 */}
-              <main className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#111d34]">
+              <main className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[var(--fk-surface)]">
                 {activePanel === 'heroes' && (
                   <HeroesTab
                     save={save}
@@ -638,7 +814,7 @@ export default function App() {
         </div>
 
         {/* ================= 3. 底部 5 格漫画托盘导航栏 ================= */}
-        <nav className="grid grid-cols-5 gap-1.5 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] bg-[#0a1222] border-t-[3px] border-[#080d18] shrink-0 z-40">
+        <nav className="grid grid-cols-5 gap-1.5 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] bg-[var(--fk-nav)] border-t-[3px] border-[#080d18] shrink-0 z-40">
           {[
             { id: 'battle', label: '战斗', icon: Swords },
             { id: 'heroes', label: '食材', icon: Users, dot: heroActionDot },
@@ -653,16 +829,16 @@ export default function App() {
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectNavTab(tab.id)}
-                className={`relative py-1.5 min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all whitespace-nowrap ${
+                className={`relative py-1.5 min-h-[2.875rem] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all whitespace-nowrap ${
                   active
                     ? 'comic-btn comic-btn-gold -translate-y-1.5 text-[#080d18]'
-                    : 'bg-[#14223b] border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] text-slate-300 hover:text-white active:translate-y-[2px]'
+                    : 'bg-[var(--fk-surface-3)] border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] text-slate-300 hover:text-slate-50 active:translate-y-[2px]'
                 }`}
               >
                 <Icon className="w-4 h-4" strokeWidth={2.4} />
-                <span className="text-[10px] font-black leading-none">{tab.label}</span>
+                <span className="text-[0.625rem] font-black leading-none">{tab.label}</span>
                 {tab.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#080d18] text-white text-[9px] font-black tabular-nums flex items-center justify-center shadow-[0_2px_0_#080d18]">
+                  <span className="absolute -top-1.5 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-rose-500 border-2 border-[#080d18] text-white text-[0.5625rem] font-black tabular-nums flex items-center justify-center shadow-[0_2px_0_#080d18]">
                     {tab.badge > 99 ? '99+' : tab.badge}
                   </span>
                 )}
@@ -708,6 +884,13 @@ export default function App() {
           onClaimAllStageMilestones={claimAllStageMilestones}
           showSettingsModal={showSettingsModal}
           onCloseSettings={() => setShowSettingsModal(false)}
+          uiScale={save.uiScale}
+          uiTheme={save.uiTheme}
+          battleSpeed={effectiveBattleSpeed}
+          speedUnlocked={speedUnlocked}
+          onChangeUiScale={handleSetUiScale}
+          onChangeUiTheme={handleSetUiTheme}
+          onChangeBattleSpeed={handleSetBattleSpeed}
           importText={importText}
           onChangeImportText={setImportText}
           onExportSave={exportSaveCode}

@@ -8,7 +8,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 0. 主角：临期鸡蛋（热血红头带 + 裂纹蛋壳 + 金色煎蛋锅铲 + 小战靴）
     case 'egg':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 飘扬的红头带尾端（朝左飞扬，制造向右冲锋动态） */}
           <path d="M22 25 L6 19 L11 26 L5 31 L22 30 Z" fill="#dc2626" stroke="#0f172a" strokeWidth="2.4" strokeLinejoin="round" />
           {/* 脚丫小短靴 */}
@@ -45,7 +45,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 1. 冻成砖的僵尸肉（红将·锁血狂战：硬核五花肉战砖 + 冰棱护肩 + 冻骨巨棒 + 燃魂金瞳）
     case 'zombie_meat':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 背后冲锋寒气披风/冰刺 */}
           <polygon points="14,22 6,12 22,16" fill="#7dd3fc" stroke="#0f172a" strokeWidth="2.2" strokeLinejoin="round" />
           <polygon points="10,40 3,34 15,35" fill="#bae6fd" stroke="#0f172a" strokeWidth="2" strokeLinejoin="round" />
@@ -82,7 +82,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 2. 老干妈女帝（红将·核心辅助：帝王金冠 + 红油大披风 + 御用辣勺 + 霸气女王眼）
     case 'laoganma':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 烈焰红油大披风（向左飘扬） */}
           <path d="M22 30 Q6 40 8 64 L28 60 Z" fill="#b91c1c" stroke="#0f172a" strokeWidth="2.6" strokeLinejoin="round" />
           <path d="M14 55 Q20 50 26 54" stroke="#fbbf24" strokeWidth="2" fill="none" />
@@ -116,7 +116,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 3. 半颗洋葱（红将·全体控制/献祭：立体紫皮白心切面 + 冲天绿芽 + 双瀑布飙泪 + 催泪葱弹）
     case 'half_onion':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 冲天绿芽呆毛 */}
           <path d="M37 16 Q32 5 26 7 M39 16 Q42 4 49 7" fill="none" stroke="#22c55e" strokeWidth="4.2" strokeLinecap="round" />
           <path d="M37 16 Q32 5 26 7 M39 16 Q42 4 49 7" fill="none" stroke="#86efac" strokeWidth="1.6" strokeLinecap="round" />
@@ -147,7 +147,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 4. 摇晃过的冰可乐（红将·单体核爆：高压鼓胀易拉罐 + 炫酷冰蓝护目镜 + 狂喷气泡白沫）
     case 'shaken_cola':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 高压喷涌白沫与冰蓝水花 */}
           <path d="M31 15 L23 4 M39 13 L40 2 M47 15 L56 4" stroke="#bae6fd" strokeWidth="3.2" strokeLinecap="round" />
           <circle cx="29" cy="11" r="4.5" fill="#f8fafc" stroke="#38bdf8" strokeWidth="1.6" />
@@ -179,7 +179,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 5. 发芽土豆（橙将·毒伤杀手：荧光毒芽 + 狡黠反派眉眼 + 剧毒试管权杖）
     case 'sprouted_potato':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 荧光绿毒芽触角 */}
           <path d="M34 24 Q26 10 18 13 M42 24 Q48 8 58 12" fill="none" stroke="#65a30d" strokeWidth="5" strokeLinecap="round" />
           <path d="M34 24 Q26 10 18 13 M42 24 Q48 8 58 12" fill="none" stroke="#bef264" strokeWidth="2" strokeLinecap="round" />
@@ -213,7 +213,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 6. 过期酸奶（橙将·奶妈/破防：鼓包锡纸盖 + 治愈十字发卡 + 蓝白吸管法杖 + 益生菌泡泡）
     case 'expired_yogurt':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 漂浮活性益生菌泡泡 */}
           <circle cx="20" cy="18" r="3.5" fill="#86efac" stroke="#15803d" strokeWidth="1.4" />
           <circle cx="57" cy="14" r="4.2" fill="#a3e635" stroke="#15803d" strokeWidth="1.4" />
@@ -243,7 +243,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 7. 干瘪小葱（紫将·献祭挂件：热血白头带双葱叶 + 葱白身躯 + 悲壮中二眼 + 冲锋小木剑）
     case 'withered_scallion':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 飘扬白头带尾 */}
           <path d="M26 42 L13 38 L16 44 L11 48 L26 46 Z" fill="#f8fafc" stroke="#0f172a" strokeWidth="2" strokeLinejoin="round" />
           {/* 左右双葱叶 */}
@@ -272,7 +272,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 8. 三天老卤猪蹄（红将·前排护盾/反伤坦：油亮酱色猪蹄 + 晶莹肉冻厚盾 + 坚毅粗眉）
     case 'braised_trotter':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 战靴 */}
           <ellipse cx="26" cy="69" rx="6.5" ry="3.8" fill="#451a03" stroke="#0f172a" strokeWidth="2.4" />
           <ellipse cx="44" cy="69" rx="6.5" ry="3.8" fill="#451a03" stroke="#0f172a" strokeWidth="2.4" />
@@ -302,7 +302,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 9. 隔夜冷米饭（紫将·前排减伤/降攻：青边白瓷碗 + 冻成硬块冷饭团 + 银色铁勺）
     case 'cold_rice':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 碗底脚丫 */}
           <ellipse cx="30" cy="69" rx="5.5" ry="3.2" fill="#334155" stroke="#0f172a" strokeWidth="2.2" />
           <ellipse cx="48" cy="69" rx="5.5" ry="3.2" fill="#334155" stroke="#0f172a" strokeWidth="2.2" />
@@ -331,7 +331,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 10. 特辣芥末管（红将·切后排刺客/沉默：翠绿芥末软管忍者 + 蒙面斜眼 + 毒辣绿刃）
     case 'wasabi_tube':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 飘扬的暗绿忍者头巾尾 */}
           <path d="M24 24 L8 17 L13 24 L6 30 L24 29 Z" fill="#14532d" stroke="#0f172a" strokeWidth="2.2" strokeLinejoin="round" />
           {/* 疾风忍者小鞋 */}
@@ -362,7 +362,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 11. 陈年黑豆瓣（橙将·灼烧引爆/副C：暗红陶罐 + 辣椒火纹 + 烈焰红油火把）
     case 'aged_douban':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 脚丫 */}
           <ellipse cx="28" cy="69" rx="5.5" ry="3.5" fill="#450a0a" stroke="#0f172a" strokeWidth="2.2" />
           <ellipse cx="47" cy="69" rx="5.5" ry="3.5" fill="#450a0a" stroke="#0f172a" strokeWidth="2.2" />
@@ -391,7 +391,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 12. 半瓶生抽（紫将·怒气充电/提鲜辅：琥珀黑玻璃酱油瓶 + 金色闪电头饰 + 能量滴）
     case 'half_soysauce':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 脚丫 */}
           <ellipse cx="30" cy="69" rx="5" ry="3.2" fill="#1c1917" stroke="#0f172a" strokeWidth="2.2" />
           <ellipse cx="46" cy="69" rx="5" ry="3.2" fill="#1c1917" stroke="#0f172a" strokeWidth="2.2" />
@@ -415,7 +415,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 13. 冰镇半个西瓜（红将·全体冰冻/控场法核：红瓤翠皮半圆瓜 + 霜雪皇冠 + 冰沙弹幕）
     case 'iced_watermelon':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 霜雪冰皇冠 */}
           <path d="M26 24 L31 12 L39 20 L47 12 L52 24 Z" fill="#7dd3fc" stroke="#0f172a" strokeWidth="2.4" strokeLinejoin="round" />
           {/* 脚丫 */}
@@ -447,7 +447,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 14. 独头老蒜王（橙将·重伤克奶/副坦：胖白紫纹独头蒜 + 霸气胡须 + 蒜瓣重锤）
     case 'aged_garlic':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 战靴 */}
           <ellipse cx="27" cy="69" rx="6" ry="3.5" fill="#6b21a8" stroke="#0f172a" strokeWidth="2.2" />
           <ellipse cx="46" cy="69" rx="6" ry="3.5" fill="#6b21a8" stroke="#0f172a" strokeWidth="2.2" />
@@ -473,7 +473,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 15. 铁皮午餐肉（红将·叠攻战神/持久核心：蓝黄铁皮方罐头 + 卷起铁盖 + 双刀肉片）
     case 'canned_spam':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 战靴 */}
           <rect x="20" y="62" width="12" height="8" rx="3.5" fill="#1e3a8a" stroke="#0f172a" strokeWidth="2.4" />
           <rect x="44" y="62" width="12" height="8" rx="3.5" fill="#1e3a8a" stroke="#0f172a" strokeWidth="2.4" />
@@ -501,7 +501,7 @@ export const HeroAvatar = ({ id, size = 48, className = '' }) => {
     // 16. 剩半包辣条（紫将·高速连击/暴击辅：火红撕口零食袋 + 窜出油亮辣条 + 嚣张墨镜）
     case 'half_latiao':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size} className={className}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={className}>
           {/* 疾驰跑鞋 */}
           <ellipse cx="27" cy="69" rx="6" ry="3.5" fill="#facc15" stroke="#0f172a" strokeWidth="2.2" />
           <ellipse cx="49" cy="69" rx="6" ry="3.5" fill="#facc15" stroke="#0f172a" strokeWidth="2.2" />
@@ -648,7 +648,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
   switch (shape) {
     case 'boss_douban':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory accessory="chili" isBoss cycleIdx={cycleIdx} />
           <rect x="24" y="18" width="32" height="9" rx="3" fill="#dc2626" stroke="#450a0a" strokeWidth="2.5" />
           <path d="M18 27 Q12 46 18 66 Q40 73 62 66 Q68 46 62 27 Z" fill="#991b1b" stroke="#450a0a" strokeWidth="3" />
@@ -659,7 +659,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_vinegar':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory accessory="steam" isBoss cycleIdx={cycleIdx} />
           <rect x="30" y="14" width="20" height="12" rx="3" fill="#b45309" stroke="#1c1917" strokeWidth="2.5" />
           <ellipse cx="40" cy="48" rx="25" ry="24" fill="#292524" stroke="#d97706" strokeWidth="3" />
@@ -669,7 +669,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_broccoli':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory isBoss cycleIdx={cycleIdx} />
           <rect x="31" y="50" width="18" height="22" rx="5" fill="#86efac" stroke="#14532d" strokeWidth="3" />
           <circle cx="24" cy="36" r="14" fill="#15803d" stroke="#052e16" strokeWidth="2.8" />
@@ -681,7 +681,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_durian':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory isBoss cycleIdx={cycleIdx} />
           <polygon
             points="40,14 46,22 57,18 57,29 68,34 62,45 69,55 58,59 57,70 46,66 40,74 34,66 23,70 22,59 11,55 18,45 12,34 23,29 23,18 34,22"
@@ -696,7 +696,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_pork':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory accessory="steam" isBoss cycleIdx={cycleIdx} />
           <rect x="13" y="22" width="54" height="46" rx="10" fill="#9a3412" stroke="#431407" strokeWidth="3.2" />
           <rect x="16" y="25" width="48" height="10" rx="5" fill="#ea580c" opacity="0.85" />
@@ -708,7 +708,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_stew':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory accessory="mold" isBoss cycleIdx={cycleIdx} />
           <path d="M12 36 L68 36 L62 68 Q40 74 18 68 Z" fill="#27272a" stroke="#09090b" strokeWidth="3" />
           <ellipse cx="40" cy="36" rx="28" ry="8" fill="#7e22ce" stroke="#18181b" strokeWidth="2.5" />
@@ -719,7 +719,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_dumpling':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory accessory="frost" isBoss cycleIdx={cycleIdx} />
           <path d="M10 52 C12 24 28 18 40 18 C52 18 68 24 70 52 C68 66 56 70 40 70 C24 70 12 66 10 52 Z" fill="#e0f2fe" stroke="#0284c7" strokeWidth="3.2" />
           <path d="M22 25 Q26 32 30 23 Q36 31 40 22 Q44 31 50 23 Q54 32 58 25" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeLinecap="round" />
@@ -728,7 +728,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_hairtail':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory accessory="frost" isBoss cycleIdx={cycleIdx} />
           <path d="M14 58 Q18 22 44 20 Q66 20 68 42 Q64 66 36 68 Q22 68 14 58 Z" fill="#64748b" stroke="#0f172a" strokeWidth="3" />
           <path d="M24 30 L56 30 M20 42 L60 42 M22 54 L56 54" stroke="#bae6fd" strokeWidth="2" opacity="0.65" />
@@ -737,7 +737,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_iceblock':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory isBoss cycleIdx={cycleIdx} />
           <polygon points="16,24 32,16 62,20 68,44 60,68 22,70 12,48" fill="#0ea5e9" stroke="#e0f2fe" strokeWidth="3.2" strokeLinejoin="round" />
           <polygon points="18,26 36,20 26,42" fill="#e0f2fe" opacity="0.6" />
@@ -748,7 +748,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_icedragon':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory isBoss cycleIdx={cycleIdx} />
           <polygon points="18,28 8,14 26,20" fill="#7dd3fc" stroke="#1e1b4b" strokeWidth="2.2" />
           <polygon points="62,28 72,14 54,20" fill="#7dd3fc" stroke="#1e1b4b" strokeWidth="2.2" />
@@ -759,7 +759,7 @@ const renderBespokeBoss = (shape, size, cycleIdx = 0) => {
       );
     case 'boss_ironhand':
       return (
-        <svg viewBox="0 0 80 80" width={size} height={size}>
+        <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
           <MonsterAccessory isBoss cycleIdx={cycleIdx} />
           <rect x="20" y="18" width="9" height="24" rx="4.5" fill="#fbbf24" stroke="#7f1d1d" strokeWidth="2.2" />
           <rect x="30" y="14" width="9" height="28" rx="4.5" fill="#fbbf24" stroke="#7f1d1d" strokeWidth="2.2" />
@@ -869,7 +869,7 @@ export const EnemyAvatar = ({ mode, zoneIdx = 0, isBoss = false, size = 84, mons
   // 每日 Boss：深夜饿死鬼
   if (mode === 'dailyBoss') {
     return (
-      <svg viewBox="0 0 96 96" width={size} height={size}>
+      <svg viewBox="0 0 96 96" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
         <defs>
           <radialGradient id="hungryGlow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#a855f7" stopOpacity="0.6" />
@@ -898,7 +898,7 @@ export const EnemyAvatar = ({ mode, zoneIdx = 0, isBoss = false, size = 84, mons
   if (monster) {
     const faceY = monster.shape === 'bowl' ? 47 : monster.shape === 'bottle' ? 46 : 44;
     return (
-      <svg viewBox="0 0 80 80" width={size} height={size}>
+      <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
         {renderModularShape(monster)}
         <MonsterFace mood={monster.mood} y={faceY} />
         <MonsterAccessory accessory={monster.accessory} isBoss={isBoss} cycleIdx={monster.cycleIdx || 0} />
@@ -912,7 +912,7 @@ export const EnemyAvatar = ({ mode, zoneIdx = 0, isBoss = false, size = 84, mons
     : ['#f59e0b', '#10b981', '#f97316', '#06b6d4', '#38bdf8'];
   const c = colors[zoneIdx % colors.length];
   return (
-    <svg viewBox="0 0 80 80" width={size} height={size}>
+    <svg viewBox="0 0 80 80" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
       {isBoss && (
         <path d="M22 18 L30 8 L40 16 L50 8 L58 18 Z" fill="#facc15" stroke="#b45309" strokeWidth="2.5" />
       )}

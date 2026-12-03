@@ -66,7 +66,12 @@ export const pickTargets = (units, rule = 'front_single') => {
   }
 };
 
-const createHeroBattleState = (hid, slotIdx, maxHp, startEnergy = 25, critDmgBonus = 0) => ({
+// 出手顺序机制参数：开局行动条按速度排名错开；行动条排队上限防止无限溢出
+const OPENING_ATB_BASE = 36;
+const OPENING_ATB_STEP = 7;
+const ACTION_ATB_CAP = 200;
+
+const createHeroBattleState = (hid, slotIdx, maxHp, startEnergy = 25, critDmgBonus = 0, startAtb = 0) => ({
   id: hid,
   slot: slotIdx,
   hp: maxHp,
@@ -80,7 +85,8 @@ const createHeroBattleState = (hid, slotIdx, maxHp, startEnergy = 25, critDmgBon
   critBuffTimer: 0,
   critBuffRatio: 0,
   critDmgBonus,
-  atb: Math.random() * 32,
+  atb: startAtb,
+  atbRate: 0,
   energy: Math.min(100, Math.max(0, startEnergy)),
   alive: true,
   berserked: false,
@@ -502,6 +508,13 @@ export class BattleEngine {
       debuffs: { ...e.debuffs },
     }));
     const totals = this.getTotalEnemyHp();
+    // 预测接下来的出手顺序（按行动条到达 100 所需时间升序）
+    const nextActors = Object.values(this.state.heroStates)
+      .filter((st) => st && st.alive && (st.frozen || 0) <= 0)
+      .map((st) => ({ id: st.id, slot: st.slot, eta: Math.max(0, 100 - st.atb) / Math.max(0.1, st.atbRate || 10) }))
+      .sort((a, b) => (a.eta - b.eta) || (a.slot - b.slot))
+      .slice(0, 3)
+      .map((x) => x.id);
     return {
       mode: this.mode,
       formationName: this.state.formationName,
@@ -523,6 +536,7 @@ export class BattleEngine {
       monsterTrait: this.getPrimaryBossTrait(),
       teamDeadBuff: this.state.scallionBuff,
       teamAtkStacks: this.state.teamAtkStacks,
+      nextActors,
     };
   }
 
@@ -534,6 +548,7 @@ export class BattleEngine {
     const colBonus = FORMULAS.getCollectionBonus(save.heroes).bonus;
     const bondBonus = FORMULAS.getBondBonuses(save.heroes);
     const states = {};
+    const rankList = [];
 
     formation.forEach((hid, slotIdx) => {
       if (!hid) return;
@@ -542,7 +557,15 @@ export class BattleEngine {
       const stats = FORMULAS.getHeroStats(hid, hSave, colBonus, bondBonus);
       const maxHp = Math.floor(stats.hp * (1 + platter.bonus));
       states[hid] = createHeroBattleState(hid, slotIdx, maxHp, stats.startEnergy, stats.critDmgBonus);
+      rankList.push({ hid, slotIdx, spd: stats.spd });
     });
+
+    // 确定性开局出手顺序：速度↓ → 站位↑，依次错开初始行动条
+    rankList
+      .sort((a, b) => (b.spd - a.spd) || (a.slotIdx - b.slotIdx))
+      .forEach((r, rank) => {
+        states[r.hid].atb = Math.max(0, OPENING_ATB_BASE - rank * OPENING_ATB_STEP);
+      });
 
     this.state.heroStates = states;
     this.state.scallionBuff = false;
@@ -826,7 +849,7 @@ export class BattleEngine {
     hooks.onEvent({
       type: 'floater',
       targetEnemyUid: targetEnemy.uid,
-      text: (isCrit ? '暴击 ' : '') + formatNum(dmg),
+      text: formatNum(dmg),
       floaterType: isCrit ? 'crit' : 'normal',
     });
     if (isCrit) this.emitShake(hooks, false);
@@ -1045,6 +1068,18 @@ export class BattleEngine {
     // 4. 敌方各单位独立特性技能 & 独立反击（按前排优先规则攻击我方阵型）
     const formation = normalizeFormation(save.formation, save.team, save.heroes);
 
+    // 预选本 Tick 出手的敌方单位（行动条最高且未被控制者）
+    let enemyActorUid = null;
+    let enemyActorAtb = 0;
+    eng.enemies.forEach((e) => {
+      if (!e.alive || (e.debuffs.stun || 0) > 0 || (e.debuffs.freeze || 0) > 0) return;
+      const projected = Math.min(ACTION_ATB_CAP, e.atb + 4.5 * (e.monster?.trait?.id === 'swift' ? 1.35 : 1.0));
+      if (projected >= 100 && projected > enemyActorAtb) {
+        enemyActorAtb = projected;
+        enemyActorUid = e.uid;
+      }
+    });
+
     for (let ei = 0; ei < eng.enemies.length; ei++) {
       const enemy = eng.enemies[ei];
       if (!enemy.alive || (enemy.debuffs.stun || 0) > 0 || (enemy.debuffs.freeze || 0) > 0) continue;
@@ -1088,10 +1123,10 @@ export class BattleEngine {
         }
       }
 
-      // 敌方独立 ATB 反击
+      // 敌方独立 ATB 反击（每 Tick 仅释放队首 1 名敲击，避免多怪同帧齐砍）
       const enemySpdMult = traitId === 'swift' ? 1.35 : 1.0;
-      enemy.atb += 4.5 * enemySpdMult;
-      if (enemy.atb >= 100) {
+      enemy.atb = Math.min(ACTION_ATB_CAP, enemy.atb + 4.5 * enemySpdMult);
+      if (enemy.atb >= 100 && enemy.uid === enemyActorUid) {
         enemy.atb -= 100;
         const allyUnits = Object.values(eng.heroStates);
         const targetAlly = pickTargets(allyUnits, 'front_single')[0];
@@ -1220,8 +1255,10 @@ export class BattleEngine {
       }
     }
 
-    // 5. 我方上阵食材自动攻击与技能（按前排→后排顺序行动，模块化技能处理器）
+    // 5. 我方上阵食材：行动条累积 → 出手队列排序 → 每 Tick 依次释放（模块化技能处理器）
     const globalSpd = (eng.microwaveActive > 0 ? 2.0 : 1.0) * (eng.scallionBuff ? 1.25 : 1.0);
+    const anyEnemyAliveForQueue = eng.enemies.some((e) => e.alive);
+    const readyQueue = [];
 
     for (let slotIdx = 0; slotIdx < formation.length; slotIdx++) {
       const heroId = formation[slotIdx];
@@ -1240,8 +1277,22 @@ export class BattleEngine {
 
       const stats = FORMULAS.getHeroStats(heroId, hSave, colBonus, bondBonus);
       st.critDmgBonus = stats.critDmgBonus || 0;
+      st.atbRate = stats.spd * 10 * globalSpd;
+      st.atb = Math.min(ACTION_ATB_CAP, st.atb + st.atbRate);
+
+      if (st.atb >= 100 && (mode === 'dailyBoss' || anyEnemyAliveForQueue)) {
+        readyQueue.push({ heroId, slotIdx, hSave, cfg, st, stats });
+      }
+    }
+
+    // 出手队列：行动条溢出值↓ → 速度↓ → 站位↑（前排优先）；未轮到者保留行动条继续排队
+    readyQueue.sort((a, b) => (b.st.atb - a.st.atb) || (b.stats.spd - a.stats.spd) || (a.slotIdx - b.slotIdx));
+    const maxHeroActs = eng.microwaveActive > 0 ? 2 : 1;
+
+    for (const actor of readyQueue.slice(0, maxHeroActs)) {
+      const { heroId, hSave, cfg, st, stats } = actor;
+      if (!st.alive || (st.frozen || 0) > 0) continue;
       const heroLv = hSave.level || 1;
-      st.atb += stats.spd * 10 * globalSpd;
 
       const anyEnemyAlive = eng.enemies.some((e) => e.alive);
       if (st.atb >= 100 && (mode === 'dailyBoss' || anyEnemyAlive)) {

@@ -36,6 +36,13 @@ export const SOLO_BOSS_SLOT = {
   zIndex: 18,
 };
 
+// 全局 UI 缩放档位倍率（纯配置外置，供 html 根字号与战场精灵尺寸同步读取）
+export const UI_SCALE_PRESETS = {
+  normal: 1,
+  large: 1.15,
+  xlarge: 1.3,
+};
+
 // 战斗舞台渲染比例与多状态投影参数（纯配置外置，保障全屏/布阵/34%抽屉视窗完整无裁切）
 export const BATTLE_STAGE_LAYOUT = {
   heroSpriteSize: 62,
@@ -57,6 +64,12 @@ export const BATTLE_STAGE_LAYOUT = {
     },
     drawerOpen: {
       transform: 'translate3d(0, -38.5%, 0) scale(0.56)',
+      transformOrigin: '50% 60%',
+    },
+    drawerFull: {
+      opacity: 0,
+      pointerEvents: 'none',
+      transform: 'translate3d(0, 0, 0) scale(1)',
       transformOrigin: '50% 60%',
     },
   },

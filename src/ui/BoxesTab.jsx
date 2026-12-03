@@ -8,25 +8,25 @@ import { BoxIcon } from './GameIcons';
 
 const BOX_CARD_THEME = {
   plastic: {
-    bg: 'bg-gradient-to-r from-[#23324a] via-[#1c2b44] to-[#162238]',
+    bg: 'bg-gradient-to-r from-[var(--fk-tint-sky)] via-[var(--fk-tint-sky)] to-[var(--fk-surface)]',
     stripe: 'bg-gradient-to-r from-slate-300 to-slate-500',
     badge: 'bg-slate-600 text-white',
     rateColor: 'text-slate-200',
   },
   glass: {
-    bg: 'bg-gradient-to-r from-[#12334d] via-[#152d47] to-[#132238]',
+    bg: 'bg-gradient-to-r from-[var(--fk-tint-sky)] via-[var(--fk-tint-sky)] to-[var(--fk-surface)]',
     stripe: 'bg-gradient-to-r from-sky-300 via-cyan-400 to-blue-500',
     badge: 'bg-sky-500 text-[#080d18]',
     rateColor: 'text-sky-200',
   },
   vacuum: {
-    bg: 'bg-gradient-to-r from-[#2d1646] via-[#24193f] to-[#162138]',
+    bg: 'bg-gradient-to-r from-[var(--fk-tint-purple)] via-[var(--fk-tint-purple)] to-[var(--fk-surface)]',
     stripe: 'bg-gradient-to-r from-fuchsia-400 via-purple-400 to-indigo-400',
     badge: 'bg-fuchsia-500 text-white',
     rateColor: 'text-fuchsia-200',
   },
   gold: {
-    bg: 'bg-gradient-to-r from-[#3a250e] via-[#2b2016] to-[#192238]',
+    bg: 'bg-gradient-to-r from-[var(--fk-tint-amber)] via-[var(--fk-tint-amber)] to-[var(--fk-surface)]',
     stripe: 'bg-gradient-to-r from-yellow-200 via-amber-400 to-orange-500',
     badge: 'bg-amber-400 text-[#080d18]',
     rateColor: 'text-amber-200',
@@ -45,17 +45,17 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
   return (
     <div className="space-y-3 pb-2">
       {/* 1. 50 / 150 / 300 / 500 开盒积分循环奖励能量条 */}
-      <div className="p-3 rounded-2xl comic-card bg-[#162540] space-y-2.5">
+      <div className="p-3 rounded-2xl comic-card bg-[var(--fk-surface-3)] space-y-2.5">
         <div className="flex items-center justify-between text-xs font-black">
           <span className="text-amber-300 flex items-center gap-1.5 comic-text-stroke">
             <Award className="w-4 h-4 text-amber-400" /> 开盒积分循环奖励
           </span>
-          <span className="text-sky-200 px-2 py-0.5 rounded-lg comic-inset text-[11px] tabular-nums">
+          <span className="text-sky-200 px-2 py-0.5 rounded-lg comic-inset text-[0.6875rem] tabular-nums">
             {save.boxMilestonePts} / 500 分
           </span>
         </div>
 
-        <div className="w-full h-3.5 bg-[#0b1324] rounded-full overflow-hidden border-2 border-[#080d18] shadow-[inset_0_2px_4px_rgba(0,0,0,0.7)]">
+        <div className="w-full h-3.5 bg-[var(--fk-well)] rounded-full overflow-hidden border-2 border-[#080d18] shadow-[inset_0_2px_4px_rgba(0,0,0,0.7)]">
           <div
             className="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-yellow-300 transition-all duration-300 relative"
             style={{ width: `${milestonePct}%` }}
@@ -79,11 +79,11 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                     ? 'comic-inset text-slate-500 opacity-75'
                     : canClaim
                     ? 'comic-btn comic-btn-gold'
-                    : 'comic-card-sm bg-[#101c33] text-slate-300'
+                    : 'comic-card-sm bg-[var(--fk-surface)] text-slate-300'
                 }`}
               >
-                <div className="text-[10px] font-black tabular-nums">{claimed ? '已领' : m.label}</div>
-                <div className="text-[9px] font-bold truncate mt-0.5">{m.rewardText.split(' ')[0]}</div>
+                <div className="text-[0.625rem] font-black tabular-nums">{claimed ? '已领' : m.label}</div>
+                <div className="text-[0.5625rem] font-bold truncate mt-0.5">{m.rewardText.split(' ')[0]}</div>
               </button>
             );
           })}
@@ -91,12 +91,12 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
       </div>
 
       {/* 2. 心愿食材漫画画框（红将 / 橙将各 1 槽） */}
-      <div className="p-3 rounded-2xl comic-card bg-[#1c2038] space-y-2">
+      <div className="p-3 rounded-2xl comic-card bg-[var(--fk-tint-purple)] space-y-2">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-black text-rose-200 flex items-center gap-1.5 comic-text-stroke">
             <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" /> 心愿食材 UP
           </span>
-          <span className="text-[9.5px] px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-400/50 text-amber-200 font-black">
+          <span className="text-[0.59375rem] px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-400/50 text-amber-200 font-black">
             抽中同品质 50% 必出
           </span>
         </div>
@@ -107,7 +107,7 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
               rarity: 'red',
               label: '红将心愿',
               hero: redWishHero,
-              bg: 'from-[#361527] to-[#141e34]',
+              bg: 'from-[var(--fk-tint-red)] to-[var(--fk-surface)]',
               frame: 'border-rose-400',
               tag: 'bg-rose-500 text-white',
             },
@@ -115,7 +115,7 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
               rarity: 'orange',
               label: '橙将心愿',
               hero: orangeWishHero,
-              bg: 'from-[#362411] to-[#141e34]',
+              bg: 'from-[var(--fk-tint-amber)] to-[var(--fk-surface)]',
               frame: 'border-amber-400',
               tag: 'bg-amber-400 text-[#080d18]',
             },
@@ -130,7 +130,7 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                   active ? 'ring-2 ring-sky-300' : ''
                 }`}
               >
-                <div className={`w-10 h-10 rounded-xl bg-[#0b1324] border-2 ${slot.frame} flex items-center justify-center shrink-0`}>
+                <div className={`w-10 h-10 rounded-xl bg-[var(--fk-well)] border-2 ${slot.frame} flex items-center justify-center shrink-0`}>
                   {slot.hero ? (
                     <HeroAvatar id={slot.hero.id} size={34} />
                   ) : (
@@ -138,10 +138,10 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className={`inline-block text-[8.5px] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black ${slot.tag}`}>
+                  <span className={`inline-block text-[0.53125rem] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black ${slot.tag}`}>
                     {slot.label}
                   </span>
-                  <div className="text-[11px] font-black text-white truncate mt-0.5 comic-text-stroke">
+                  <div className="text-[0.6875rem] font-black text-white truncate mt-0.5 comic-text-stroke">
                     {slot.hero ? (slot.hero.shortName || slot.hero.name) : '点击设置'}
                   </div>
                 </div>
@@ -153,7 +153,7 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
         {/* 展开心愿池网格 */}
         {pickingRarity && (
           <div className="pt-2 border-t-2 border-[#080d18] space-y-2 animate-comic-pop">
-            <div className="flex items-center justify-between text-[10px]">
+            <div className="flex items-center justify-between text-[0.625rem]">
               <span className="font-black text-sky-200">
                 选择{pickingRarity === 'red' ? '红将' : '橙将'}心愿（再次点击已选可取消）
               </span>
@@ -181,14 +181,14 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                     className={`p-1.5 rounded-xl comic-card-sm flex flex-col items-center gap-0.5 active:translate-y-[1px] transition ${
                       selected
                         ? 'bg-amber-500/30 ring-2 ring-amber-300'
-                        : `bg-[#121e35] ${rStyle.border}`
+                        : `bg-[var(--fk-surface)] ${rStyle.border}`
                     }`}
                   >
                     <HeroAvatar id={cfg.id} size={36} />
-                    <span className="text-[9.5px] font-black text-white truncate max-w-full">
+                    <span className="text-[0.59375rem] font-black text-slate-100 truncate max-w-full">
                       {cfg.shortName || cfg.name}
                     </span>
-                    <span className={`text-[8px] font-bold ${fStyle.color}`}>{fStyle.name}</span>
+                    <span className={`text-[0.5rem] font-bold ${fStyle.color}`}>{fStyle.name}</span>
                   </button>
                 );
               })}
@@ -210,21 +210,21 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="relative w-14 h-14 rounded-2xl comic-inset flex items-center justify-center shrink-0">
                     <BoxIcon type={box.id} size={48} className={qty > 0 ? 'drop-shadow-[0_3px_4px_rgba(0,0,0,0.65)]' : 'opacity-55 grayscale-[30%]'} />
-                    <span className={`absolute -bottom-1 -right-1 text-[9.5px] font-black px-1.5 py-[1px] rounded-md border-2 border-[#080d18] tabular-nums shadow-[0_1.5px_0_#080d18] ${
+                    <span className={`absolute -bottom-1 -right-1 text-[0.59375rem] font-black px-1.5 py-[1px] rounded-md border-2 border-[#080d18] tabular-nums shadow-[0_1.5px_0_#080d18] ${
                       qty > 0 ? 'bg-amber-400 text-[#080d18]' : 'bg-slate-800 text-slate-400'
                     }`}>
                       ×{qty}
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <div className="font-black text-[13.5px] text-white comic-text-stroke flex items-center gap-1.5">
+                    <div className="font-black text-[0.84375rem] text-white comic-text-stroke flex items-center gap-1.5">
                       <span className="truncate">{box.name}</span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-1 flex-wrap tabular-nums">
-                      <span className="text-[9.5px] px-1.5 py-[1px] rounded-md bg-[#0b1324] border border-[#080d18] text-sky-200 font-black">
+                      <span className="text-[0.59375rem] px-1.5 py-[1px] rounded-md bg-[var(--fk-well)] border border-[#080d18] text-sky-200 font-black">
                         +{box.points}积分
                       </span>
-                      <span className={`text-[9.5px] px-1.5 py-[1px] rounded-md bg-[#0b1324] border border-[#080d18] font-black inline-flex items-center gap-0.5 ${theme.rateColor}`}>
+                      <span className={`text-[0.59375rem] px-1.5 py-[1px] rounded-md bg-[var(--fk-well)] border border-[#080d18] font-black inline-flex items-center gap-0.5 ${theme.rateColor}`}>
                         <Sparkles className="w-2.5 h-2.5 text-amber-300" />
                         红将率 {redRate}%
                       </span>
@@ -237,7 +237,7 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                     type="button"
                     onClick={() => onOpenBoxes(box.id, 1)}
                     disabled={qty < 1}
-                    className="px-2.5 py-2.5 rounded-xl comic-btn comic-btn-slate text-white font-black text-xs whitespace-nowrap"
+                    className="px-2.5 py-2.5 rounded-xl comic-btn comic-btn-slate font-black text-xs whitespace-nowrap"
                   >
                     开1个
                   </button>

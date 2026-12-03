@@ -17,14 +17,14 @@ export default function DungeonsTab({
   return (
     <div className="space-y-3 pb-2">
       {/* 1. 主人的大扫除（无尽爬塔漫画海报卡） */}
-      <div className="relative rounded-2xl comic-card overflow-hidden bg-[#1e1532]">
+      <div className="relative rounded-2xl comic-card overflow-hidden bg-[var(--fk-tint-purple)]">
         <img
           src={DUNGEON_BG_IMAGES.tower}
           alt=""
           draggable={false}
           className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#1a0f2e]/85 via-[#171830]/82 to-[#0d1426]/95 pointer-events-none" />
+        <div className="absolute inset-0 opacity-88 bg-gradient-to-b from-[var(--fk-tint-purple)] via-[var(--fk-tint-sky)] to-[var(--fk-well)] pointer-events-none" />
 
         <div className="relative z-10 p-3.5 space-y-2.5">
           <div className="flex items-start justify-between gap-2">
@@ -36,18 +36,18 @@ export default function DungeonsTab({
                 <h3 className="font-black text-sm text-white comic-text-stroke truncate">
                   主人的大扫除 · 无尽爬塔
                 </h3>
-                <p className="text-[10.5px] text-fuchsia-100/90 font-bold mt-0.5">
+                <p className="text-[0.65625rem] text-fuchsia-200 font-bold mt-0.5">
                   每层掉食盐与保鲜膜，每 10 层必送真空盒！
                 </p>
               </div>
             </div>
-            <span className="shrink-0 px-2.5 py-1 rounded-xl bg-fuchsia-500 border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-white text-[11px] font-black tabular-nums">
+            <span className="shrink-0 px-2.5 py-1 rounded-xl bg-fuchsia-500 border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-white text-[0.6875rem] font-black tabular-nums">
               第 {save.towerFloor} 层
             </span>
           </div>
 
           <div className="flex items-center justify-between gap-2 comic-inset px-3 py-2 rounded-xl text-xs">
-            <label className="flex items-center gap-2 cursor-pointer font-black text-slate-100 text-[11px]">
+            <label className="flex items-center gap-2 cursor-pointer font-black text-slate-100 text-[0.6875rem]">
               <input
                 type="checkbox"
                 checked={save.autoTower}
@@ -56,7 +56,7 @@ export default function DungeonsTab({
               />
               自动连爬下一层
             </label>
-            <span className="text-[10.5px] text-amber-300 font-black flex items-center gap-1 tabular-nums shrink-0">
+            <span className="text-[0.65625rem] text-amber-300 font-black flex items-center gap-1 tabular-nums shrink-0">
               <BoxIcon type="vacuum" size={18} />
               第 {nextVacuumFloor} 层送真空盒
             </span>
@@ -74,14 +74,14 @@ export default function DungeonsTab({
       </div>
 
       {/* 2. 深夜饿死鬼（每日 Boss 30s DPS 竞速海报卡） */}
-      <div className="relative rounded-2xl comic-card overflow-hidden bg-[#131a34]">
+      <div className="relative rounded-2xl comic-card overflow-hidden bg-[var(--fk-tint-sky)]">
         <img
           src={DUNGEON_BG_IMAGES.dailyBoss}
           alt=""
           draggable={false}
           className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#13173a]/85 via-[#131d36]/84 to-[#0b1326]/95 pointer-events-none" />
+        <div className="absolute inset-0 opacity-88 bg-gradient-to-b from-[var(--fk-tint-sky)] via-[var(--fk-tint-sky)] to-[var(--fk-well)] pointer-events-none" />
 
         <div className="relative z-10 p-3.5 space-y-2.5">
           <div className="flex items-start justify-between gap-2">
@@ -93,12 +93,12 @@ export default function DungeonsTab({
                 <h3 className="font-black text-sm text-white comic-text-stroke truncate">
                   深夜饿死鬼 · 每日 Boss
                 </h3>
-                <p className="text-[10.5px] text-sky-100/90 font-bold mt-0.5">
+                <p className="text-[0.65625rem] text-sky-200 font-bold mt-0.5">
                   30 秒极限输出竞速，按总伤害领阶梯大奖！
                 </p>
               </div>
             </div>
-            <span className={`shrink-0 px-2.5 py-1 rounded-xl border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-[11px] font-black tabular-nums ${
+            <span className={`shrink-0 px-2.5 py-1 rounded-xl border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-[0.6875rem] font-black tabular-nums ${
               save.dailyBoss.attemptsLeft > 0 ? 'bg-emerald-400 text-[#080d18]' : 'bg-slate-700 text-slate-300'
             }`}>
               次数 {save.dailyBoss.attemptsLeft}/3
@@ -106,27 +106,27 @@ export default function DungeonsTab({
           </div>
 
           <div className="flex items-center justify-between gap-2 comic-inset px-3 py-2 rounded-xl text-xs">
-            <span className="text-slate-200 font-bold flex items-center gap-1 tabular-nums text-[11px]">
+            <span className="text-slate-200 font-bold flex items-center gap-1 tabular-nums text-[0.6875rem]">
               <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               历史最高 <strong className="text-amber-300 font-black">{formatNum(save.dailyBoss.bestDamage)}</strong>
             </span>
             <button
               type="button"
               onClick={onResetDailyTestAttempts}
-              className="text-[10px] px-2 py-1 rounded-lg comic-btn comic-btn-slate text-sky-200 font-black flex items-center gap-1 whitespace-nowrap"
+              className="text-[0.625rem] px-2 py-1 rounded-lg comic-btn comic-btn-slate text-sky-200 font-black flex items-center gap-1 whitespace-nowrap"
             >
               <RefreshCw className="w-2.5 h-2.5" /> 刷新测试次数
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+          <div className="grid grid-cols-2 gap-1.5 text-[0.65625rem]">
             {DAILY_BOSS_TIERS.map((t) => {
               const reached = (save.dailyBoss.bestDamage || 0) >= t.dmg;
               return (
                 <div
                   key={t.dmg}
                   className={`px-2.5 py-1.5 rounded-xl border-2 border-[#080d18] flex items-center justify-between gap-1 tabular-nums ${
-                    reached ? 'bg-amber-500/20 text-amber-100' : 'bg-[#0d1629]/90 text-slate-200'
+                    reached ? 'bg-amber-500/20 text-amber-100' : 'bg-[var(--fk-surface-2)] text-slate-200'
                   }`}
                 >
                   <span className="font-bold">{formatNum(t.dmg)}伤</span>

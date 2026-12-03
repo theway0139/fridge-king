@@ -6,7 +6,7 @@ import React from 'react';
 
 /** 食盐罐（核心金币货币） */
 export const SaltIcon = ({ size = 18, className = '' }) => (
-  <svg viewBox="0 0 36 36" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+  <svg viewBox="0 0 36 36" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
     {/* 金属多孔盐罐盖 */}
     <rect x="10" y="4" width="16" height="6" rx="2.5" fill="#cbd5e1" stroke="#090e1a" strokeWidth="2.4" />
     <circle cx="15" cy="7" r="1" fill="#334155" />
@@ -25,7 +25,7 @@ export const SaltIcon = ({ size = 18, className = '' }) => (
 
 /** 保鲜膜卷（突破 / 进阶 / 洗炼核心材料） */
 export const WrapIcon = ({ size = 18, className = '' }) => (
-  <svg viewBox="0 0 36 36" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+  <svg viewBox="0 0 36 36" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
     {/* 拉出的半透明反光保鲜膜片 */}
     <path d="M18 11 L32 6 L33 19 L20 22 Z" fill="#bae6fd" fillOpacity="0.85" stroke="#090e1a" strokeWidth="2.2" strokeLinejoin="round" />
     <line x1="22" y1="12" x2="29" y2="10" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.9" />
@@ -44,7 +44,7 @@ export const BoxIcon = ({ type = 'plastic', size = 44, className = '' }) => {
   switch (type) {
     case 'glass':
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 64 64" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
           {/* 底部投影 */}
           <ellipse cx="32" cy="56" rx="22" ry="4" fill="#090e1a" opacity="0.35" />
           {/* 晶透冰蓝厚壁玻璃盒身 */}
@@ -66,7 +66,7 @@ export const BoxIcon = ({ type = 'plastic', size = 44, className = '' }) => {
 
     case 'vacuum':
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 64 64" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
           <ellipse cx="32" cy="56" rx="22" ry="4" fill="#090e1a" opacity="0.4" />
           {/* 紫晶高压厚盒体 */}
           <path d="M10 26 L54 26 L50 52 C49.5 54 47 55 44 55 L20 55 C17 55 14.5 54 14 52 Z" fill="#9333ea" stroke="#090e1a" strokeWidth="3.2" strokeLinejoin="round" />
@@ -88,7 +88,7 @@ export const BoxIcon = ({ type = 'plastic', size = 44, className = '' }) => {
 
     case 'gold':
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 64 64" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
           <ellipse cx="32" cy="57" rx="23" ry="4" fill="#090e1a" opacity="0.42" />
           {/* 顶部皇家小皇冠 */}
           <path d="M21 16 L24 6 L32 12 L40 6 L43 16 Z" fill="#fde047" stroke="#090e1a" strokeWidth="2.6" strokeLinejoin="round" />
@@ -113,7 +113,7 @@ export const BoxIcon = ({ type = 'plastic', size = 44, className = '' }) => {
     case 'plastic':
     default:
       return (
-        <svg viewBox="0 0 64 64" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 64 64" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
           <ellipse cx="32" cy="56" rx="21" ry="4" fill="#090e1a" opacity="0.32" />
           {/* 经典半透明塑料盒身 */}
           <path d="M11 26 L53 26 L49 52 C48.5 54 46.5 55 44 55 L20 55 C17.5 55 15.5 54 15 52 Z" fill="#cbd5e1" stroke="#090e1a" strokeWidth="3.2" strokeLinejoin="round" />
@@ -136,7 +136,7 @@ export const EquipIcon = ({ slotId = 'knife', size = 36, className = '' }) => {
   switch (slotId) {
     case 'knife':
       return (
-        <svg viewBox="0 0 48 48" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 48 48" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
           {/* 木纹刀柄 */}
           <path d="M8 34 L17 25 L22 30 L13 39 C11.5 40.5 9.5 40.5 8 39 C6.5 37.5 6.5 35.5 8 34 Z" fill="#b45309" stroke="#090e1a" strokeWidth="2.6" strokeLinejoin="round" />
           <circle cx="11.5" cy="35.5" r="1.4" fill="#fef08a" />
@@ -153,7 +153,7 @@ export const EquipIcon = ({ slotId = 'knife', size = 36, className = '' }) => {
 
     case 'wrap':
       return (
-        <svg viewBox="0 0 48 48" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 48 48" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
           {/* 韧性保鲜膜生命大盾 */}
           <path d="M24 6 L40 12 L38 28 C37 36 31 41 24 44 C17 41 11 36 10 28 L8 12 Z" fill="#10b981" stroke="#090e1a" strokeWidth="3" strokeLinejoin="round" />
           <path d="M24 10 L36 15 L34.5 27 C33.8 33 29.5 37 24 39.5 C18.5 37 14.2 33 13.5 27 L12 15 Z" fill="#a7f3d0" opacity="0.85" />
@@ -167,7 +167,7 @@ export const EquipIcon = ({ slotId = 'knife', size = 36, className = '' }) => {
 
     case 'foil':
       return (
-        <svg viewBox="0 0 48 48" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 48 48" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
           {/* 银亮厚铝箔折叠胸甲 */}
           <path d="M14 9 L20 13 L28 13 L34 9 L42 16 L38 25 L35 23 L35 40 L13 40 L13 23 L10 25 L6 16 Z" fill="#94a3b8" stroke="#090e1a" strokeWidth="2.8" strokeLinejoin="round" />
           {/* 金属折面高光 */}
@@ -181,7 +181,7 @@ export const EquipIcon = ({ slotId = 'knife', size = 36, className = '' }) => {
     case 'icepack':
     default:
       return (
-        <svg viewBox="0 0 48 48" width={size} height={size} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
+        <svg viewBox="0 0 48 48" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }} className={`inline-block shrink-0 ${className}`} aria-hidden="true">
           {/* 冰蓝凝霜蓄冷冰袋 */}
           <rect x="8" y="10" width="32" height="30" rx="7" fill="#0ea5e9" stroke="#090e1a" strokeWidth="3" />
           {/* 顶部压边封口 */}

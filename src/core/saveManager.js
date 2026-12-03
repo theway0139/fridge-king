@@ -3,7 +3,7 @@ import { AFFIX_POOL, AFFIX_RARITIES } from '../data/equipment.js';
 import { getTodayKey } from './formulas.js';
 
 // ============================================================================
-// SAVE MANAGER v7 WITH SEAMLESS v1~v6 -> v7 MIGRATION
+// SAVE MANAGER v9 WITH SEAMLESS v1~v8 -> v9 MIGRATION
 // ============================================================================
 export const SAVE_KEY = 'fridge_king_save_v1';
 
@@ -13,6 +13,12 @@ export const defaultEquipAffixes = () => ({ knife: [], wrap: [], foil: [], icepa
 export const defaultTalents = () => ({ t1: null, t2: null, t3: null });
 export const defaultFormation = () => ['withered_scallion', null, null, null, null];
 export const defaultWishlist = () => ({ red: null, orange: null });
+
+// v9 界面与战斗偏好设置
+export const UI_SCALE_IDS = ['normal', 'large', 'xlarge'];
+export const UI_THEME_IDS = ['night', 'day', 'auto'];
+export const BATTLE_SPEED_UNLOCK_STAGE = 30; // 通关第 30 关（maxStage > 30）解锁二倍速
+export const isBattleSpeedUnlocked = (save) => (Number(save?.maxStage) || 1) > BATTLE_SPEED_UNLOCK_STAGE;
 
 const VALID_AFFIX_KEYS = new Set(AFFIX_POOL.map((a) => a.key));
 const VALID_AFFIX_RARITIES = new Set(AFFIX_RARITIES.map((r) => r.id));
@@ -111,7 +117,7 @@ export const formationToTeam = (formation) => (Array.isArray(formation) ? format
 export const createInitialSave = () => {
   const formation = defaultFormation();
   return {
-    saveVersion: 8,
+    saveVersion: 9,
     lastActiveAt: Date.now(),
     stage: 1,
     maxStage: 1,
@@ -149,6 +155,9 @@ export const createInitialSave = () => {
     },
     soundEnabled: true,
     bgmEnabled: true,
+    uiScale: 'large',
+    uiTheme: 'night',
+    battleSpeed: 1,
   };
 };
 
@@ -194,7 +203,7 @@ export const migrateSave = (raw) => {
   return {
     ...base,
     ...raw,
-    saveVersion: 8,
+    saveVersion: 9,
     stage: safeStage,
     maxStage: safeMaxStage,
     heroes,
@@ -210,6 +219,9 @@ export const migrateSave = (raw) => {
     dailyBoss,
     soundEnabled,
     bgmEnabled,
+    uiScale: UI_SCALE_IDS.includes(raw.uiScale) ? raw.uiScale : base.uiScale,
+    uiTheme: UI_THEME_IDS.includes(raw.uiTheme) ? raw.uiTheme : base.uiTheme,
+    battleSpeed: Number(raw.battleSpeed) === 2 ? 2 : 1,
   };
 };
 
