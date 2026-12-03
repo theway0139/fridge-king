@@ -1,5 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Copy, Crown, Gift, Map, Music, Trash2, Upload, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Copy,
+  Crown,
+  Gift,
+  Heart,
+  Map,
+  Music,
+  Sparkles,
+  Trash2,
+  Upload,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
 import {
   ZONES,
@@ -10,6 +25,49 @@ import {
 } from '../data/stages';
 import { FORMULAS, formatNum } from '../core/formulas';
 import { HeroAvatar } from './Avatars';
+import { BoxIcon, SaltIcon, WrapIcon } from './GameIcons';
+
+const RARITY_ORDER = { red: 3, orange: 2, purple: 1 };
+
+const GACHA_THEME = {
+  red: {
+    ribbon: '欧皇爆红！红将碎片出货',
+    ribbonCls: 'bg-gradient-to-r from-rose-500 via-red-500 to-amber-400 text-white',
+    stageBg: 'from-rose-950 via-[#351325] to-[#111d34]',
+    rayColor: 'rgba(251, 113, 133, 0.28)',
+    borderAccent: 'border-rose-400',
+  },
+  orange: {
+    ribbon: '金光闪耀！橙将碎片到手',
+    ribbonCls: 'bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-[#080d18]',
+    stageBg: 'from-amber-950 via-[#322211] to-[#111d34]',
+    rayColor: 'rgba(251, 191, 36, 0.28)',
+    borderAccent: 'border-amber-400',
+  },
+  purple: {
+    ribbon: '紫气东来！新食材碎片',
+    ribbonCls: 'bg-gradient-to-r from-purple-500 via-fuchsia-500 to-indigo-500 text-white',
+    stageBg: 'from-purple-950 via-[#25153a] to-[#111d34]',
+    rayColor: 'rgba(192, 132, 252, 0.25)',
+    borderAccent: 'border-purple-400',
+  },
+  resource: {
+    ribbon: '冰箱补给大丰收！',
+    ribbonCls: 'bg-gradient-to-r from-sky-400 to-cyan-400 text-[#080d18]',
+    stageBg: 'from-sky-950 via-[#152844] to-[#111d34]',
+    rayColor: 'rgba(56, 189, 248, 0.22)',
+    borderAccent: 'border-sky-400',
+  },
+};
+
+const inferBoxId = (modal) => {
+  if (modal?.boxId) return modal.boxId;
+  const name = modal?.boxName || '';
+  if (name.includes('黄金')) return 'gold';
+  if (name.includes('真空')) return 'vacuum';
+  if (name.includes('玻璃')) return 'glass';
+  return 'plastic';
+};
 
 export default function Modals({
   save,
@@ -21,6 +79,7 @@ export default function Modals({
   onToggleSound,
   boxResultModal,
   onCloseBoxResult,
+  onOpenBoxes,
   dailyResultModal,
   onCloseDailyResult,
   offlineModal,
@@ -62,57 +121,198 @@ export default function Modals({
 
   return (
     <>
-      {/* ================= 弹窗 1：开保鲜盒结果 ================= */}
-      {boxResultModal && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-slate-900 border-2 border-amber-400 rounded-2xl p-4 space-y-3 shadow-2xl">
-            <div className="text-center">
-              <div className="text-base font-black text-amber-300">🎉 {boxResultModal.boxName} x{boxResultModal.count}</div>
-              <div className="text-xs text-sky-300 font-bold mt-0.5">获得开盒积分 +{boxResultModal.pts}</div>
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-              <div className="bg-slate-800 p-2 rounded-lg text-center">🧂 食盐 +{formatNum(boxResultModal.salt)}</div>
-              <div className="bg-slate-800 p-2 rounded-lg text-center">🎞️ 保鲜膜 +{boxResultModal.wraps}</div>
-            </div>
-            <div className="space-y-1.5 max-h-44 overflow-y-auto">
-              {Object.entries(boxResultModal.shards).map(([hid, amt]) => {
-                const cfg = HEROES.find((h) => h.id === hid);
-                const rStyle = RARITY_STYLES[cfg.rarity];
-                return (
-                  <div key={hid} className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800 border ${rStyle.border}`}>
-                    <div className="flex items-center gap-2">
-                      <HeroAvatar id={hid} size={26} />
-                      <span className={`text-xs font-black ${rStyle.text}`}>{cfg.name}</span>
-                    </div>
-                    <span className="text-xs font-black text-white">碎片 +{amt}</span>
+      {/* ================= 弹窗 1：高光仪式感开保鲜盒结果 ================= */}
+      {boxResultModal && (() => {
+        const resolvedBoxId = inferBoxId(boxResultModal);
+        const remainingBoxes = save?.boxes?.[resolvedBoxId] || 0;
+        const nextOpenCount = Math.min(boxResultModal.count || 10, remainingBoxes);
+        const shardEntries = Object.entries(boxResultModal.shards || {})
+          .map(([hid, amt]) => ({ hid, amt, cfg: HEROES.find((h) => h.id === hid) }))
+          .filter((item) => item.cfg)
+          .sort((a, b) => {
+            const rd = (RARITY_ORDER[b.cfg.rarity] || 0) - (RARITY_ORDER[a.cfg.rarity] || 0);
+            if (rd !== 0) return rd;
+            return b.amt - a.amt;
+          });
+
+        const bestRarity = shardEntries.some((s) => s.cfg.rarity === 'red')
+          ? 'red'
+          : shardEntries.some((s) => s.cfg.rarity === 'orange')
+          ? 'orange'
+          : shardEntries.length > 0
+          ? 'purple'
+          : 'resource';
+        const gachaTheme = GACHA_THEME[bestRarity];
+        const revealKey = boxResultModal.revealId || `${resolvedBoxId}_${boxResultModal.count}_${boxResultModal.salt}`;
+
+        return (
+          <div
+            onClick={onCloseBoxResult}
+            className="absolute inset-0 bg-slate-950/86 backdrop-blur-[2px] z-50 flex items-center justify-center p-3.5"
+          >
+            <div
+              key={revealKey}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[360px] rounded-[26px] comic-modal bg-[#111d34] overflow-hidden animate-comic-pop"
+            >
+              {/* 顶部漫画放射光开盒舞台 */}
+              <div className={`relative px-4 pt-4 pb-3 bg-gradient-to-b ${gachaTheme.stageBg} border-b-[2.5px] border-[#080d18] text-center overflow-hidden`}>
+                <div
+                  className="absolute left-1/2 top-1/2 w-[340px] h-[340px] pointer-events-none animate-sunburst"
+                  style={{
+                    background: `repeating-conic-gradient(${gachaTheme.rayColor} 0deg 14deg, transparent 14deg 28deg)`,
+                  }}
+                />
+                <div className="relative z-10 flex flex-col items-center">
+                  <span className={`inline-flex items-center gap-1 px-3 py-0.5 rounded-full border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-[10.5px] font-black ${gachaTheme.ribbonCls}`}>
+                    <Sparkles className="w-3 h-3" />
+                    {gachaTheme.ribbon}
+                  </span>
+
+                  <div className="my-2 drop-shadow-[0_8px_12px_rgba(0,0,0,0.75)]">
+                    <BoxIcon type={resolvedBoxId} size={66} className="animate-gacha-box" />
                   </div>
-                );
-              })}
+
+                  <div className="text-base font-black text-white comic-text-stroke tabular-nums">
+                    {boxResultModal.boxName} ×{boxResultModal.count}
+                  </div>
+                  <div className="text-[11px] text-sky-200 font-black mt-0.5 tabular-nums">
+                    开盒积分 +{boxResultModal.pts}
+                  </div>
+                </div>
+              </div>
+
+              {/* 战利品主体 */}
+              <div className="p-3.5 space-y-3">
+                {/* 基础资源获得 */}
+                <div className="grid grid-cols-2 gap-2 text-xs font-black tabular-nums">
+                  <div className="comic-inset py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-amber-200">
+                    <SaltIcon size={18} />
+                    <span>食盐 +{formatNum(boxResultModal.salt)}</span>
+                  </div>
+                  <div className="comic-inset py-2 px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-sky-200">
+                    <WrapIcon size={18} />
+                    <span>保鲜膜 +{boxResultModal.wraps}</span>
+                  </div>
+                </div>
+
+                {/* 食材碎片逐张弹入高光网格 */}
+                {shardEntries.length > 0 && (
+                  <div className={`grid ${shardEntries.length === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-2 max-h-52 overflow-y-auto pr-0.5`}>
+                    {shardEntries.map(({ hid, amt, cfg }, idx) => {
+                      const rStyle = RARITY_STYLES[cfg.rarity];
+                      const isHighRarity = cfg.rarity === 'red' || cfg.rarity === 'orange';
+                      const isWishlistHit =
+                        save?.wishlist?.red === hid || save?.wishlist?.orange === hid;
+
+                      return (
+                        <div
+                          key={`${revealKey}_${hid}`}
+                          style={{ animationDelay: `${Math.min(idx, 10) * 55}ms` }}
+                          className={`relative overflow-hidden rounded-2xl comic-card-sm p-2 flex items-center gap-2 animate-gacha-card ${
+                            cfg.rarity === 'red'
+                              ? 'bg-gradient-to-br from-[#3d1527] to-[#1a2238] border-rose-400'
+                              : cfg.rarity === 'orange'
+                              ? 'bg-gradient-to-br from-[#3b2712] to-[#1a2238] border-amber-400'
+                              : 'bg-gradient-to-br from-[#27183c] to-[#1a2238] border-purple-400'
+                          }`}
+                        >
+                          {/* 红将 / 橙将斜向高光扫过 */}
+                          {isHighRarity && (
+                            <div
+                              className="absolute inset-y-0 w-10 bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none animate-comic-shimmer"
+                              style={{ animationDelay: `${idx * 140}ms` }}
+                            />
+                          )}
+
+                          {isWishlistHit && (
+                            <span className="absolute top-1 right-1 z-10 px-1.5 py-[1px] rounded-md bg-rose-500 border border-[#080d18] text-white text-[8px] font-black flex items-center gap-0.5 shadow-[0_1.5px_0_#080d18]">
+                              <Heart className="w-2.5 h-2.5 fill-white" /> 心愿
+                            </span>
+                          )}
+
+                          <div className="w-11 h-11 rounded-xl bg-[#0c1426] border-2 border-[#080d18] flex items-center justify-center shrink-0">
+                            <HeroAvatar id={hid} size={38} />
+                          </div>
+                          <div className="min-w-0 flex-1 relative z-10">
+                            <span className={`inline-block text-[8px] px-1 rounded border border-[#080d18] font-black ${rStyle.badge}`}>
+                              {rStyle.label}将
+                            </span>
+                            <div className="text-[11px] font-black text-white truncate mt-0.5">
+                              {cfg.shortName || cfg.name}
+                            </div>
+                            <div className="text-[11px] font-black text-amber-300 tabular-nums">
+                              碎片 +{amt}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* 底部 3D 操作按钮（随时可关闭或连开） */}
+                <div className="flex items-center gap-2 pt-1">
+                  {onOpenBoxes && remainingBoxes > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenBoxes(resolvedBoxId, nextOpenCount)}
+                      className="flex-1 py-2.5 rounded-xl comic-btn comic-btn-emerald font-black text-xs whitespace-nowrap tabular-nums"
+                    >
+                      再开 ×{nextOpenCount}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onCloseBoxResult}
+                    className="flex-1 py-2.5 rounded-xl comic-btn comic-btn-gold font-black text-sm whitespace-nowrap"
+                  >
+                    收下战利品
+                  </button>
+                </div>
+              </div>
             </div>
-            <button onClick={onCloseBoxResult} className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-black text-sm active:scale-95">
-              收下战利品
-            </button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ================= 弹窗 2：每日 Boss 结算 ================= */}
       {dailyResultModal && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-slate-900 border-2 border-indigo-400 rounded-2xl p-4 space-y-3 text-center shadow-2xl">
-            <div className="text-lg font-black text-indigo-300">👻 深夜饿死鬼结算</div>
-            <div className="bg-slate-950/80 p-3 rounded-xl border border-indigo-500/40">
-              <div className="text-xs text-slate-400">30秒累计伤害</div>
-              <div className="text-2xl font-black text-amber-300 mt-0.5">{formatNum(dailyResultModal.damage)}</div>
-              <div className="text-xs text-emerald-300 font-bold mt-1">达成评级：【{dailyResultModal.tierLabel}】</div>
+        <div className="absolute inset-0 bg-slate-950/86 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-xs comic-modal bg-[#111d34] rounded-[24px] p-4 space-y-3 text-center animate-comic-pop">
+            <div className="text-lg font-black text-indigo-200 comic-text-stroke">👻 深夜饿死鬼结算</div>
+            <div className="comic-inset p-3.5 rounded-2xl">
+              <div className="text-[11px] text-slate-300 font-bold">30 秒累计伤害</div>
+              <div className="text-2xl font-black text-amber-300 mt-0.5 comic-text-stroke tabular-nums">
+                {formatNum(dailyResultModal.damage)}
+              </div>
+              <div className="inline-block mt-1.5 px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400/60 text-xs text-emerald-300 font-black">
+                达成评级 · 【{dailyResultModal.tierLabel}】
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-              <div className="bg-slate-800 p-2 rounded-lg">🧂 +{formatNum(dailyResultModal.salt)}</div>
-              <div className="bg-slate-800 p-2 rounded-lg">🎞️ +{dailyResultModal.wraps}</div>
-              {dailyResultModal.vacuum > 0 && <div className="bg-purple-900/60 p-2 rounded-lg">📦 真空盒 +{dailyResultModal.vacuum}</div>}
-              {dailyResultModal.gold > 0 && <div className="bg-amber-900/60 p-2 rounded-lg">🏆 黄金盒 +{dailyResultModal.gold}</div>}
+            <div className="grid grid-cols-2 gap-2 text-xs font-black tabular-nums">
+              <div className="comic-card-sm bg-[#162642] p-2 rounded-xl flex items-center justify-center gap-1.5 text-amber-200">
+                <SaltIcon size={16} /> +{formatNum(dailyResultModal.salt)}
+              </div>
+              <div className="comic-card-sm bg-[#162642] p-2 rounded-xl flex items-center justify-center gap-1.5 text-sky-200">
+                <WrapIcon size={16} /> +{dailyResultModal.wraps}
+              </div>
+              {dailyResultModal.vacuum > 0 && (
+                <div className="comic-card-sm bg-purple-950/90 p-2 rounded-xl flex items-center justify-center gap-1.5 text-fuchsia-200">
+                  <BoxIcon type="vacuum" size={20} /> 真空盒 +{dailyResultModal.vacuum}
+                </div>
+              )}
+              {dailyResultModal.gold > 0 && (
+                <div className="comic-card-sm bg-amber-950/90 p-2 rounded-xl flex items-center justify-center gap-1.5 text-amber-200">
+                  <BoxIcon type="gold" size={20} /> 黄金盒 +{dailyResultModal.gold}
+                </div>
+              )}
             </div>
-            <button onClick={onCloseDailyResult} className="w-full py-2.5 rounded-xl bg-indigo-500 text-white font-black text-sm active:scale-95">
+            <button
+              type="button"
+              onClick={onCloseDailyResult}
+              className="w-full py-2.5 rounded-xl comic-btn comic-btn-sky font-black text-sm"
+            >
               领取奖励
             </button>
           </div>
@@ -121,19 +321,26 @@ export default function Modals({
 
       {/* ================= 弹窗 3：离线挂机收益 ================= */}
       {offlineModal && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-slate-900 border-2 border-sky-400 rounded-2xl p-4 space-y-3 text-center shadow-2xl">
-            <div className="text-lg font-black text-sky-300">🌙 离线挂机收益</div>
-            <p className="text-xs text-slate-300">
-              离开了 <span className="text-amber-300 font-bold">{Math.floor(offlineModal.seconds / 60)} 分钟</span>（上限 8 小时），食材小队为你搜刮了：
+        <div className="absolute inset-0 bg-slate-950/86 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-xs comic-modal bg-[#111d34] rounded-[24px] p-4 space-y-3 text-center animate-comic-pop">
+            <div className="text-lg font-black text-sky-200 comic-text-stroke">🌙 离线挂机收益</div>
+            <p className="text-xs text-slate-200 font-bold leading-relaxed">
+              离开了 <span className="text-amber-300 font-black tabular-nums">{Math.floor(offlineModal.seconds / 60)} 分钟</span>（上限 8 小时），食材小队为你搜刮了：
             </p>
-            <div className="grid grid-cols-2 gap-2 text-sm font-black">
-              <div className="bg-slate-800 p-2.5 rounded-xl">🧂 +{formatNum(offlineModal.salt)}</div>
-              <div className="bg-slate-800 p-2.5 rounded-xl">📦 塑料盒 +{offlineModal.boxes}</div>
+            <div className="grid grid-cols-2 gap-2 text-sm font-black tabular-nums">
+              <div className="comic-inset p-2.5 rounded-2xl flex flex-col items-center gap-1 text-amber-200">
+                <SaltIcon size={26} />
+                <span>+{formatNum(offlineModal.salt)}</span>
+              </div>
+              <div className="comic-inset p-2.5 rounded-2xl flex flex-col items-center gap-1 text-sky-200">
+                <BoxIcon type="plastic" size={28} />
+                <span>塑料盒 +{offlineModal.boxes}</span>
+              </div>
             </div>
             <button
+              type="button"
               onClick={onClaimOffline}
-              className="w-full py-2.5 rounded-xl bg-sky-500 text-slate-950 font-black text-sm active:scale-95"
+              className="w-full py-2.5 rounded-xl comic-btn comic-btn-gold font-black text-sm"
             >
               一键领取
             </button>
@@ -141,52 +348,52 @@ export default function Modals({
         </div>
       )}
 
-      {/* ================= 弹窗 4：温区地图（每区1000关+无尽周目）& 首通里程碑礼盒 ================= */}
+      {/* ================= 弹窗 4：温区地图 & 首通里程碑礼盒 ================= */}
       {showStageMapModal && (
         <div
           onClick={onCloseStageMap}
-          className="absolute inset-0 bg-slate-950/88 backdrop-blur-sm z-50 flex items-center justify-center p-3"
+          className="absolute inset-0 bg-slate-950/88 backdrop-blur-[2px] z-50 flex items-center justify-center p-3"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[380px] max-h-[84%] bg-slate-900 border-2 border-sky-500/70 rounded-2xl flex flex-col shadow-2xl overflow-hidden"
+            className="w-full max-w-[385px] max-h-[85%] comic-modal bg-[#111d34] rounded-[26px] flex flex-col overflow-hidden animate-comic-pop"
           >
             {/* 顶部标题栏 */}
-            <div className="px-3.5 py-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-1.5">
-                <Map className="w-4 h-4 text-sky-400" />
-                <span className="font-black text-sm text-sky-200">冰箱温区与首通礼盒</span>
+            <div className="px-3.5 py-2.5 bg-[#0c1629] border-b-[2.5px] border-[#080d18] flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <Map className="w-4 h-4 text-sky-300" />
+                <span className="font-black text-sm text-amber-200 comic-text-stroke">冰箱温区与首通礼盒</span>
               </div>
-              <button onClick={onCloseStageMap} className="p-1 rounded-full bg-slate-800 text-slate-300 hover:text-white active:scale-90">
+              <button
+                type="button"
+                onClick={onCloseStageMap}
+                className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
+              >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* 进度概览条 */}
-            <div className="px-3 py-2 bg-gradient-to-r from-slate-950 via-indigo-950/60 to-slate-950 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
+            <div className="px-3.5 py-2 bg-[#162540] border-b-2 border-[#080d18] flex items-center justify-between gap-2 shrink-0 tabular-nums">
               <div className="flex items-center gap-2 text-[11px] font-black">
                 <span className="text-amber-300">当前 第{curStage}关</span>
                 <span className="text-slate-500">|</span>
                 <span className="text-emerald-300">最高 第{maxStage}关</span>
               </div>
-              <span className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
-                currentLoop > 1
-                  ? 'bg-fuchsia-600/30 border-fuchsia-400 text-fuchsia-200'
-                  : 'bg-sky-900/60 border-sky-500/60 text-sky-200'
+              <span className={`text-[10px] font-black px-2 py-0.5 rounded-lg border-2 border-[#080d18] ${
+                currentLoop > 1 ? 'bg-fuchsia-600 text-white' : 'bg-sky-700 text-white'
               }`}>
                 {currentLoop > 1 ? `无尽第 ${currentLoop} 周目` : '一周目 · 5000关'}
               </span>
             </div>
 
-            {/* 双 Tab 切换 */}
-            <div className="grid grid-cols-2 gap-1.5 p-2 bg-slate-950/60 border-b border-slate-800 shrink-0">
+            {/* 双 Tab 3D 切换 */}
+            <div className="grid grid-cols-2 gap-2 p-2.5 bg-[#0e192f] border-b-2 border-[#080d18] shrink-0">
               <button
                 type="button"
                 onClick={() => setStageMapTab('zones')}
-                className={`py-1.5 rounded-xl text-xs font-black flex items-center justify-center gap-1 transition active:scale-95 ${
-                  stageMapTab === 'zones'
-                    ? 'bg-sky-500 text-slate-950 shadow'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                className={`py-1.5 rounded-xl text-xs font-black flex items-center justify-center gap-1 whitespace-nowrap ${
+                  stageMapTab === 'zones' ? 'comic-btn comic-btn-sky' : 'comic-btn comic-btn-slate text-slate-300'
                 }`}
               >
                 <Map className="w-3.5 h-3.5" /> 5大温区地图
@@ -194,15 +401,13 @@ export default function Modals({
               <button
                 type="button"
                 onClick={() => setStageMapTab('milestones')}
-                className={`relative py-1.5 rounded-xl text-xs font-black flex items-center justify-center gap-1 transition active:scale-95 ${
-                  stageMapTab === 'milestones'
-                    ? 'bg-amber-500 text-slate-950 shadow'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                className={`relative py-1.5 rounded-xl text-xs font-black flex items-center justify-center gap-1 whitespace-nowrap ${
+                  stageMapTab === 'milestones' ? 'comic-btn comic-btn-gold' : 'comic-btn comic-btn-slate text-slate-300'
                 }`}
               >
                 <Gift className="w-3.5 h-3.5" /> 首通礼盒
                 {claimableList.length > 0 && (
-                  <span className="px-1.5 py-[1px] rounded-full bg-emerald-500 text-slate-950 text-[9px] font-black">
+                  <span className="px-1.5 py-[1px] rounded-full bg-emerald-400 border border-[#080d18] text-[#080d18] text-[9px] font-black tabular-nums">
                     {claimableList.length}
                   </span>
                 )}
@@ -210,7 +415,7 @@ export default function Modals({
             </div>
 
             {/* 内容滚动区 */}
-            <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#111d34]">
               {stageMapTab === 'zones' ? (
                 <>
                   {ZONES.map((z) => {
@@ -225,15 +430,10 @@ export default function Modals({
                     return (
                       <div
                         key={z.id}
-                        className={`relative rounded-xl overflow-hidden border p-2.5 space-y-1.5 ${
-                          active
-                            ? 'border-amber-400 shadow-[0_0_14px_rgba(251,191,36,0.28)]'
-                            : conquered
-                            ? 'border-emerald-500/60'
-                            : 'border-slate-700/80 opacity-80'
+                        className={`relative rounded-2xl comic-card overflow-hidden p-2.5 space-y-1.5 ${
+                          active ? 'ring-2 ring-amber-400' : !unlocked ? 'opacity-80' : ''
                         }`}
                       >
-                        {/* 温区实景背景图 */}
                         {z.bgImage && (
                           <img
                             src={z.bgImage}
@@ -241,46 +441,45 @@ export default function Modals({
                             className="absolute inset-0 w-full h-full object-cover object-center opacity-35 pointer-events-none"
                           />
                         )}
-                        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/75 to-slate-950/85 pointer-events-none" />
+                        <div className="absolute inset-0 bg-gradient-to-r from-[#0a1324]/92 via-[#0d182d]/82 to-[#0a1324]/88 pointer-events-none" />
 
                         <div className="relative z-10 flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className={`font-black text-xs ${z.accent}`}>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`font-black text-xs comic-text-stroke ${z.accent}`}>
                                 温区{z.id + 1} · {z.name}
                               </span>
-                              <span className="text-[9px] font-bold text-slate-300 bg-slate-900/90 px-1.5 py-[1px] rounded">
+                              <span className="text-[9px] font-black text-slate-200 bg-[#0c1426] border border-[#080d18] px-1.5 py-[1px] rounded-md tabular-nums">
                                 第{startStage}~{endStage}关
                               </span>
                             </div>
-                            <div className="text-[10px] text-slate-300 mt-0.5 flex items-center gap-1">
+                            <div className="text-[10px] text-slate-200 font-bold mt-1 flex items-center gap-1">
                               <Crown className="w-3 h-3 text-amber-400 shrink-0" />
                               <span className="truncate">终极霸主：{z.finalBoss || z.boss} (第{endStage}关)</span>
                             </div>
                           </div>
 
-                          <span className={`shrink-0 text-[9px] font-black px-2 py-0.5 rounded-full border ${
+                          <span className={`shrink-0 text-[9.5px] font-black px-2 py-0.5 rounded-lg border-2 border-[#080d18] ${
                             conquered
-                              ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                              ? 'bg-emerald-400 text-[#080d18]'
                               : active
-                              ? 'bg-amber-500/25 border-amber-300 text-amber-200'
+                              ? 'bg-amber-400 text-[#080d18]'
                               : unlocked
-                              ? 'bg-sky-500/20 border-sky-400 text-sky-200'
-                              : 'bg-slate-900 border-slate-700 text-slate-500'
+                              ? 'bg-sky-500 text-white'
+                              : 'bg-slate-800 text-slate-400'
                           }`}>
                             {conquered ? '✓ 已征服' : active ? '⚔️ 攻略中' : unlocked ? '已解锁' : '未解锁'}
                           </span>
                         </div>
 
-                        {/* 1000 关进度条 */}
-                        <div className="relative z-10 space-y-0.5">
-                          <div className="w-full h-2 rounded-full bg-slate-950/90 border border-slate-700/80 overflow-hidden">
+                        <div className="relative z-10 space-y-1">
+                          <div className="w-full h-2.5 rounded-full bg-[#0b1324] border-2 border-[#080d18] overflow-hidden">
                             <div
-                              className={`h-full transition-all ${conquered ? 'bg-emerald-400' : 'bg-gradient-to-r from-sky-500 to-amber-400'}`}
+                              className={`h-full transition-all ${conquered ? 'bg-emerald-400' : 'bg-gradient-to-r from-sky-400 to-amber-400'}`}
                               style={{ width: `${pct}%` }}
                             />
                           </div>
-                          <div className="flex items-center justify-between text-[9px] font-bold text-slate-300">
+                          <div className="flex items-center justify-between text-[9.5px] font-black text-slate-200 tabular-nums">
                             <span>已通关 {clearedInZone} / {STAGES_PER_ZONE} 关</span>
                             <span>{pct.toFixed(1)}%</span>
                           </div>
@@ -289,8 +488,8 @@ export default function Modals({
                     );
                   })}
 
-                  <div className="p-2 rounded-xl bg-indigo-950/50 border border-indigo-500/40 text-[10px] text-indigo-200 font-bold text-center leading-relaxed">
-                    ✨ 突破第 5000 关【极寒冷冻室】后自动开启<strong className="text-amber-300">无尽周目</strong>，每 5000 关一轮无限闯关、无上限！
+                  <div className="p-2.5 rounded-2xl comic-inset text-[10px] text-indigo-200 font-bold text-center leading-relaxed">
+                    ✨ 突破第 5000 关【极寒冷冻室】后自动开启 <strong className="text-amber-300">无尽周目</strong>，每 5000 关一轮无限闯关！
                   </div>
                 </>
               ) : (
@@ -299,7 +498,7 @@ export default function Modals({
                     <button
                       type="button"
                       onClick={onClaimAllStageMilestones}
-                      className="w-full py-2 rounded-xl bg-gradient-to-r from-emerald-500 via-amber-400 to-orange-400 text-slate-950 font-black text-xs shadow active:scale-95 flex items-center justify-center gap-1.5"
+                      className="w-full py-2.5 rounded-xl comic-btn comic-btn-emerald font-black text-xs flex items-center justify-center gap-1.5"
                     >
                       <Gift className="w-4 h-4" /> 一键领取全部可领礼盒 ({claimableList.length} 份)
                     </button>
@@ -309,55 +508,85 @@ export default function Modals({
                     const isClaimable = m.status === 'claimable';
                     const saltPreview = Math.floor(FORMULAS.getEnemyRewardSalt(Math.max(curStage, m.stage)) * m.saltMult);
                     const remain = Math.max(0, m.stage - clearedStages);
-                    const tierBorder = m.tier === 'mythic'
-                      ? 'border-rose-400/80 bg-rose-950/30'
+                    const tierBg = m.tier === 'mythic'
+                      ? 'bg-[#2c1524]'
                       : m.tier === 'legendary'
-                      ? 'border-amber-400/80 bg-amber-950/30'
+                      ? 'bg-[#2b2013]'
                       : m.tier === 'epic'
-                      ? 'border-purple-400/75 bg-purple-950/30'
-                      : 'border-slate-700 bg-slate-800/70';
+                      ? 'bg-[#221636]'
+                      : 'bg-[#172642]';
 
                     return (
-                      <div key={m.stage} className={`p-2.5 rounded-xl border space-y-1.5 ${tierBorder}`}>
+                      <div key={m.stage} className={`p-2.5 rounded-2xl comic-card-sm space-y-2 ${tierBg}`}>
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="font-black text-xs text-white truncate">{m.label}</div>
-                            <div className="text-[9px] text-slate-300 font-bold mt-0.5">
-                              目标：首次通关第 <span className="text-amber-300">{m.stage}</span> 关
+                            <div className="font-black text-xs text-white comic-text-stroke truncate">{m.label}</div>
+                            <div className="text-[9.5px] text-slate-300 font-bold mt-0.5 tabular-nums">
+                              目标：首次通关第 <span className="text-amber-300 font-black">{m.stage}</span> 关
                             </div>
                           </div>
                           {isClaimable ? (
                             <button
                               type="button"
                               onClick={() => onClaimStageMilestone?.(m.stage)}
-                              className="shrink-0 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[10px] font-black active:scale-95 animate-pulse shadow"
+                              className="shrink-0 px-3 py-1.5 rounded-xl comic-btn comic-btn-emerald text-[10.5px] font-black whitespace-nowrap"
                             >
                               领取礼盒
                             </button>
                           ) : (
-                            <span className="shrink-0 px-2 py-1 rounded-lg bg-slate-950/80 border border-slate-700 text-slate-400 text-[10px] font-bold">
+                            <span className="shrink-0 px-2.5 py-1 rounded-xl comic-inset text-slate-300 text-[10px] font-black tabular-nums">
                               还差 {remain} 关
                             </span>
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1 flex-wrap text-[9px] font-black">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-950/75 text-amber-200">🧂+{formatNum(saltPreview)}</span>
-                          {m.wraps > 0 && <span className="px-1.5 py-0.5 rounded bg-slate-950/75 text-sky-200">🎞️+{m.wraps}</span>}
-                          {m.plastic > 0 && <span className="px-1.5 py-0.5 rounded bg-slate-950/75 text-slate-200">📦塑料盒×{m.plastic}</span>}
-                          {m.glass > 0 && <span className="px-1.5 py-0.5 rounded bg-sky-950/80 text-sky-200">📦玻璃盒×{m.glass}</span>}
-                          {m.vacuum > 0 && <span className="px-1.5 py-0.5 rounded bg-purple-950/80 text-purple-200">📦真空盒×{m.vacuum}</span>}
-                          {m.gold > 0 && <span className="px-1.5 py-0.5 rounded bg-amber-900/80 text-yellow-200">🏆黄金盒×{m.gold}</span>}
-                          {m.orangeShards > 0 && <span className="px-1.5 py-0.5 rounded bg-orange-950/80 text-orange-200">🟠心愿橙片+{m.orangeShards}</span>}
-                          {m.redShards > 0 && <span className="px-1.5 py-0.5 rounded bg-rose-950/90 text-rose-200">🔴心愿红片+{m.redShards}</span>}
+                        <div className="flex items-center gap-1.5 flex-wrap text-[9.5px] font-black tabular-nums">
+                          <span className="px-1.5 py-0.5 rounded-lg bg-[#0c1426] border border-[#080d18] text-amber-200 inline-flex items-center gap-1">
+                            <SaltIcon size={12} />+{formatNum(saltPreview)}
+                          </span>
+                          {m.wraps > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-lg bg-[#0c1426] border border-[#080d18] text-sky-200 inline-flex items-center gap-1">
+                              <WrapIcon size={12} />+{m.wraps}
+                            </span>
+                          )}
+                          {m.plastic > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-lg bg-[#0c1426] border border-[#080d18] text-slate-200 inline-flex items-center gap-1">
+                              <BoxIcon type="plastic" size={14} />塑料×{m.plastic}
+                            </span>
+                          )}
+                          {m.glass > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-lg bg-sky-950 border border-[#080d18] text-sky-200 inline-flex items-center gap-1">
+                              <BoxIcon type="glass" size={14} />玻璃×{m.glass}
+                            </span>
+                          )}
+                          {m.vacuum > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-lg bg-purple-950 border border-[#080d18] text-fuchsia-200 inline-flex items-center gap-1">
+                              <BoxIcon type="vacuum" size={14} />真空×{m.vacuum}
+                            </span>
+                          )}
+                          {m.gold > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-lg bg-amber-950 border border-[#080d18] text-amber-200 inline-flex items-center gap-1">
+                              <BoxIcon type="gold" size={14} />黄金×{m.gold}
+                            </span>
+                          )}
+                          {m.orangeShards > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-lg bg-orange-950 border border-[#080d18] text-orange-200">
+                              橙心愿片 +{m.orangeShards}
+                            </span>
+                          )}
+                          {m.redShards > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-lg bg-rose-950 border border-[#080d18] text-rose-200">
+                              红心愿片 +{m.redShards}
+                            </span>
+                          )}
                         </div>
                       </div>
                     );
                   })}
 
-                  <div className="text-[9px] text-center text-slate-400 font-bold pt-1 flex items-center justify-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                    <span>100关后每 50 / 100 / 500 / 1000 关持续生成无限首通礼盒</span>
+                  <div className="text-[9.5px] text-center text-slate-400 font-bold pt-1 flex items-center justify-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span>100 关后每 50 / 100 / 500 / 1000 关持续生成无限首通礼盒</span>
                   </div>
                 </>
               )}
@@ -366,28 +595,41 @@ export default function Modals({
         </div>
       )}
 
-      {/* ================= 弹窗 5：存档设置 ================= */}
+      {/* ================= 弹窗 5：存档与音频设置 ================= */}
       {showSettingsModal && (
-        <div className="absolute inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-2xl">
+        <div
+          onClick={onCloseSettings}
+          className="absolute inset-0 bg-slate-950/86 backdrop-blur-[2px] z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-xs comic-modal bg-[#111d34] rounded-[24px] p-4 space-y-3 animate-comic-pop"
+          >
             <div className="flex items-center justify-between">
-              <span className="font-black text-sm text-sky-300">⚙️ 存档与设置 (Save v{saveVersion})</span>
-              <button onClick={onCloseSettings} className="p-1 text-slate-400 hover:text-white"><X className="w-4 h-4" /></button>
+              <span className="font-black text-sm text-amber-200 comic-text-stroke">
+                ⚙️ 存档与设置 (Save v{saveVersion})
+              </span>
+              <button
+                type="button"
+                onClick={onCloseSettings}
+                className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
+
             {/* 音乐与音效独立控制区 */}
-            <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="font-bold text-slate-400">当前配乐</span>
+            <div className="p-2.5 rounded-2xl comic-inset space-y-2">
+              <div className="flex items-center justify-between text-[10.5px]">
+                <span className="font-bold text-slate-300">当前配乐</span>
                 <span className="font-black text-amber-300">🎵 {currentTrackName || '冰箱深夜奇遇'}</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={onToggleBgm}
-                  className={`py-1.5 px-2 rounded-lg border text-xs font-black flex items-center justify-center gap-1 active:scale-95 transition ${
-                    bgmEnabled
-                      ? 'bg-amber-500/20 border-amber-400/70 text-amber-200'
-                      : 'bg-slate-900 border-slate-700 text-slate-400'
+                  className={`py-2 px-2 rounded-xl text-xs font-black flex items-center justify-center gap-1 ${
+                    bgmEnabled ? 'comic-btn comic-btn-gold' : 'comic-btn comic-btn-slate text-slate-400'
                   }`}
                 >
                   <Music className="w-3.5 h-3.5" /> 音乐: {bgmEnabled ? '开' : '关'}
@@ -395,33 +637,43 @@ export default function Modals({
                 <button
                   type="button"
                   onClick={onToggleSound}
-                  className={`py-1.5 px-2 rounded-lg border text-xs font-black flex items-center justify-center gap-1 active:scale-95 transition ${
-                    soundEnabled
-                      ? 'bg-sky-500/20 border-sky-400/70 text-sky-200'
-                      : 'bg-slate-900 border-slate-700 text-slate-400'
+                  className={`py-2 px-2 rounded-xl text-xs font-black flex items-center justify-center gap-1 ${
+                    soundEnabled ? 'comic-btn comic-btn-sky' : 'comic-btn comic-btn-slate text-slate-400'
                   }`}
                 >
                   {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />} 音效: {soundEnabled ? '开' : '关'}
                 </button>
               </div>
             </div>
+
             <textarea
               value={importText}
               onChange={(e) => onChangeImportText(e.target.value)}
               placeholder="粘贴 Base64 存档码导入，或点击下方导出..."
-              className="w-full h-20 p-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500"
+              className="w-full h-20 p-2.5 rounded-xl comic-inset text-xs font-mono text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400"
             />
+
             <div className="grid grid-cols-2 gap-2">
-              <button onClick={onExportSave} className="py-2 rounded-lg bg-sky-600 text-xs font-black flex items-center justify-center gap-1 active:scale-95">
+              <button
+                type="button"
+                onClick={onExportSave}
+                className="py-2 rounded-xl comic-btn comic-btn-sky text-xs font-black flex items-center justify-center gap-1"
+              >
                 <Copy className="w-3.5 h-3.5" /> 导出存档
               </button>
-              <button onClick={onImportSave} className="py-2 rounded-lg bg-emerald-600 text-xs font-black flex items-center justify-center gap-1 active:scale-95">
+              <button
+                type="button"
+                onClick={onImportSave}
+                className="py-2 rounded-xl comic-btn comic-btn-emerald text-xs font-black flex items-center justify-center gap-1"
+              >
                 <Upload className="w-3.5 h-3.5" /> 导入存档
               </button>
             </div>
+
             <button
+              type="button"
               onClick={onOpenResetConfirm}
-              className="w-full py-2 rounded-lg bg-red-950/80 border border-red-700 text-red-300 text-xs font-black flex items-center justify-center gap-1 active:scale-95"
+              className="w-full py-2 rounded-xl comic-btn comic-btn-crimson text-xs font-black flex items-center justify-center gap-1"
             >
               <Trash2 className="w-3.5 h-3.5" /> 重置所有进度
             </button>
@@ -432,12 +684,29 @@ export default function Modals({
       {/* ================= 弹窗 6：重置二次确认 ================= */}
       {resetConfirm && (
         <div className="absolute inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-xs bg-slate-900 border-2 border-red-500 rounded-2xl p-4 space-y-3 text-center">
-            <AlertTriangle className="w-8 h-8 text-red-400 mx-auto" />
-            <div className="font-black text-white">确定要重置所有游戏进度吗？</div>
-            <div className="grid grid-cols-2 gap-2">
-              <button onClick={onCancelReset} className="py-2 rounded-xl bg-slate-700 text-xs font-black">取消</button>
-              <button onClick={onConfirmReset} className="py-2 rounded-xl bg-red-600 text-xs font-black">确认重置</button>
+          <div className="w-full max-w-xs comic-modal bg-[#181526] rounded-[24px] p-4 space-y-3 text-center animate-comic-pop">
+            <div className="w-12 h-12 rounded-2xl bg-rose-600/20 border-2 border-rose-500 flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-7 h-7 text-rose-400" />
+            </div>
+            <div className="font-black text-white comic-text-stroke">确定要重置所有游戏进度吗？</div>
+            <div className="text-[11px] text-slate-300 font-bold">
+              重置后当前存档将被清空，建议先导出 Base64 存档码备份。
+            </div>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={onCancelReset}
+                className="py-2 rounded-xl comic-btn comic-btn-slate text-xs font-black"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={onConfirmReset}
+                className="py-2 rounded-xl comic-btn comic-btn-crimson text-xs font-black"
+              >
+                确认重置
+              </button>
             </div>
           </div>
         </div>

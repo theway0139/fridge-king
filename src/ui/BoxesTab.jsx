@@ -1,9 +1,37 @@
 import React, { useState } from 'react';
-import { Award, Heart, X } from 'lucide-react';
+import { Award, Heart, Sparkles, X } from 'lucide-react';
 import { BOXES, BOX_MILESTONES } from '../data/boxes';
 import { FACTIONS, HEROES, RARITY_STYLES } from '../data/heroes';
 import { normalizeWishlist } from '../core/saveManager';
 import { HeroAvatar } from './Avatars';
+import { BoxIcon } from './GameIcons';
+
+const BOX_CARD_THEME = {
+  plastic: {
+    bg: 'bg-gradient-to-r from-[#23324a] via-[#1c2b44] to-[#162238]',
+    stripe: 'bg-gradient-to-r from-slate-300 to-slate-500',
+    badge: 'bg-slate-600 text-white',
+    rateColor: 'text-slate-200',
+  },
+  glass: {
+    bg: 'bg-gradient-to-r from-[#12334d] via-[#152d47] to-[#132238]',
+    stripe: 'bg-gradient-to-r from-sky-300 via-cyan-400 to-blue-500',
+    badge: 'bg-sky-500 text-[#080d18]',
+    rateColor: 'text-sky-200',
+  },
+  vacuum: {
+    bg: 'bg-gradient-to-r from-[#2d1646] via-[#24193f] to-[#162138]',
+    stripe: 'bg-gradient-to-r from-fuchsia-400 via-purple-400 to-indigo-400',
+    badge: 'bg-fuchsia-500 text-white',
+    rateColor: 'text-fuchsia-200',
+  },
+  gold: {
+    bg: 'bg-gradient-to-r from-[#3a250e] via-[#2b2016] to-[#192238]',
+    stripe: 'bg-gradient-to-r from-yellow-200 via-amber-400 to-orange-500',
+    badge: 'bg-amber-400 text-[#080d18]',
+    rateColor: 'text-amber-200',
+  },
+};
 
 export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWishlist }) {
   const [pickingRarity, setPickingRarity] = useState(null); // null | 'red' | 'orange'
@@ -12,21 +40,30 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
   const redWishHero = wishlist.red ? HEROES.find((h) => h.id === wishlist.red) : null;
   const orangeWishHero = wishlist.orange ? HEROES.find((h) => h.id === wishlist.orange) : null;
   const pickerPool = pickingRarity ? HEROES.filter((h) => h.rarity === pickingRarity) : [];
+  const milestonePct = Math.min(100, (save.boxMilestonePts / 500) * 100);
 
   return (
     <div className="space-y-3 pb-2">
-      {/* 50 / 150 / 300 / 500 积分循环进度条 */}
-      <div className="p-3 rounded-xl bg-slate-800/90 border border-sky-800/60 space-y-2.5">
+      {/* 1. 50 / 150 / 300 / 500 开盒积分循环奖励能量条 */}
+      <div className="p-3 rounded-2xl comic-card bg-[#162540] space-y-2.5">
         <div className="flex items-center justify-between text-xs font-black">
-          <span className="text-amber-300 flex items-center gap-1"><Award className="w-4 h-4" /> 开盒积分循环奖励</span>
-          <span className="text-sky-300">{save.boxMilestonePts} / 500 分</span>
+          <span className="text-amber-300 flex items-center gap-1.5 comic-text-stroke">
+            <Award className="w-4 h-4 text-amber-400" /> 开盒积分循环奖励
+          </span>
+          <span className="text-sky-200 px-2 py-0.5 rounded-lg comic-inset text-[11px] tabular-nums">
+            {save.boxMilestonePts} / 500 分
+          </span>
         </div>
-        <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
+
+        <div className="w-full h-3.5 bg-[#0b1324] rounded-full overflow-hidden border-2 border-[#080d18] shadow-[inset_0_2px_4px_rgba(0,0,0,0.7)]">
           <div
-            className="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-yellow-300 transition-all duration-300"
-            style={{ width: `${Math.min(100, (save.boxMilestonePts / 500) * 100)}%` }}
-          />
+            className="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-yellow-300 transition-all duration-300 relative"
+            style={{ width: `${milestonePct}%` }}
+          >
+            <div className="absolute inset-x-0 top-0 h-[40%] bg-white/35" />
+          </div>
         </div>
+
         <div className="grid grid-cols-4 gap-1.5">
           {BOX_MILESTONES.map((m) => {
             const claimed = save.boxMilestoneClaimed.includes(m.pts);
@@ -34,37 +71,54 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
             return (
               <button
                 key={m.pts}
+                type="button"
                 onClick={() => onClaimMilestone(m)}
                 disabled={!canClaim}
-                className={`p-1.5 rounded-lg border text-center transition ${
+                className={`p-1.5 rounded-xl text-center transition ${
                   claimed
-                    ? 'bg-slate-900/60 border-slate-700 text-slate-500'
+                    ? 'comic-inset text-slate-500 opacity-75'
                     : canClaim
-                    ? 'bg-amber-500/20 border-amber-400 text-amber-200 animate-pulse active:scale-95'
-                    : 'bg-slate-900/80 border-slate-700 text-slate-400'
+                    ? 'comic-btn comic-btn-gold'
+                    : 'comic-card-sm bg-[#101c33] text-slate-300'
                 }`}
               >
-                <div className="text-[10px] font-black">{claimed ? '已领' : m.label}</div>
-                <div className="text-[9px] truncate mt-0.5">{m.rewardText.split(' ')[0]}</div>
+                <div className="text-[10px] font-black tabular-nums">{claimed ? '已领' : m.label}</div>
+                <div className="text-[9px] font-bold truncate mt-0.5">{m.rewardText.split(' ')[0]}</div>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* 心愿食材选择条（红将 / 橙将各 1 槽，命中对应稀有度时 50% 概率必出） */}
-      <div className="p-2.5 rounded-xl bg-slate-800/90 border border-rose-500/40 space-y-2">
+      {/* 2. 心愿食材漫画画框（红将 / 橙将各 1 槽） */}
+      <div className="p-3 rounded-2xl comic-card bg-[#1c2038] space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-black text-rose-200 flex items-center gap-1">
-            <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" /> 心愿食材
+          <span className="text-xs font-black text-rose-200 flex items-center gap-1.5 comic-text-stroke">
+            <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" /> 心愿食材 UP
           </span>
-          <span className="text-[10px] text-amber-300 font-bold">抽中同品质时 50% 必出</span>
+          <span className="text-[9.5px] px-2 py-0.5 rounded-lg bg-amber-400/15 border border-amber-400/50 text-amber-200 font-black">
+            抽中同品质 50% 必出
+          </span>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           {[
-            { rarity: 'red', label: '红将心愿', hero: redWishHero, border: 'border-red-500/70', bg: 'from-red-950/80 to-slate-900/90', tag: 'bg-red-600 text-white' },
-            { rarity: 'orange', label: '橙将心愿', hero: orangeWishHero, border: 'border-amber-400/70', bg: 'from-amber-950/70 to-slate-900/90', tag: 'bg-amber-500 text-slate-950' },
+            {
+              rarity: 'red',
+              label: '红将心愿',
+              hero: redWishHero,
+              bg: 'from-[#361527] to-[#141e34]',
+              frame: 'border-rose-400',
+              tag: 'bg-rose-500 text-white',
+            },
+            {
+              rarity: 'orange',
+              label: '橙将心愿',
+              hero: orangeWishHero,
+              bg: 'from-[#362411] to-[#141e34]',
+              frame: 'border-amber-400',
+              tag: 'bg-amber-400 text-[#080d18]',
+            },
           ].map((slot) => {
             const active = pickingRarity === slot.rarity;
             return (
@@ -72,22 +126,22 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                 key={slot.rarity}
                 type="button"
                 onClick={() => setPickingRarity((prev) => (prev === slot.rarity ? null : slot.rarity))}
-                className={`p-2 rounded-xl bg-gradient-to-r ${slot.bg} border ${
-                  active ? 'border-sky-300 ring-2 ring-sky-400/50' : slot.border
-                } flex items-center gap-2 text-left active:scale-95 transition`}
+                className={`p-2 rounded-2xl comic-card-sm bg-gradient-to-r ${slot.bg} flex items-center gap-2 text-left active:translate-y-[2px] transition ${
+                  active ? 'ring-2 ring-sky-300' : ''
+                }`}
               >
-                <div className="w-9 h-9 rounded-lg bg-slate-950/80 border border-white/15 flex items-center justify-center shrink-0">
+                <div className={`w-10 h-10 rounded-xl bg-[#0b1324] border-2 ${slot.frame} flex items-center justify-center shrink-0`}>
                   {slot.hero ? (
-                    <HeroAvatar id={slot.hero.id} size={32} />
+                    <HeroAvatar id={slot.hero.id} size={34} />
                   ) : (
-                    <span className="text-base text-slate-400">+</span>
+                    <span className="text-base font-black text-slate-400">+</span>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1">
-                    <span className={`text-[8px] px-1 rounded font-black ${slot.tag}`}>{slot.label}</span>
-                  </div>
-                  <div className="text-[11px] font-black text-white truncate mt-0.5">
+                  <span className={`inline-block text-[8.5px] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black ${slot.tag}`}>
+                    {slot.label}
+                  </span>
+                  <div className="text-[11px] font-black text-white truncate mt-0.5 comic-text-stroke">
                     {slot.hero ? (slot.hero.shortName || slot.hero.name) : '点击设置'}
                   </div>
                 </div>
@@ -98,15 +152,15 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
 
         {/* 展开心愿池网格 */}
         {pickingRarity && (
-          <div className="pt-1.5 border-t border-slate-700/80 space-y-1.5">
+          <div className="pt-2 border-t-2 border-[#080d18] space-y-2 animate-comic-pop">
             <div className="flex items-center justify-between text-[10px]">
-              <span className="font-bold text-sky-200">
+              <span className="font-black text-sky-200">
                 选择{pickingRarity === 'red' ? '红将' : '橙将'}心愿（再次点击已选可取消）
               </span>
               <button
                 type="button"
                 onClick={() => setPickingRarity(null)}
-                className="p-0.5 rounded bg-slate-700 text-slate-300"
+                className="w-6 h-6 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -124,17 +178,17 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                       onSetWishlist?.(pickingRarity, cfg.id);
                       setPickingRarity(null);
                     }}
-                    className={`p-1.5 rounded-xl border flex flex-col items-center gap-0.5 active:scale-95 transition ${
+                    className={`p-1.5 rounded-xl comic-card-sm flex flex-col items-center gap-0.5 active:translate-y-[1px] transition ${
                       selected
-                        ? 'bg-amber-500/25 border-amber-300 ring-1 ring-amber-300'
-                        : `bg-slate-900/90 ${rStyle.border} opacity-90 hover:opacity-100`
+                        ? 'bg-amber-500/30 ring-2 ring-amber-300'
+                        : `bg-[#121e35] ${rStyle.border}`
                     }`}
                   >
-                    <HeroAvatar id={cfg.id} size={34} />
-                    <span className="text-[9px] font-black text-white truncate max-w-full">
+                    <HeroAvatar id={cfg.id} size={36} />
+                    <span className="text-[9.5px] font-black text-white truncate max-w-full">
                       {cfg.shortName || cfg.name}
                     </span>
-                    <span className={`text-[8px] ${fStyle.color}`}>{fStyle.name}</span>
+                    <span className={`text-[8px] font-bold ${fStyle.color}`}>{fStyle.name}</span>
                   </button>
                 );
               })}
@@ -143,31 +197,59 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
         )}
       </div>
 
-      {/* 4 种保鲜盒 */}
-      <div className="space-y-2">
+      {/* 3. 四档原创 SVG 保鲜盒抽卡展示区 */}
+      <div className="space-y-2.5">
         {Object.values(BOXES).map((box) => {
           const qty = save.boxes[box.id] || 0;
+          const theme = BOX_CARD_THEME[box.id] || BOX_CARD_THEME.plastic;
+          const redRate = Math.round(box.rarityWeights.red * 100);
           return (
-            <div key={box.id} className={`p-3 rounded-xl bg-gradient-to-r ${box.color} border ${box.border} flex items-center justify-between shadow`}>
-              <div className="flex items-center gap-2.5">
-                <div className="w-11 h-11 rounded-xl bg-slate-950/40 flex items-center justify-center text-2xl border border-white/20">📦</div>
-                <div>
-                  <div className="font-black text-sm text-white flex items-center gap-1.5">
-                    <span>{box.name}</span>
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-slate-950/60 text-amber-300">x{qty}</span>
+            <div key={box.id} className={`rounded-2xl comic-card ${theme.bg} overflow-hidden`}>
+              <div className={`h-1 ${theme.stripe}`} />
+              <div className="p-2.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="relative w-14 h-14 rounded-2xl comic-inset flex items-center justify-center shrink-0">
+                    <BoxIcon type={box.id} size={48} className={qty > 0 ? 'drop-shadow-[0_3px_4px_rgba(0,0,0,0.65)]' : 'opacity-55 grayscale-[30%]'} />
+                    <span className={`absolute -bottom-1 -right-1 text-[9.5px] font-black px-1.5 py-[1px] rounded-md border-2 border-[#080d18] tabular-nums shadow-[0_1.5px_0_#080d18] ${
+                      qty > 0 ? 'bg-amber-400 text-[#080d18]' : 'bg-slate-800 text-slate-400'
+                    }`}>
+                      ×{qty}
+                    </span>
                   </div>
-                  <div className="text-[10px] text-white/85 mt-0.5">
-                    +{box.points}积分 · 红将率 {Math.round(box.rarityWeights.red * 100)}%
+                  <div className="min-w-0">
+                    <div className="font-black text-[13.5px] text-white comic-text-stroke flex items-center gap-1.5">
+                      <span className="truncate">{box.name}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-1 flex-wrap tabular-nums">
+                      <span className="text-[9.5px] px-1.5 py-[1px] rounded-md bg-[#0b1324] border border-[#080d18] text-sky-200 font-black">
+                        +{box.points}积分
+                      </span>
+                      <span className={`text-[9.5px] px-1.5 py-[1px] rounded-md bg-[#0b1324] border border-[#080d18] font-black inline-flex items-center gap-0.5 ${theme.rateColor}`}>
+                        <Sparkles className="w-2.5 h-2.5 text-amber-300" />
+                        红将率 {redRate}%
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button onClick={() => onOpenBoxes(box.id, 1)} disabled={qty < 1} className="px-2.5 py-2 rounded-lg bg-white text-slate-950 font-black text-xs active:scale-95 disabled:opacity-40">
-                  开1个
-                </button>
-                <button onClick={() => onOpenBoxes(box.id, 10)} disabled={qty < 1} className="px-2.5 py-2 rounded-lg bg-amber-300 text-slate-950 font-black text-xs active:scale-95 disabled:opacity-40">
-                  {qty > 10 ? '十连' : '全开'}
-                </button>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onOpenBoxes(box.id, 1)}
+                    disabled={qty < 1}
+                    className="px-2.5 py-2.5 rounded-xl comic-btn comic-btn-slate text-white font-black text-xs whitespace-nowrap"
+                  >
+                    开1个
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenBoxes(box.id, 10)}
+                    disabled={qty < 1}
+                    className="px-3 py-2.5 rounded-xl comic-btn comic-btn-gold font-black text-xs whitespace-nowrap"
+                  >
+                    {qty > 10 ? '十连开' : '全开'}
+                  </button>
+                </div>
               </div>
             </div>
           );

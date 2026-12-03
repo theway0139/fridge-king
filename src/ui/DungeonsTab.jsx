@@ -1,7 +1,8 @@
 import React from 'react';
-import { Ghost, Layers } from 'lucide-react';
-import { DAILY_BOSS_TIERS } from '../data/stages';
+import { Ghost, Layers, RefreshCw, Trophy } from 'lucide-react';
+import { DAILY_BOSS_TIERS, DUNGEON_BG_IMAGES } from '../data/stages';
 import { formatNum } from '../core/formulas';
+import { BoxIcon, WrapIcon } from './GameIcons';
 
 export default function DungeonsTab({
   save,
@@ -11,88 +12,157 @@ export default function DungeonsTab({
   onResetDailyTestAttempts,
   onLaunchDailyBoss,
 }) {
+  const nextVacuumFloor = Math.ceil(save.towerFloor / 10) * 10;
+
   return (
     <div className="space-y-3 pb-2">
-      {/* 1. 主人的大扫除 (无尽爬塔) */}
-      <div className="p-3.5 rounded-2xl bg-gradient-to-br from-fuchsia-950/80 to-slate-800/90 border border-fuchsia-500/50 space-y-2.5 shadow-lg">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Layers className="w-5 h-5 text-fuchsia-300" />
-            <div>
-              <h3 className="font-black text-sm text-white">主人的大扫除 (无尽爬塔)</h3>
-              <p className="text-[11px] text-fuchsia-200/80">每层掉食盐+保鲜膜，每 10 层送真空保鲜盒！</p>
+      {/* 1. 主人的大扫除（无尽爬塔漫画海报卡） */}
+      <div className="relative rounded-2xl comic-card overflow-hidden bg-[#1e1532]">
+        <img
+          src={DUNGEON_BG_IMAGES.tower}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#1a0f2e]/85 via-[#171830]/82 to-[#0d1426]/95 pointer-events-none" />
+
+        <div className="relative z-10 p-3.5 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-fuchsia-600/90 border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] flex items-center justify-center shrink-0">
+                <Layers className="w-5 h-5 text-white" strokeWidth={2.5} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-black text-sm text-white comic-text-stroke truncate">
+                  主人的大扫除 · 无尽爬塔
+                </h3>
+                <p className="text-[10.5px] text-fuchsia-100/90 font-bold mt-0.5">
+                  每层掉食盐与保鲜膜，每 10 层必送真空盒！
+                </p>
+              </div>
             </div>
+            <span className="shrink-0 px-2.5 py-1 rounded-xl bg-fuchsia-500 border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-white text-[11px] font-black tabular-nums">
+              第 {save.towerFloor} 层
+            </span>
           </div>
-          <span className="px-2 py-0.5 rounded-full bg-fuchsia-600 text-white text-xs font-black">
-            第 {save.towerFloor} 层
-          </span>
-        </div>
 
-        <div className="flex items-center justify-between bg-slate-950/50 px-2.5 py-2 rounded-xl text-xs">
-          <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-200">
-            <input
-              type="checkbox"
-              checked={save.autoTower}
-              onChange={(e) => onToggleAutoTower(e.target.checked)}
-              className="accent-fuchsia-500 w-4 h-4"
-            />
-            自动连爬下一层
-          </label>
-          <span className="text-[11px] text-amber-300 font-bold">
-            下个真空盒: 第 {Math.ceil(save.towerFloor / 10) * 10} 层
-          </span>
-        </div>
-
-        <button
-          onClick={onStartTower}
-          disabled={battleMode === 'tower'}
-          className="w-full py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-purple-600 hover:from-fuchsia-500 hover:to-purple-500 text-white font-black text-sm active:scale-95 disabled:opacity-50 shadow"
-        >
-          {battleMode === 'tower' ? '正在挑战大扫除...' : `挑战第 ${save.towerFloor} 层`}
-        </button>
-      </div>
-
-      {/* 2. 深夜饿死鬼 (每日 Boss 30s DPS 竞速) */}
-      <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-950/90 to-slate-800/90 border border-indigo-400/50 space-y-2.5 shadow-lg">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Ghost className="w-5 h-5 text-indigo-300" />
-            <div>
-              <h3 className="font-black text-sm text-white">深夜饿死鬼 (每日 Boss)</h3>
-              <p className="text-[11px] text-indigo-200/80">30秒极限输出竞速，按总伤害领阶梯大奖！</p>
-            </div>
+          <div className="flex items-center justify-between gap-2 comic-inset px-3 py-2 rounded-xl text-xs">
+            <label className="flex items-center gap-2 cursor-pointer font-black text-slate-100 text-[11px]">
+              <input
+                type="checkbox"
+                checked={save.autoTower}
+                onChange={(e) => onToggleAutoTower(e.target.checked)}
+                className="accent-fuchsia-500 w-4 h-4 rounded"
+              />
+              自动连爬下一层
+            </label>
+            <span className="text-[10.5px] text-amber-300 font-black flex items-center gap-1 tabular-nums shrink-0">
+              <BoxIcon type="vacuum" size={18} />
+              第 {nextVacuumFloor} 层送真空盒
+            </span>
           </div>
-          <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-xs font-black">
-            次数 {save.dailyBoss.attemptsLeft}/3
-          </span>
-        </div>
 
-        <div className="flex items-center justify-between bg-slate-950/50 px-2.5 py-2 rounded-xl text-xs">
-          <span className="text-slate-300">历史最高伤害: <strong className="text-amber-300">{formatNum(save.dailyBoss.bestDamage)}</strong></span>
           <button
-            onClick={onResetDailyTestAttempts}
-            className="text-[10px] px-2 py-0.5 rounded bg-slate-800 border border-slate-600 text-sky-300 font-bold active:scale-95"
+            type="button"
+            onClick={onStartTower}
+            disabled={battleMode === 'tower'}
+            className="w-full py-2.5 rounded-xl comic-btn comic-btn-purple font-black text-sm tracking-wide"
           >
-            刷新测试次数
+            {battleMode === 'tower' ? '正在激战大扫除中...' : `立即挑战第 ${save.towerFloor} 层`}
           </button>
         </div>
+      </div>
 
-        <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-          {DAILY_BOSS_TIERS.map((t) => (
-            <div key={t.dmg} className="bg-slate-950/50 px-2 py-1 rounded-lg border border-slate-700/80 flex justify-between">
-              <span className="text-slate-300">{formatNum(t.dmg)}伤</span>
-              <span className="text-amber-300 font-bold">{t.gold > 0 ? '🏆黄金盒' : t.vacuum > 0 ? `📦真空x${t.vacuum}` : `🎞️x${t.wraps}`}</span>
+      {/* 2. 深夜饿死鬼（每日 Boss 30s DPS 竞速海报卡） */}
+      <div className="relative rounded-2xl comic-card overflow-hidden bg-[#131a34]">
+        <img
+          src={DUNGEON_BG_IMAGES.dailyBoss}
+          alt=""
+          draggable={false}
+          className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#13173a]/85 via-[#131d36]/84 to-[#0b1326]/95 pointer-events-none" />
+
+        <div className="relative z-10 p-3.5 space-y-2.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-sky-600/90 border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] flex items-center justify-center shrink-0">
+                <Ghost className="w-5 h-5 text-white" strokeWidth={2.5} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-black text-sm text-white comic-text-stroke truncate">
+                  深夜饿死鬼 · 每日 Boss
+                </h3>
+                <p className="text-[10.5px] text-sky-100/90 font-bold mt-0.5">
+                  30 秒极限输出竞速，按总伤害领阶梯大奖！
+                </p>
+              </div>
             </div>
-          ))}
-        </div>
+            <span className={`shrink-0 px-2.5 py-1 rounded-xl border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-[11px] font-black tabular-nums ${
+              save.dailyBoss.attemptsLeft > 0 ? 'bg-emerald-400 text-[#080d18]' : 'bg-slate-700 text-slate-300'
+            }`}>
+              次数 {save.dailyBoss.attemptsLeft}/3
+            </span>
+          </div>
 
-        <button
-          onClick={onLaunchDailyBoss}
-          disabled={battleMode === 'dailyBoss' || save.dailyBoss.attemptsLeft <= 0}
-          className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-600 hover:from-indigo-500 hover:to-sky-500 text-white font-black text-sm active:scale-95 disabled:opacity-50 shadow"
-        >
-          {battleMode === 'dailyBoss' ? '正在激战深夜饿死鬼...' : '开始 30秒 挑战'}
-        </button>
+          <div className="flex items-center justify-between gap-2 comic-inset px-3 py-2 rounded-xl text-xs">
+            <span className="text-slate-200 font-bold flex items-center gap-1 tabular-nums text-[11px]">
+              <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              历史最高 <strong className="text-amber-300 font-black">{formatNum(save.dailyBoss.bestDamage)}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={onResetDailyTestAttempts}
+              className="text-[10px] px-2 py-1 rounded-lg comic-btn comic-btn-slate text-sky-200 font-black flex items-center gap-1 whitespace-nowrap"
+            >
+              <RefreshCw className="w-2.5 h-2.5" /> 刷新测试次数
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+            {DAILY_BOSS_TIERS.map((t) => {
+              const reached = (save.dailyBoss.bestDamage || 0) >= t.dmg;
+              return (
+                <div
+                  key={t.dmg}
+                  className={`px-2.5 py-1.5 rounded-xl border-2 border-[#080d18] flex items-center justify-between gap-1 tabular-nums ${
+                    reached ? 'bg-amber-500/20 text-amber-100' : 'bg-[#0d1629]/90 text-slate-200'
+                  }`}
+                >
+                  <span className="font-bold">{formatNum(t.dmg)}伤</span>
+                  <span className="text-amber-300 font-black inline-flex items-center gap-1 shrink-0">
+                    {t.gold > 0 ? (
+                      <>
+                        <BoxIcon type="gold" size={16} /> 黄金盒
+                      </>
+                    ) : t.vacuum > 0 ? (
+                      <>
+                        <BoxIcon type="vacuum" size={16} /> 真空×{t.vacuum}
+                      </>
+                    ) : (
+                      <>
+                        <WrapIcon size={13} /> ×{t.wraps}
+                      </>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={onLaunchDailyBoss}
+            disabled={battleMode === 'dailyBoss' || save.dailyBoss.attemptsLeft <= 0}
+            className="w-full py-2.5 rounded-xl comic-btn comic-btn-sky font-black text-sm tracking-wide"
+          >
+            {battleMode === 'dailyBoss'
+              ? '正在激战深夜饿死鬼...'
+              : save.dailyBoss.attemptsLeft > 0
+              ? '开始 30 秒极限挑战'
+              : '今日挑战次数已用完'}
+          </button>
+        </div>
       </div>
     </div>
   );

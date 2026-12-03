@@ -50,6 +50,7 @@ import EquipTab from './ui/EquipTab';
 import BoxesTab from './ui/BoxesTab';
 import DungeonsTab from './ui/DungeonsTab';
 import Modals from './ui/Modals';
+import { SaltIcon, WrapIcon } from './ui/GameIcons';
 
 const PANEL_TITLES = {
   heroes: '食材养成与图鉴',
@@ -354,7 +355,7 @@ export default function App() {
       return next;
     });
     SFX.boxOpen();
-    setBoxResultModal(roll.modalData);
+    setBoxResultModal({ ...roll.modalData, boxId, revealId: Date.now() });
   };
 
   const claimMilestone = (m) => applySaveAction((prev) => calcClaimMilestone(prev, m));
@@ -432,76 +433,84 @@ export default function App() {
 
   return (
     <div
-      className="min-h-[100dvh] w-full bg-slate-950 flex items-center justify-center sm:p-3 text-slate-100 overflow-hidden"
+      className="min-h-[100dvh] w-full bg-[#070c18] flex items-center justify-center sm:p-3 text-slate-100 overflow-hidden"
       style={{ touchAction: 'manipulation', userSelect: 'none', overscrollBehavior: 'none', WebkitUserSelect: 'none' }}
     >
-      {/* 9:16 移动端竖屏主容器 */}
-      <div className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[880px] sm:max-w-[430px] bg-slate-900 sm:rounded-[32px] sm:border-4 sm:border-sky-900/80 shadow-2xl flex flex-col overflow-hidden">
+      {/* 9:16 移动端竖屏主容器（粗描边午夜冰箱漫画机框） */}
+      <div
+        id="fridge-app-frame"
+        className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[880px] sm:max-w-[430px] bg-[#0c1426] sm:rounded-[30px] sm:border-[3px] sm:border-[#080d18] sm:shadow-[0_24px_60px_rgba(0,0,0,0.9),0_0_0_2px_rgba(56,189,248,0.22)] flex flex-col overflow-hidden"
+      >
 
-        {/* ================= 1. 顶部轻量 HUD (~52px) ================= */}
-        <header className="px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 bg-slate-950/95 border-b border-sky-900/50 flex items-center justify-between gap-2 shrink-0 z-30">
+        {/* ================= 1. 顶部漫画风控制顶栏 ================= */}
+        <header className="px-2.5 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 bg-[#0d182d] border-b-[2.5px] border-[#080d18] shadow-[0_3px_0_rgba(8,13,24,0.72)] flex items-center justify-between gap-1.5 shrink-0 z-30">
           <div className="flex flex-col min-w-0">
             <button
               type="button"
               onClick={() => setShowStageMapModal('zones')}
-              className="relative flex items-center gap-1 text-left group active:scale-95 transition min-w-0"
+              className="relative flex items-center gap-1.5 text-left group active:translate-y-[1px] transition min-w-0"
               title="点击查看 5 大温区地图与首通礼盒"
             >
-              <span className="shrink-0 text-[11px] font-black px-1.5 py-[1px] rounded-md bg-gradient-to-r from-sky-600 to-indigo-600 border border-sky-400/70 text-white shadow flex items-center gap-0.5">
+              <span className="shrink-0 text-[10px] font-black px-1.5 py-0.5 rounded-lg comic-btn comic-btn-sky flex items-center gap-0.5 leading-none tabular-nums whitespace-nowrap">
                 <Map className="w-2.5 h-2.5" />
                 第{save.stage}关
               </span>
-              <span className={`text-[10px] font-black truncate ${stageInfo.zone.accent}`}>
+              <span className={`text-[10.5px] font-black truncate comic-text-stroke tabular-nums ${stageInfo.zone.accent}`}>
                 {stageInfo.zone.name} {stageInfo.zoneStage}/{stageInfo.stagesPerZone}
               </span>
               {stageInfo.loopNum > 1 && (
-                <span className="shrink-0 text-[8px] font-black px-1 rounded bg-fuchsia-600/80 text-white">
+                <span className="shrink-0 text-[8.5px] font-black px-1 py-[1px] rounded border border-[#080d18] bg-fuchsia-600 text-white shadow-[0_1.5px_0_#080d18]">
                   {stageInfo.loopNum}周
                 </span>
               )}
               {nextStageMilestone.claimable && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping shrink-0" />
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shrink-0 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
               )}
             </button>
-            <div className="flex items-center gap-1 text-[11px] text-amber-400 font-black mt-0.5">
-              <Swords className="w-3 h-3" />
-              <span>战力 {formatNum(totalPower)}</span>
+            <div className="flex items-center gap-1 text-[11px] text-amber-300 font-black mt-1 tabular-nums comic-text-stroke">
+              <Swords className="w-3 h-3 text-amber-400 shrink-0" />
+              <span className="truncate">战力 {formatNum(totalPower)}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
-            <div className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded-full border border-slate-700 text-xs font-bold">
-              <span>🧂</span><span>{formatNum(save.salt)}</span>
+          <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1 comic-inset px-2 py-1 rounded-xl text-[11px] font-black text-amber-100 tabular-nums">
+              <SaltIcon size={15} />
+              <span>{formatNum(save.salt)}</span>
             </div>
-            <div className="flex items-center gap-1 bg-slate-900 px-2 py-1 rounded-full border border-slate-700 text-xs font-bold">
-              <span>🎞️</span><span>{formatNum(save.wraps)}</span>
+            <div className="flex items-center gap-1 comic-inset px-2 py-1 rounded-xl text-[11px] font-black text-sky-100 tabular-nums">
+              <WrapIcon size={15} />
+              <span>{formatNum(save.wraps)}</span>
             </div>
             <button
+              type="button"
               onClick={() => {
                 const next = !save.bgmEnabled;
                 setSave((p) => ({ ...p, bgmEnabled: next }));
                 if (next) SFX.unlockAndStartBgm();
-                showToast(next ? `🎵 背景音乐已开启 (${BGM_TRACKS[activeBgmTrack]?.name})` : '背景音乐已关闭');
+                showToast(next ? `背景音乐已开启 (${BGM_TRACKS[activeBgmTrack]?.name})` : '背景音乐已关闭');
               }}
-              className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-90 text-slate-300"
+              className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
               aria-label="切换背景音乐"
               title={save.bgmEnabled ? `音乐开：${BGM_TRACKS[activeBgmTrack]?.name}` : '背景音乐已关闭'}
             >
-              <Music className={`w-3.5 h-3.5 ${save.bgmEnabled ? 'text-amber-400' : 'text-slate-500'}`} />
+              <Music className={`w-3.5 h-3.5 ${save.bgmEnabled ? 'text-amber-300' : 'text-slate-500'}`} />
             </button>
             <button
+              type="button"
               onClick={() => setSave((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
-              className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-90 text-slate-300"
+              className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
               aria-label="切换音效"
             >
-              {save.soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-sky-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
+              {save.soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-sky-300" /> : <VolumeX className="w-3.5 h-3.5 text-slate-500" />}
             </button>
             <button
+              type="button"
               onClick={() => setShowSettingsModal(true)}
-              className="p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 active:scale-90 text-slate-300"
+              className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
               aria-label="打开设置"
             >
-              <Settings className="w-3.5 h-3.5 text-slate-200" />
+              <Settings className="w-3.5 h-3.5 text-slate-100" />
             </button>
           </div>
         </header>
@@ -539,24 +548,27 @@ export default function App() {
           {activePanel && (
             <aside
               onClick={(e) => e.stopPropagation()}
-              className="absolute inset-x-0 bottom-0 h-[66%] z-40 flex flex-col bg-slate-900/98 backdrop-blur-md border-t-2 border-sky-700/60 rounded-t-3xl shadow-[0_-12px_36px_rgba(2,6,23,0.85)] animate-drawer-up overflow-hidden"
+              className="absolute inset-x-0 bottom-0 h-[66%] z-40 flex flex-col bg-[#111d34] border-t-[3px] border-[#080d18] rounded-t-[26px] shadow-[0_-12px_36px_rgba(2,6,23,0.92),inset_0_2px_0_rgba(125,211,252,0.22)] animate-drawer-up overflow-hidden"
             >
-              {/* 抽屉顶部拖拽把手与标题栏 */}
-              <div className="shrink-0 px-3.5 pt-2 pb-1.5 border-b border-slate-800/90 bg-slate-950/70">
+              {/* 抽屉顶部漫画标题栏与拖拽把手 */}
+              <div className="shrink-0 px-3.5 pt-2 pb-2 border-b-[2.5px] border-[#080d18] bg-[#0c1629]">
                 <button
                   type="button"
                   onClick={() => setActivePanel(null)}
-                  className="mx-auto mb-1.5 block w-10 h-1 rounded-full bg-slate-600/80 hover:bg-slate-400"
+                  className="mx-auto mb-1.5 block w-12 h-1.5 rounded-full bg-slate-600 border border-[#080d18] hover:bg-slate-400"
                   aria-label="收起面板"
                 />
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-sky-200 tracking-wide">
-                    {PANEL_TITLES[activePanel] || ''}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-4 rounded-sm bg-amber-400 border-[1.5px] border-[#080d18] shadow-[0_1.5px_0_#080d18]" />
+                    <span className="text-[13px] font-black text-amber-200 tracking-wide comic-text-stroke">
+                      {PANEL_TITLES[activePanel] || ''}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setActivePanel(null)}
-                    className="p-1 rounded-full bg-slate-800/90 hover:bg-slate-700 text-slate-300 active:scale-90"
+                    className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center text-slate-200"
                     aria-label="关闭面板"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -565,7 +577,7 @@ export default function App() {
               </div>
 
               {/* 抽屉可滚动功能区 */}
-              <main className="flex-1 overflow-y-auto p-3 space-y-2.5">
+              <main className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-[#111d34]">
                 {activePanel === 'heroes' && (
                   <HeroesTab
                     save={save}
@@ -625,8 +637,8 @@ export default function App() {
           )}
         </div>
 
-        {/* ================= 3. 底部 5 格导航栏 ================= */}
-        <nav className="grid grid-cols-5 bg-slate-950 border-t border-sky-900/50 shrink-0 pb-[env(safe-area-inset-bottom)] z-40">
+        {/* ================= 3. 底部 5 格漫画托盘导航栏 ================= */}
+        <nav className="grid grid-cols-5 gap-1.5 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] bg-[#0a1222] border-t-[3px] border-[#080d18] shrink-0 z-40">
           {[
             { id: 'battle', label: '战斗', icon: Swords },
             { id: 'heroes', label: '食材', icon: Users, dot: heroActionDot },
@@ -639,20 +651,23 @@ export default function App() {
             return (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => handleSelectNavTab(tab.id)}
-                className={`relative py-2 flex flex-col items-center justify-center gap-0.5 transition ${
-                  active ? 'text-amber-400 bg-slate-900/80' : 'text-slate-400 hover:text-slate-200'
+                className={`relative py-1.5 min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all whitespace-nowrap ${
+                  active
+                    ? 'comic-btn comic-btn-gold -translate-y-1.5 text-[#080d18]'
+                    : 'bg-[#14223b] border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] text-slate-300 hover:text-white active:translate-y-[2px]'
                 }`}
               >
-                <Icon className="w-4 h-4" />
-                <span className="text-[10px] font-black">{tab.label}</span>
+                <Icon className="w-4 h-4" strokeWidth={2.4} />
+                <span className="text-[10px] font-black leading-none">{tab.label}</span>
                 {tab.badge > 0 && (
-                  <span className="absolute top-1 right-2 min-w-[15px] h-[15px] px-1 rounded-full bg-red-500 text-white text-[9px] font-black flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#080d18] text-white text-[9px] font-black tabular-nums flex items-center justify-center shadow-[0_2px_0_#080d18]">
                     {tab.badge > 99 ? '99+' : tab.badge}
                   </span>
                 )}
                 {tab.dot && (
-                  <span className="absolute top-1.5 right-3.5 w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="absolute -top-1 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shadow-[0_1px_0_#080d18]" />
                 )}
               </button>
             );
@@ -674,6 +689,7 @@ export default function App() {
           onToggleSound={() => setSave((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
           boxResultModal={boxResultModal}
           onCloseBoxResult={() => setBoxResultModal(null)}
+          onOpenBoxes={openBoxes}
           dailyResultModal={dailyResultModal}
           onCloseDailyResult={() => setDailyResultModal(null)}
           offlineModal={offlineModal}
@@ -702,9 +718,9 @@ export default function App() {
           onConfirmReset={confirmReset}
         />
 
-        {/* Toast 轻提示 */}
+        {/* 漫画气泡 Toast 轻提示 */}
         {toastMsg && (
-          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-full bg-slate-950/95 border border-amber-400/60 text-amber-200 text-xs font-bold shadow-lg whitespace-nowrap">
+          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-xl comic-card-sm bg-gradient-to-b from-amber-300 to-amber-400 text-[#080d18] text-xs font-black whitespace-nowrap animate-comic-pop">
             {toastMsg}
           </div>
         )}

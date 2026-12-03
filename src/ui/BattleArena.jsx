@@ -525,13 +525,15 @@ const BattleArena = forwardRef(function BattleArena(
         {!drawerOpen && (
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-1 min-w-0">
-            <div className={`text-[10px] px-2 py-0.5 rounded-full border font-bold truncate ${
-              platterBonus.active ? 'bg-amber-500/20 border-amber-400/60 text-amber-200' : 'bg-slate-950/70 border-slate-700 text-slate-400'
+            <div className={`text-[10px] px-2 py-0.5 rounded-lg border-2 border-[#080d18] shadow-[0_2px_0_#080d18] font-black truncate ${
+              platterBonus.active
+                ? 'bg-gradient-to-b from-amber-500/95 to-amber-600/95 text-[#080d18]'
+                : 'bg-[#0e192f]/90 text-slate-300'
             }`}>
               🍱 {platterBonus.label}
             </div>
             {battleMode !== 'dailyBoss' && (
-              <span className="shrink-0 text-[9px] font-black px-1.5 py-0.5 rounded-full bg-slate-950/75 border border-sky-700/60 text-sky-300">
+              <span className="shrink-0 text-[9.5px] font-black px-2 py-0.5 rounded-lg bg-[#0e192f]/90 border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-sky-300 tabular-nums">
                 {battleUI.formationName || stageInfo.formationName} ({battleUI.aliveEnemyCount ?? enemies.length}/{enemies.length})
               </span>
             )}
@@ -540,15 +542,17 @@ const BattleArena = forwardRef(function BattleArena(
           <div className="flex items-center gap-1 shrink-0 pointer-events-auto">
             {battleMode !== 'main' ? (
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onReturnMain(); }}
-                className="px-2 py-0.5 rounded-full bg-slate-900/90 border border-sky-400/60 text-sky-200 text-[10px] font-black flex items-center gap-1 active:scale-95"
+                className="px-2.5 py-1 rounded-lg comic-btn comic-btn-sky text-[10px] font-black flex items-center gap-1 whitespace-nowrap"
               >
                 <ArrowLeft className="w-3 h-3" /> 返回主线
               </button>
             ) : save.bossFailed ? (
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onRetryBoss(); }}
-                className="px-2.5 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black shadow flex items-center gap-1 animate-bounce active:scale-95"
+                className="px-2.5 py-1 rounded-lg comic-btn comic-btn-crimson text-[10px] font-black flex items-center gap-1 animate-bounce whitespace-nowrap"
               >
                 <Crown className="w-3 h-3" /> 挑战第{Math.ceil(save.stage / 10) * 10}关Boss
               </button>
@@ -563,10 +567,10 @@ const BattleArena = forwardRef(function BattleArena(
                     onOpenStageMap?.('milestones');
                   }
                 }}
-                className={`px-2 py-0.5 rounded-full border text-[10px] font-black flex items-center gap-1 active:scale-95 transition ${
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-black flex items-center gap-1 whitespace-nowrap ${
                   nextStageMilestone.claimable
-                    ? 'bg-gradient-to-r from-emerald-500 to-amber-400 border-yellow-200 text-slate-950 animate-pulse shadow'
-                    : 'bg-slate-950/80 border-amber-500/45 text-amber-200 hover:bg-slate-900'
+                    ? 'comic-btn comic-btn-emerald'
+                    : 'comic-btn comic-btn-slate text-amber-200'
                 }`}
               >
                 <Gift className="w-3 h-3 shrink-0" />
@@ -594,7 +598,7 @@ const BattleArena = forwardRef(function BattleArena(
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onOpenStageMap?.('zones'); }}
-                className="pointer-events-auto flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 border border-slate-700/80 hover:border-sky-500/60 active:scale-95 transition"
+                className="pointer-events-auto flex items-center gap-1 px-2 py-0.5 rounded-xl comic-inset hover:border-sky-400 active:translate-y-[1px] transition tabular-nums"
               >
                 {nodes.map((n) => {
                   const isCurrent = n === curStage;
@@ -604,15 +608,17 @@ const BattleArena = forwardRef(function BattleArena(
                   return (
                     <span
                       key={n}
-                      className={`text-[9px] font-black px-1 py-[1px] rounded-full leading-none ${
+                      className={`text-[9.5px] font-black px-1.5 py-[2px] rounded-md leading-none ${
                         isCurrent
-                          ? (isBossNode ? 'bg-rose-500 text-white shadow' : 'bg-amber-400 text-slate-950 shadow')
+                          ? (isBossNode
+                              ? 'bg-rose-500 text-white border border-[#080d18] shadow-[0_1.5px_0_#080d18]'
+                              : 'bg-amber-400 text-[#080d18] border border-[#080d18] shadow-[0_1.5px_0_#080d18]')
                           : isCleared
                           ? 'text-emerald-400'
                           : isBossNode
-                          ? 'text-rose-300/90'
+                          ? 'text-rose-300'
                           : isMiniNode
-                          ? 'text-amber-300/85'
+                          ? 'text-amber-300'
                           : 'text-slate-400'
                       }`}
                     >
@@ -623,11 +629,11 @@ const BattleArena = forwardRef(function BattleArena(
               </button>
 
               {/* 当前关波次进度指示（第 X/Y 波） */}
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/80 border border-sky-800/70 shrink-0">
-                <span className="text-[9px] font-black text-sky-200">
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl comic-inset shrink-0 tabular-nums">
+                <span className="text-[9.5px] font-black text-sky-200">
                   {save.bossFailed ? '🔁蓄力' : `第${waveIdx + 1}/${totalWaves}波`}
                 </span>
-                <div className="flex items-center gap-0.5">
+                <div className="flex items-center gap-1">
                   {Array.from({ length: totalWaves }).map((_, idx) => {
                     const isFinal = idx === totalWaves - 1;
                     const done = idx < waveIdx;
@@ -635,12 +641,12 @@ const BattleArena = forwardRef(function BattleArena(
                     return (
                       <span
                         key={idx}
-                        className={`w-1.5 h-1.5 rounded-full ${
+                        className={`w-2 h-2 rounded-full border border-[#080d18] ${
                           done
                             ? 'bg-emerald-400'
                             : active
-                            ? (isFinal && (stageInfo.isBoss || stageInfo.isMiniBoss) ? 'bg-rose-400 animate-ping' : 'bg-amber-300')
-                            : (isFinal && stageInfo.isBoss ? 'bg-rose-900 border border-rose-500/60' : 'bg-slate-600')
+                            ? (isFinal && (stageInfo.isBoss || stageInfo.isMiniBoss) ? 'bg-rose-400 scale-110' : 'bg-amber-300 scale-110')
+                            : (isFinal && stageInfo.isBoss ? 'bg-rose-900' : 'bg-slate-700')
                         }`}
                       />
                     );
@@ -651,10 +657,10 @@ const BattleArena = forwardRef(function BattleArena(
           );
         })()}
 
-        {/* 第二行：名称 + 特性胶囊 + 紧凑总血条/倒计时同排整合 */}
+        {/* 第二行：名称 + 特性胶囊 + 粗描边漫画总血条/倒计时 */}
         <div className="flex flex-col items-center gap-1">
-          <div className="flex items-center justify-center flex-wrap gap-1">
-            <span className="text-[11px] font-black text-white drop-shadow">
+          <div className="flex items-center justify-center flex-wrap gap-1.5">
+            <span className="text-[11.5px] font-black text-white comic-text-stroke tracking-tight">
               {battleMode === 'dailyBoss'
                 ? '👻 深夜饿死鬼 (累计伤害模式)'
                 : battleMode === 'tower'
@@ -663,8 +669,9 @@ const BattleArena = forwardRef(function BattleArena(
             </span>
             {activeTrait && (
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); setShowTraitTip((v) => !v); }}
-                className={`pointer-events-auto text-[9px] font-black px-1.5 py-0.5 rounded-full border ${activeTrait.badgeClass} active:scale-95`}
+                className={`pointer-events-auto text-[9px] font-black px-2 py-0.5 rounded-lg border-2 border-[#080d18] shadow-[0_2px_0_#080d18] ${activeTrait.badgeClass} active:translate-y-[1px]`}
               >
                 {activeTrait.icon} {activeTrait.name}
               </button>
@@ -674,7 +681,7 @@ const BattleArena = forwardRef(function BattleArena(
           {showTraitTip && activeTrait && (
             <div
               onClick={(e) => { e.stopPropagation(); setShowTraitTip(false); }}
-              className="pointer-events-auto px-2.5 py-0.5 rounded-md bg-slate-950/95 border border-sky-500/60 text-[9px] text-sky-200 font-bold max-w-[92%] text-center shadow"
+              className="pointer-events-auto px-3 py-1 rounded-xl comic-card-sm bg-[#0c1629] text-[10px] text-sky-200 font-bold max-w-[92%] text-center"
             >
               {activeTrait.desc} · {activeTrait.counterTip}
             </div>
@@ -682,23 +689,25 @@ const BattleArena = forwardRef(function BattleArena(
 
           <div className="flex items-center justify-center gap-1.5">
             {showBossBanner && (
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/95 border border-red-500/80 text-red-200 text-[10px] font-black tabular-nums shadow shrink-0">
+              <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-700 border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-white text-[10px] font-black tabular-nums shrink-0">
                 <Clock className="w-3 h-3" />
                 <span>{battleUI.timer.toFixed(1)}s</span>
               </div>
             )}
 
             {battleMode === 'dailyBoss' ? (
-              <div className="px-3 py-0.5 rounded-full bg-purple-950/90 border border-purple-400 text-amber-300 text-xs font-black tabular-nums">
+              <div className="px-3.5 py-0.5 rounded-xl bg-purple-900 border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] text-amber-300 text-xs font-black tabular-nums comic-text-stroke">
                 累计伤害: {formatNum(battleUI.dailyDamage)}
               </div>
             ) : (
-              <div className={`${drawerOpen ? 'w-44 h-3' : 'w-52 h-3.5'} bg-slate-950/90 rounded-full border border-slate-700 overflow-hidden relative shadow`}>
+              <div className={`${drawerOpen ? 'w-48 h-4' : 'w-56 h-[18px]'} bg-[#0b1324] rounded-full border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] overflow-hidden relative`}>
                 <div
-                  className="h-full bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-100"
+                  className="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-100 relative"
                   style={{ width: `${hpPct}%` }}
-                />
-                <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-white tabular-nums drop-shadow">
+                >
+                  <div className="absolute inset-x-0 top-0 h-[40%] bg-white/30" />
+                </div>
+                <span className="absolute inset-0 flex items-center justify-center text-[9.5px] font-black text-white tabular-nums comic-text-stroke">
                   {battleUI.waveCooldownTicks > 0 ? '下一波怪进场中...' : `${formatNum(totalEnemyHp)} / ${formatNum(totalEnemyMaxHp)}`}
                 </span>
               </div>
@@ -706,24 +715,26 @@ const BattleArena = forwardRef(function BattleArena(
           </div>
         </div>
 
-        {/* 非阻塞式过关 / BOSS来袭 / 征服温区横幅 */}
+        {/* 非阻塞式过关 / BOSS来袭 / 征服温区漫画横幅 */}
         {stageBanner && !drawerOpen && (
           <div
             key={stageBanner.id}
-            className="mx-auto mt-1 pointer-events-none w-[88%] max-w-[320px]"
+            className="mx-auto mt-1 pointer-events-none w-[90%] max-w-[330px] animate-comic-pop"
           >
-            <div className={`px-3 py-1.5 rounded-2xl border-2 text-center shadow-2xl backdrop-blur-sm ${
+            <div className={`px-3.5 py-2 rounded-2xl comic-card text-center ${
               stageBanner.kind === 'zoneClear'
-                ? 'bg-gradient-to-r from-amber-950/95 via-yellow-900/90 to-amber-950/95 border-yellow-300 text-yellow-100'
+                ? 'bg-gradient-to-b from-amber-400 via-amber-500 to-orange-600 text-[#080d18]'
                 : stageBanner.kind === 'bossWarning'
-                ? 'bg-gradient-to-r from-red-950/95 via-rose-900/90 to-red-950/95 border-red-400 text-red-100 animate-pulse'
+                ? 'bg-gradient-to-b from-rose-500 via-red-600 to-rose-800 text-white'
                 : stageBanner.kind === 'hundredClear'
-                ? 'bg-gradient-to-r from-purple-950/95 via-fuchsia-900/90 to-amber-950/95 border-amber-300 text-amber-100'
-                : 'bg-slate-950/90 border-emerald-400/80 text-emerald-200'
+                ? 'bg-gradient-to-b from-fuchsia-500 via-purple-600 to-indigo-800 text-amber-200'
+                : 'bg-gradient-to-b from-emerald-500 to-teal-700 text-white'
             }`}>
-              <div className="text-xs font-black tracking-wide">{stageBanner.title}</div>
+              <div className={`text-xs font-black tracking-wide ${stageBanner.kind === 'zoneClear' ? '' : 'comic-text-stroke'}`}>
+                {stageBanner.title}
+              </div>
               {stageBanner.subtitle && (
-                <div className="text-[10px] font-bold opacity-90 mt-0.5">{stageBanner.subtitle}</div>
+                <div className="text-[10px] font-extrabold opacity-95 mt-0.5">{stageBanner.subtitle}</div>
               )}
             </div>
           </div>
@@ -733,12 +744,13 @@ const BattleArena = forwardRef(function BattleArena(
         {battleMode === 'main' && bossFailTip && !formationEditMode && !drawerOpen && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto px-2.5 py-1 rounded-lg bg-amber-950/92 border border-amber-400/70 text-amber-200 text-[10px] font-bold flex items-center justify-between gap-1.5 shadow-lg"
+            className="pointer-events-auto px-3 py-1.5 rounded-xl comic-card-sm bg-amber-950/95 text-amber-100 text-[10px] font-bold flex items-center justify-between gap-2"
           >
             <span className="leading-snug">{bossFailTip}</span>
             <button
+              type="button"
               onClick={(e) => { e.stopPropagation(); onDismissFailTip?.(); }}
-              className="shrink-0 text-amber-300/80 hover:text-white px-1 font-black"
+              className="shrink-0 w-5 h-5 rounded-md bg-amber-900 border border-[#080d18] text-amber-200 hover:text-white flex items-center justify-center font-black"
             >
               ✕
             </button>
@@ -1120,23 +1132,25 @@ const BattleArena = forwardRef(function BattleArena(
         formationEditMode ? (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute bottom-2 inset-x-2 z-30 rounded-2xl bg-slate-950/92 border border-sky-500/60 p-2.5 space-y-2 shadow-2xl backdrop-blur-sm"
+            className="absolute bottom-2 inset-x-2 z-30 rounded-2xl comic-modal bg-[#0f1c33]/96 p-2.5 space-y-2 animate-comic-pop"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[10px] font-bold text-sky-200 leading-tight">
+              <div className="text-[10px] font-black text-sky-200 leading-tight">
                 <div>🛡️ 前排(先承伤) · ⚔️ 后排(受保护)</div>
-                <div className="text-[9px] text-slate-400 mt-0.5">点击或拖动我方阵位即可换位</div>
+                <div className="text-[9.5px] text-slate-400 font-bold mt-0.5">点击或拖动我方阵位即可换位</div>
               </div>
               <div className="flex items-center gap-1.5 shrink-0">
                 <button
+                  type="button"
                   onClick={onAutoSmartFormation}
-                  className="px-2 py-1 rounded-lg bg-sky-600 text-white text-[10px] font-black flex items-center gap-1 active:scale-95"
+                  className="px-2.5 py-1.5 rounded-xl comic-btn comic-btn-sky text-[10px] font-black flex items-center gap-1 whitespace-nowrap"
                 >
                   <Sparkles className="w-3 h-3" /> 最优布阵
                 </button>
                 <button
+                  type="button"
                   onClick={() => onToggleFormationMode(false)}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[10px] font-black flex items-center gap-0.5 active:scale-95"
+                  className="px-3 py-1.5 rounded-xl comic-btn comic-btn-emerald text-[10px] font-black flex items-center gap-0.5 whitespace-nowrap"
                 >
                   <Check className="w-3 h-3" /> 完成
                 </button>
@@ -1144,23 +1158,24 @@ const BattleArena = forwardRef(function BattleArena(
             </div>
 
             {/* 未上阵备选食材栏 */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {benchHeroes.length === 0 ? (
-                <span className="text-[10px] text-slate-400 py-1">已解锁食材均已上阵（点击阵位右上角 × 可下阵）</span>
+                <span className="text-[10px] text-slate-400 py-1 font-bold">已解锁食材均已上阵（点击阵位右上角 × 可下阵）</span>
               ) : (
                 benchHeroes.map((cfg) => {
                   const rStyle = RARITY_STYLES[cfg.rarity];
                   const h = save.heroes[cfg.id];
                   return (
                     <button
+                      type="button"
                       key={cfg.id}
                       onClick={() => handlePickBenchHero(cfg.id)}
-                      className={`shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-xl bg-slate-900 border ${rStyle.border} active:scale-95`}
+                      className={`shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-xl comic-card-sm bg-[#162642] active:translate-y-[2px] transition ${rStyle.border}`}
                     >
                       <HeroAvatar id={cfg.id} size={30} />
                       <div className="text-left">
                         <div className="text-[10px] font-black text-white max-w-[68px] truncate">{cfg.name}</div>
-                        <div className="text-[9px] text-amber-300 font-bold">Lv.{h?.level || 1} · 点此上阵</div>
+                        <div className="text-[9px] text-amber-300 font-bold tabular-nums">Lv.{h?.level || 1} · 点此上阵</div>
                       </div>
                     </button>
                   );
@@ -1169,7 +1184,7 @@ const BattleArena = forwardRef(function BattleArena(
             </div>
           </div>
         ) : (
-          <div className="absolute bottom-2 inset-x-2.5 z-30 flex items-end justify-between pointer-events-none">
+          <div className="absolute bottom-2.5 inset-x-2.5 z-30 flex items-end justify-between pointer-events-none">
             {/* 左下角：独立督战位「临期鸡蛋」（紧凑高识别度底座，与上方后5阵位保持安全隔离） */}
             <div className="relative flex flex-col items-center pointer-events-none">
               <div className="absolute left-1/2 -translate-x-1/2 bottom-3.5 w-14 h-3 rounded-full bg-slate-950/80 blur-[2px]" />
@@ -1182,37 +1197,39 @@ const BattleArena = forwardRef(function BattleArena(
                 <div className="animate-egg-idle">
                   <HeroAvatar id="egg" size={BATTLE_STAGE_LAYOUT.eggSpriteSize} />
                 </div>
-                <span className="absolute -top-0.5 -right-1 text-[8.5px] font-black tabular-nums px-1.5 py-[1px] rounded-full bg-amber-400 border border-slate-950 text-slate-950 shadow">
+                <span className="absolute -top-0.5 -right-1 text-[8.5px] font-black tabular-nums px-1.5 py-[1px] rounded-full bg-amber-400 border-2 border-[#080d18] text-[#080d18] shadow-[0_1.5px_0_#080d18]">
                   Lv.{save.eggLevel}
                 </span>
               </div>
-              <span className="text-[9px] font-black text-amber-100/95 tracking-tight drop-shadow-[0_1px_3px_rgba(2,6,23,0.98)] -mt-0.5 whitespace-nowrap">
+              <span className="text-[9px] font-black text-amber-100 tracking-tight comic-text-stroke -mt-0.5 whitespace-nowrap">
                 点屏 / 点怪砸蛋
               </span>
             </div>
 
-            {/* 右下角：快捷布阵按钮 + 微波炉加热大按钮（满足单手拇指触控热区） */}
+            {/* 右下角：3D 立体快捷布阵按钮 + 微波炉加热爆发按钮 */}
             <div className="flex items-end gap-2 pointer-events-auto">
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onToggleFormationMode(true); }}
-                className="w-12 h-12 rounded-2xl bg-slate-900/90 border-2 border-sky-400/70 text-sky-200 flex flex-col items-center justify-center shadow-lg active:scale-95 whitespace-nowrap"
+                className="w-12 h-12 rounded-2xl comic-btn comic-btn-sky flex flex-col items-center justify-center whitespace-nowrap"
               >
-                <LayoutGrid className="w-4 h-4" />
-                <span className="text-[9px] font-black mt-0.5">布阵</span>
+                <LayoutGrid className="w-4 h-4" strokeWidth={2.5} />
+                <span className="text-[9.5px] font-black mt-0.5 leading-none">布阵</span>
               </button>
 
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onActivateMicrowave(); }}
                 disabled={battleUI.microwaveEnergy < 100 && battleUI.microwaveActive <= 0}
-                className={`w-14 h-14 rounded-2xl border-2 flex flex-col items-center justify-center transition active:scale-95 shadow-xl whitespace-nowrap ${
+                className={`w-14 h-14 rounded-2xl comic-btn flex flex-col items-center justify-center whitespace-nowrap ${
                   battleUI.microwaveActive > 0
-                    ? 'bg-orange-600 border-yellow-300 text-white animate-pulse shadow-orange-500/60'
+                    ? 'comic-btn-gold animate-pulse'
                     : battleUI.microwaveEnergy >= 100
-                    ? 'bg-gradient-to-br from-orange-500 to-red-600 border-amber-300 text-white shadow-orange-600/50 animate-bounce'
-                    : 'bg-slate-900/90 border-slate-700 text-slate-400'
+                    ? 'comic-btn-crimson animate-bounce'
+                    : 'comic-btn-slate text-slate-300'
                 }`}
               >
-                <Flame className="w-5 h-5" />
+                <Flame className="w-5 h-5" strokeWidth={2.5} />
                 <span className="text-[10px] font-black tabular-nums leading-tight mt-0.5">
                   {battleUI.microwaveActive > 0
                     ? `${battleUI.microwaveActive.toFixed(0)}s`
