@@ -2,7 +2,7 @@ import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } f
 import { ArrowLeft, Check, Clock, Crown, Flame, Gift, LayoutGrid, Sparkles, X } from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
 import { DUNGEON_BG_IMAGES } from '../data/stages';
-import { ALLY_SLOTS, ENEMY_SLOTS, SOLO_BOSS_SLOT } from '../data/formations';
+import { ALLY_SLOTS, ENEMY_SLOTS, SOLO_BOSS_SLOT, BATTLE_STAGE_LAYOUT } from '../data/formations';
 import { FORMULAS, formatNum } from '../core/formulas';
 import { normalizeFormation } from '../core/saveManager';
 import { HeroAvatar, EnemyAvatar } from './Avatars';
@@ -122,13 +122,13 @@ const BattleArena = forwardRef(function BattleArena(
 
   const getEnemyCenter = (enemyUid = null) => {
     if (enemyUid && enemyRefs.current[enemyUid]) {
-      return getRelCenter(enemyRefs.current[enemyUid], 0.72, 0.54);
+      return getRelCenter(enemyRefs.current[enemyUid], 0.73, 0.62);
     }
     const alive = enemies.find((e) => e.alive) || enemies[0];
     if (alive && enemyRefs.current[alive.uid]) {
-      return getRelCenter(enemyRefs.current[alive.uid], 0.72, 0.54);
+      return getRelCenter(enemyRefs.current[alive.uid], 0.73, 0.62);
     }
-    return getRelCenter(null, 0.72, 0.54);
+    return getRelCenter(null, 0.73, 0.62);
   };
 
   const getEnemyHeadPos = (enemyUid) => {
@@ -148,7 +148,7 @@ const BattleArena = forwardRef(function BattleArena(
 
   const getEnemyFormationCenter = () => {
     const alive = enemies.filter((e) => e.alive);
-    if (alive.length === 0) return getRelCenter(null, 0.74, 0.54);
+    if (alive.length === 0) return getRelCenter(null, 0.73, 0.62);
     let sx = 0;
     let sy = 0;
     alive.forEach((e) => {
@@ -160,7 +160,7 @@ const BattleArena = forwardRef(function BattleArena(
   };
 
   const getHeroCenter = (heroId) => {
-    if (heroId === 'egg') return getRelCenter(eggRef.current, 0.12, 0.88);
+    if (heroId === 'egg') return getRelCenter(eggRef.current, 0.13, 0.9);
     const el = heroRefs.current[heroId];
     const slotIdx = formation.indexOf(heroId);
     const def = ALLY_SLOTS[slotIdx >= 0 ? slotIdx : 0];
@@ -181,38 +181,44 @@ const BattleArena = forwardRef(function BattleArena(
     }
   };
 
-  // ---------- 持续环境特效同步（支持多怪眩晕星 & 多怪灼烧火星） ----------
+  // ---------- 持续环境特效同步（支持多怪眩晕星 & 多怪灼烧火星 + 过渡后锚点重校准） ----------
   useEffect(() => {
-    const canvas = vfxRef.current;
-    if (!canvas) return;
+    const syncAmbientVfx = () => {
+      const canvas = vfxRef.current;
+      if (!canvas) return;
 
-    const stunHeadPositions = [];
-    const burnPositions = [];
-    enemies.forEach((e) => {
-      if (!e.alive) return;
-      if ((e.debuffs?.stun || 0) > 0) stunHeadPositions.push(getEnemyHeadPos(e.uid));
-      if ((e.debuffs?.burn || 0) > 0) burnPositions.push(getEnemyCenter(e.uid));
-    });
+      const stunHeadPositions = [];
+      const burnPositions = [];
+      enemies.forEach((e) => {
+        if (!e.alive) return;
+        if ((e.debuffs?.stun || 0) > 0) stunHeadPositions.push(getEnemyHeadPos(e.uid));
+        if ((e.debuffs?.burn || 0) > 0) burnPositions.push(getEnemyCenter(e.uid));
+      });
 
-    const zombieState = battleUI.heroStates.zombie_meat;
-    const berserkPos = formation.includes('zombie_meat') && zombieState?.alive && zombieState?.berserked
-      ? getHeroCenter('zombie_meat')
-      : null;
+      const zombieState = battleUI.heroStates.zombie_meat;
+      const berserkPos = formation.includes('zombie_meat') && zombieState?.alive && zombieState?.berserked
+        ? getHeroCenter('zombie_meat')
+        : null;
 
-    const colaState = battleUI.heroStates.shaken_cola;
-    const colaPos = formation.includes('shaken_cola') && colaState?.alive && (colaState.colaStacks || 0) > 0
-      ? getHeroCenter('shaken_cola')
-      : null;
+      const colaState = battleUI.heroStates.shaken_cola;
+      const colaPos = formation.includes('shaken_cola') && colaState?.alive && (colaState.colaStacks || 0) > 0
+        ? getHeroCenter('shaken_cola')
+        : null;
 
-    canvas.setAmbientState({
-      stunActive: stunHeadPositions.length > 0,
-      burnActive: burnPositions.length > 0,
-      stunHeadPositions,
-      burnPositions,
-      microwaveActive: (battleUI.microwaveActive || 0) > 0,
-      berserkPos,
-      colaPos,
-    });
+      canvas.setAmbientState({
+        stunActive: stunHeadPositions.length > 0,
+        burnActive: burnPositions.length > 0,
+        stunHeadPositions,
+        burnPositions,
+        microwaveActive: (battleUI.microwaveActive || 0) > 0,
+        berserkPos,
+        colaPos,
+      });
+    };
+
+    syncAmbientVfx();
+    const resyncTimer = window.setTimeout(syncAmbientVfx, 220);
+    return () => clearTimeout(resyncTimer);
   }, [
     battleUI.enemies,
     battleUI.microwaveActive,
@@ -220,6 +226,7 @@ const BattleArena = forwardRef(function BattleArena(
     save.formation,
     battleMode,
     drawerOpen,
+    formationEditMode,
   ]);
 
   useEffect(() => {
@@ -432,6 +439,12 @@ const BattleArena = forwardRef(function BattleArena(
     ? DUNGEON_BG_IMAGES.tower
     : stageInfo.zone?.bgImage;
 
+  const stageTransformStyle = drawerOpen
+    ? BATTLE_STAGE_LAYOUT.stageTransforms.drawerOpen
+    : formationEditMode
+    ? BATTLE_STAGE_LAYOUT.stageTransforms.formationEdit
+    : BATTLE_STAGE_LAYOUT.stageTransforms.normal;
+
   return (
     <section
       ref={arenaRef}
@@ -485,23 +498,18 @@ const BattleArena = forwardRef(function BattleArena(
           }}
         />
 
-        {/* 布阵战术中线与低温区寒霜点缀 */}
-        {(formationEditMode || (battleMode === 'main' && stageInfo.zoneIdx >= 3)) && (
+        {/* 低温区寒霜氛围点缀 */}
+        {battleMode === 'main' && stageInfo.zoneIdx >= 3 && (
           <svg className="absolute inset-0 w-full h-full opacity-45" viewBox="0 0 390 600" preserveAspectRatio="none">
-            {formationEditMode && (
-              <line x1="195" y1="156" x2="195" y2="515" stroke="#38bdf8" strokeWidth="1.5" strokeDasharray="6 6" strokeOpacity="0.6" />
-            )}
-            {battleMode === 'main' && stageInfo.zoneIdx >= 3 && (
-              <g fill="#e0f2fe" opacity="0.6">
-                <circle cx="48" cy="185" r="2" />
-                <circle cx="132" cy="212" r="1.5" />
-                <circle cx="268" cy="176" r="2.2" />
-                <circle cx="342" cy="228" r="1.8" />
-                <circle cx="204" cy="272" r="1.6" />
-                <circle cx="88" cy="390" r="1.5" />
-                <circle cx="315" cy="412" r="2" />
-              </g>
-            )}
+            <g fill="#e0f2fe" opacity="0.6">
+              <circle cx="48" cy="185" r="2" />
+              <circle cx="132" cy="212" r="1.5" />
+              <circle cx="268" cy="176" r="2.2" />
+              <circle cx="342" cy="228" r="1.8" />
+              <circle cx="204" cy="272" r="1.6" />
+              <circle cx="88" cy="390" r="1.5" />
+              <circle cx="315" cy="412" r="2" />
+            </g>
           </svg>
         )}
       </div>
@@ -511,9 +519,10 @@ const BattleArena = forwardRef(function BattleArena(
         <div className="absolute inset-0 bg-orange-600/12 border-2 border-orange-400/70 pointer-events-none animate-microwave-pulse z-10" />
       )}
 
-      {/* ================= 1. 顶部悬浮信息区（精简紧凑，为放大后排留足空间） ================= */}
-      <div className="relative z-30 px-2.5 pt-1.5 flex flex-col gap-1 pointer-events-none">
-        {/* 第一行：左侧阵营光环 + 阵型信息｜右侧返回/挑战Boss/首通礼盒 */}
+      {/* ================= 1. 顶部悬浮信息区（抽屉展开时自动紧凑收敛，为顶部 34% 全景舞台留出空间） ================= */}
+      <div className={`relative z-30 px-2.5 flex flex-col pointer-events-none ${drawerOpen ? 'pt-1 gap-0.5' : 'pt-1.5 gap-1'}`}>
+        {/* 第一行：左侧阵营光环 + 阵型信息｜右侧返回/挑战Boss/首通礼盒（抽屉打开时隐去次要行） */}
+        {!drawerOpen && (
         <div className="flex items-center justify-between gap-1.5">
           <div className="flex items-center gap-1 min-w-0">
             <div className={`text-[10px] px-2 py-0.5 rounded-full border font-bold truncate ${
@@ -570,9 +579,10 @@ const BattleArena = forwardRef(function BattleArena(
             )}
           </div>
         </div>
+        )}
 
-        {/* 主线专属：5 关节点预览条 + 波次进度胶囊 */}
-        {battleMode === 'main' && (() => {
+        {/* 主线专属：5 关节点预览条 + 波次进度胶囊（抽屉展开时隐去，腾出顶部 34% 观战视窗） */}
+        {battleMode === 'main' && !drawerOpen && (() => {
           const curStage = save.stage || 1;
           const blockStart = Math.floor((curStage - 1) / 5) * 5 + 1;
           const nodes = [0, 1, 2, 3, 4].map((offset) => blockStart + offset);
@@ -672,23 +682,23 @@ const BattleArena = forwardRef(function BattleArena(
 
           <div className="flex items-center justify-center gap-1.5">
             {showBossBanner && (
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/95 border border-red-500/80 text-red-200 text-[10px] font-black shadow shrink-0">
+              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-950/95 border border-red-500/80 text-red-200 text-[10px] font-black tabular-nums shadow shrink-0">
                 <Clock className="w-3 h-3" />
                 <span>{battleUI.timer.toFixed(1)}s</span>
               </div>
             )}
 
             {battleMode === 'dailyBoss' ? (
-              <div className="px-3 py-0.5 rounded-full bg-purple-950/90 border border-purple-400 text-amber-300 text-xs font-black">
+              <div className="px-3 py-0.5 rounded-full bg-purple-950/90 border border-purple-400 text-amber-300 text-xs font-black tabular-nums">
                 累计伤害: {formatNum(battleUI.dailyDamage)}
               </div>
             ) : (
-              <div className="w-52 h-3.5 bg-slate-950/90 rounded-full border border-slate-700 overflow-hidden relative shadow">
+              <div className={`${drawerOpen ? 'w-44 h-3' : 'w-52 h-3.5'} bg-slate-950/90 rounded-full border border-slate-700 overflow-hidden relative shadow`}>
                 <div
                   className="h-full bg-gradient-to-r from-rose-600 to-amber-500 transition-all duration-100"
                   style={{ width: `${hpPct}%` }}
                 />
-                <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-white drop-shadow">
+                <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-white tabular-nums drop-shadow">
                   {battleUI.waveCooldownTicks > 0 ? '下一波怪进场中...' : `${formatNum(totalEnemyHp)} / ${formatNum(totalEnemyMaxHp)}`}
                 </span>
               </div>
@@ -720,7 +730,7 @@ const BattleArena = forwardRef(function BattleArena(
         )}
 
         {/* 战败智能引导条 */}
-        {battleMode === 'main' && bossFailTip && !formationEditMode && (
+        {battleMode === 'main' && bossFailTip && !formationEditMode && !drawerOpen && (
           <div
             onClick={(e) => e.stopPropagation()}
             className="pointer-events-auto px-2.5 py-1 rounded-lg bg-amber-950/92 border border-amber-400/70 text-amber-200 text-[10px] font-bold flex items-center justify-between gap-1.5 shadow-lg"
@@ -736,12 +746,55 @@ const BattleArena = forwardRef(function BattleArena(
         )}
       </div>
 
-      {/* ================= 2. 中央左右 2-3 对峙战场舞台 ================= */}
-      {/* 抽屉打开时将放大后的舞台完整缩放至顶部 34% 透视窗口内，确保不裁切 */}
+      {/* ================= 2. 冰箱玻璃层架透视 2-3 对峙战场舞台 ================= */}
+      {/* 常态全员落脚玻璃层架；布阵态轻抬避让底部备选栏；抽屉打开时自动居中缩放至顶部 34% 视窗 */}
       <div
-        style={drawerOpen ? { transform: 'translateY(-5%) scale(0.45)', transformOrigin: '50% 0%' } : undefined}
-        className="absolute inset-0 z-10 transition-transform duration-200"
+        style={stageTransformStyle}
+        className="absolute inset-0 z-10 transition-transform duration-200 ease-out will-change-transform"
       >
+        {/* 布阵模式：贴合冰箱玻璃层架的透视战术网格（明确区分前排承伤区 / 后排保护区 / 中线） */}
+        {formationEditMode && (
+          <svg
+            className="absolute inset-0 w-full h-full pointer-events-none z-0"
+            viewBox="0 0 390 600"
+            preserveAspectRatio="none"
+          >
+            {/* 后排保护区透视梯形 */}
+            <polygon
+              points="38,274 114,274 112,452 22,452"
+              fill="rgba(14, 165, 233, 0.12)"
+              stroke="rgba(56, 189, 248, 0.42)"
+              strokeWidth="1.2"
+              strokeDasharray="4 4"
+            />
+            {/* 前排承伤区透视梯形 */}
+            <polygon
+              points="118,274 186,274 189,452 116,452"
+              fill="rgba(251, 191, 36, 0.12)"
+              stroke="rgba(251, 191, 36, 0.48)"
+              strokeWidth="1.2"
+              strokeDasharray="4 4"
+            />
+            {/* 敌我交锋中线 */}
+            <line
+              x1="195"
+              y1="266"
+              x2="195"
+              y2="460"
+              stroke="#38bdf8"
+              strokeWidth="1.6"
+              strokeDasharray="6 5"
+              strokeOpacity="0.65"
+            />
+            {/* 台面底部战术分区文字标注 */}
+            <text x="69" y="446" textAnchor="middle" fill="#7dd3fc" fontSize="9.5" fontWeight="900" opacity="0.85">
+              后排 · 受保护
+            </text>
+            <text x="152" y="446" textAnchor="middle" fill="#fde68a" fontSize="9.5" fontWeight="900" opacity="0.9">
+              前排 · 先承伤
+            </text>
+          </svg>
+        )}
         {/* ---- 左侧：我方 2-3 阵型 5 格（去框高精自由立绘 + 稀有度脚底光环 + 景深排序） ---- */}
         {ALLY_SLOTS.map((slotDef) => {
           const hid = formation[slotDef.slot];
@@ -776,9 +829,10 @@ const BattleArena = forwardRef(function BattleArena(
               }}
               className={`absolute flex flex-col items-center ${formationEditMode ? 'cursor-pointer' : ''}`}
             >
-              {/* 脚底稀有度光环 / 满怒脉冲阵盘 / 布阵选中高亮 */}
+              {/* 脚底透视落地阴影 + 稀有度光环 / 满怒脉冲阵盘 / 布阵选中高亮 */}
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-[22px] w-14 h-3 rounded-full bg-slate-950/70 blur-[2px] pointer-events-none" />
               <div
-                className={`absolute left-1/2 -translate-x-1/2 bottom-5 w-16 h-4 rounded-full border pointer-events-none transition ${
+                className={`absolute left-1/2 -translate-x-1/2 bottom-[21px] ${isFront ? 'w-16 h-4' : 'w-14 h-3.5'} rounded-full border pointer-events-none transition ${
                   isSelected
                     ? 'bg-amber-400/60 border-amber-200 ring-2 ring-amber-300 scale-115'
                     : isDragOver
@@ -823,7 +877,7 @@ const BattleArena = forwardRef(function BattleArena(
                     </span>
                   )}
 
-                  {/* 角色无框自由立绘主体（独立待机呼吸层，不与冲锋/受击冲突） */}
+                  {/* 角色无框自由立绘主体（独立待机呼吸层，前排突出立体投影） */}
                   <div
                     className={`relative flex items-center justify-center transition-all duration-200 ${
                       !st.alive && !formationEditMode
@@ -834,14 +888,16 @@ const BattleArena = forwardRef(function BattleArena(
                         ? 'scale-105 drop-shadow-[0_0_10px_rgba(56,189,248,0.85)]'
                         : st.berserked
                         ? 'drop-shadow-[0_0_10px_rgba(249,115,22,0.85)]'
-                        : 'drop-shadow-[0_6px_8px_rgba(2,6,23,0.75)]'
+                        : isFront
+                        ? 'drop-shadow-[0_7px_9px_rgba(2,6,23,0.85)]'
+                        : 'drop-shadow-[0_5px_7px_rgba(2,6,23,0.72)]'
                     }`}
                   >
                     <div
                       className={st.alive && !isFrozen && !formationEditMode ? 'animate-unit-idle' : ''}
                       style={st.alive && !isFrozen && !formationEditMode ? { animationDelay: `${slotDef.slot * 0.34}s` } : undefined}
                     >
-                      <HeroAvatar id={hid} size={66} className={isFrozen ? 'opacity-85 brightness-110' : ''} />
+                      <HeroAvatar id={hid} size={BATTLE_STAGE_LAYOUT.heroSpriteSize} className={isFrozen ? 'opacity-85 brightness-110' : ''} />
                     </div>
 
                     {/* 阵亡小灵魂图标（凸显献祭/战损状态） */}
@@ -943,7 +999,7 @@ const BattleArena = forwardRef(function BattleArena(
           );
         })}
 
-        {/* ---- 右侧：敌方 2-3 阵型多怪物渲染（整体放大 + 景深排序 + 待机呼吸） ---- */}
+        {/* ---- 右侧：敌方 2-3 透视梯形多怪物渲染（按定位分层尺寸 + 落地阴影 + 景深排序） ---- */}
         {enemies.map((enemy, idx) => {
           const slotDef = enemy.centered
             ? SOLO_BOSS_SLOT
@@ -951,7 +1007,14 @@ const BattleArena = forwardRef(function BattleArena(
           const eHpPct = battleMode === 'dailyBoss'
             ? 100
             : Math.max(0, Math.min(100, (enemy.hp / Math.max(1, enemy.maxHp)) * 100));
-          const spriteSize = enemy.centered ? 118 : (enemy.isBoss ? 90 : enemy.isMiniBoss ? 76 : 64);
+          const { enemySpriteSizes } = BATTLE_STAGE_LAYOUT;
+          const spriteSize = enemy.centered
+            ? enemySpriteSizes.soloBoss
+            : enemy.isBoss
+            ? enemySpriteSizes.boss
+            : enemy.isMiniBoss
+            ? enemySpriteSizes.miniBoss
+            : enemySpriteSizes.mob;
           const slotScale = slotDef.scale || 1;
           const baseZ = (slotDef.zIndex || 12) + (enemy.isBoss ? 2 : 0);
           const isStunned = (enemy.debuffs?.stun || 0) > 0;
@@ -976,14 +1039,19 @@ const BattleArena = forwardRef(function BattleArena(
                 enemy.alive ? 'opacity-100' : 'opacity-0 pointer-events-none'
               }`}
             >
-              {/* 怪物脚底投影 */}
+              {/* 怪物脚底透视落地阴影 + Boss 威压阵环 */}
               <div
-                className={`absolute left-1/2 -translate-x-1/2 bottom-5 rounded-full pointer-events-none ${
+                className={`absolute left-1/2 -translate-x-1/2 bottom-[19px] rounded-full bg-slate-950/75 blur-[2px] pointer-events-none ${
+                  enemy.centered ? 'w-26 h-5' : enemy.isBoss ? 'w-20 h-4' : 'w-14 h-3'
+                }`}
+              />
+              <div
+                className={`absolute left-1/2 -translate-x-1/2 bottom-[18px] rounded-full pointer-events-none ${
                   enemy.centered
                     ? 'w-28 h-6 bg-purple-500/30 border border-purple-400/45 shadow-[0_0_18px_rgba(168,85,247,0.45)]'
                     : enemy.isBoss
                     ? 'w-22 h-5 bg-rose-500/30 border border-rose-400/45 shadow-[0_0_14px_rgba(244,63,94,0.4)]'
-                    : 'w-15 h-3.5 bg-slate-950/65 border border-rose-500/25'
+                    : 'w-14 h-3.5 bg-slate-950/60 border border-rose-500/25'
                 }`}
               />
 
@@ -1101,32 +1169,33 @@ const BattleArena = forwardRef(function BattleArena(
             </div>
           </div>
         ) : (
-          <div className="absolute bottom-2.5 inset-x-3 z-30 flex items-end justify-between pointer-events-none">
-            {/* 左下角：放大强化后的主角「临期鸡蛋」督战位 */}
+          <div className="absolute bottom-2 inset-x-2.5 z-30 flex items-end justify-between pointer-events-none">
+            {/* 左下角：独立督战位「临期鸡蛋」（紧凑高识别度底座，与上方后5阵位保持安全隔离） */}
             <div className="relative flex flex-col items-center pointer-events-none">
-              <div className="absolute left-1/2 -translate-x-1/2 bottom-4 w-16 h-4 rounded-full bg-amber-400/30 border border-amber-300/50 shadow-[0_0_12px_rgba(251,191,36,0.45)]" />
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-3.5 w-14 h-3 rounded-full bg-slate-950/80 blur-[2px]" />
+              <div className="absolute left-1/2 -translate-x-1/2 bottom-3 w-15 h-3.5 rounded-full bg-amber-400/28 border border-amber-300/50 shadow-[0_0_12px_rgba(251,191,36,0.42)]" />
               <div
                 ref={eggRef}
                 onAnimationEnd={() => eggRef.current?.classList.remove('animate-egg-bounce')}
-                className="relative drop-shadow-[0_6px_10px_rgba(2,6,23,0.75)]"
+                className="relative drop-shadow-[0_6px_9px_rgba(2,6,23,0.82)]"
               >
                 <div className="animate-egg-idle">
-                  <HeroAvatar id="egg" size={72} />
+                  <HeroAvatar id="egg" size={BATTLE_STAGE_LAYOUT.eggSpriteSize} />
                 </div>
-                <span className="absolute -top-0.5 -right-1 text-[9px] font-black px-1.5 py-[1px] rounded-full bg-amber-400 border border-slate-950 text-slate-950 shadow">
+                <span className="absolute -top-0.5 -right-1 text-[8.5px] font-black tabular-nums px-1.5 py-[1px] rounded-full bg-amber-400 border border-slate-950 text-slate-950 shadow">
                   Lv.{save.eggLevel}
                 </span>
               </div>
-              <span className="text-[9px] font-black bg-amber-500/30 text-amber-100 px-2 py-0.5 rounded-full border border-amber-400/60 -mt-0.5 shadow">
+              <span className="text-[9px] font-black text-amber-100/95 tracking-tight drop-shadow-[0_1px_3px_rgba(2,6,23,0.98)] -mt-0.5 whitespace-nowrap">
                 点屏 / 点怪砸蛋
               </span>
             </div>
 
-            {/* 右下角：快捷布阵按钮 + 微波炉加热大按钮 */}
+            {/* 右下角：快捷布阵按钮 + 微波炉加热大按钮（满足单手拇指触控热区） */}
             <div className="flex items-end gap-2 pointer-events-auto">
               <button
                 onClick={(e) => { e.stopPropagation(); onToggleFormationMode(true); }}
-                className="w-12 h-12 rounded-2xl bg-slate-900/90 border-2 border-sky-400/70 text-sky-200 flex flex-col items-center justify-center shadow-lg active:scale-95"
+                className="w-12 h-12 rounded-2xl bg-slate-900/90 border-2 border-sky-400/70 text-sky-200 flex flex-col items-center justify-center shadow-lg active:scale-95 whitespace-nowrap"
               >
                 <LayoutGrid className="w-4 h-4" />
                 <span className="text-[9px] font-black mt-0.5">布阵</span>
@@ -1135,7 +1204,7 @@ const BattleArena = forwardRef(function BattleArena(
               <button
                 onClick={(e) => { e.stopPropagation(); onActivateMicrowave(); }}
                 disabled={battleUI.microwaveEnergy < 100 && battleUI.microwaveActive <= 0}
-                className={`w-14 h-14 rounded-2xl border-2 flex flex-col items-center justify-center transition active:scale-95 shadow-xl ${
+                className={`w-14 h-14 rounded-2xl border-2 flex flex-col items-center justify-center transition active:scale-95 shadow-xl whitespace-nowrap ${
                   battleUI.microwaveActive > 0
                     ? 'bg-orange-600 border-yellow-300 text-white animate-pulse shadow-orange-500/60'
                     : battleUI.microwaveEnergy >= 100
@@ -1144,7 +1213,7 @@ const BattleArena = forwardRef(function BattleArena(
                 }`}
               >
                 <Flame className="w-5 h-5" />
-                <span className="text-[10px] font-black leading-tight mt-0.5">
+                <span className="text-[10px] font-black tabular-nums leading-tight mt-0.5">
                   {battleUI.microwaveActive > 0
                     ? `${battleUI.microwaveActive.toFixed(0)}s`
                     : battleUI.microwaveEnergy >= 100

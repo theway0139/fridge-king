@@ -7,33 +7,59 @@ import {
 } from './monsters.js';
 
 // ============================================================================
-// 经典左右 2-3 阵型站位网格定义（全屏竖屏透视错落排布）
-// slotIndex: 0,1 为前排（靠近中线，优先承伤）；2,3,4 为后排（受前排保护）
+// 冰箱层架透视梯形 2-3 阵型站位配置（全员落脚下方玻璃/冰面台面，近大远小、前排突出）
+// slotIndex: 0,1 为前排（靠近中线，优先承伤，尺寸突出）；2,3,4 为后排（微弧错落，受前排保护）
 // ============================================================================
 export const ALLY_SLOTS = [
-  { slot: 0, row: 'front', label: '前排上', shortLabel: '前1', xPct: 36, yPct: 43, scale: 1.0, zIndex: 14 },
-  { slot: 1, row: 'front', label: '前排下', shortLabel: '前2', xPct: 36, yPct: 68, scale: 1.08, zIndex: 18 },
-  { slot: 2, row: 'back', label: '后排上', shortLabel: '后3', xPct: 14, yPct: 33, scale: 0.92, zIndex: 11 },
-  { slot: 3, row: 'back', label: '后排中', shortLabel: '后4', xPct: 16, yPct: 55, scale: 0.98, zIndex: 15 },
-  { slot: 4, row: 'back', label: '后排下', shortLabel: '后5', xPct: 14, yPct: 76, scale: 1.04, zIndex: 19 },
+  { slot: 0, row: 'front', label: '前排上', shortLabel: '前1', xPct: 37, yPct: 55, scale: 1.04, zIndex: 16 },
+  { slot: 1, row: 'front', label: '前排下', shortLabel: '前2', xPct: 38, yPct: 69, scale: 1.12, zIndex: 20 },
+  { slot: 2, row: 'back', label: '后排上', shortLabel: '后3', xPct: 20, yPct: 49, scale: 0.84, zIndex: 12 },
+  { slot: 3, row: 'back', label: '后排中', shortLabel: '后4', xPct: 15, yPct: 60, scale: 0.90, zIndex: 15 },
+  { slot: 4, row: 'back', label: '后排下', shortLabel: '后5', xPct: 18, yPct: 71, scale: 0.96, zIndex: 18 },
 ];
 
 export const ENEMY_SLOTS = [
-  { slot: 0, row: 'front', label: '前排上', xPct: 64, yPct: 43, scale: 1.0, zIndex: 14 },
-  { slot: 1, row: 'front', label: '前排下', xPct: 64, yPct: 68, scale: 1.08, zIndex: 18 },
-  { slot: 2, row: 'back', label: '后排上', xPct: 86, yPct: 33, scale: 0.92, zIndex: 11 },
-  { slot: 3, row: 'back', label: '后排中', xPct: 84, yPct: 55, scale: 0.98, zIndex: 15 },
-  { slot: 4, row: 'back', label: '后排下', xPct: 86, yPct: 76, scale: 1.04, zIndex: 19 },
+  { slot: 0, row: 'front', label: '前排上', xPct: 63, yPct: 55, scale: 1.04, zIndex: 16 },
+  { slot: 1, row: 'front', label: '前排下', xPct: 62, yPct: 69, scale: 1.12, zIndex: 20 },
+  { slot: 2, row: 'back', label: '后排上', xPct: 80, yPct: 49, scale: 0.84, zIndex: 12 },
+  { slot: 3, row: 'back', label: '后排中', xPct: 85, yPct: 60, scale: 0.90, zIndex: 15 },
+  { slot: 4, row: 'back', label: '后排下', xPct: 82, yPct: 71, scale: 0.96, zIndex: 18 },
 ];
 
 export const SOLO_BOSS_SLOT = {
   slot: 0,
   row: 'front',
   label: '中央主位',
-  xPct: 74,
-  yPct: 54,
-  scale: 1.08,
-  zIndex: 16,
+  xPct: 73,
+  yPct: 62,
+  scale: 1.14,
+  zIndex: 18,
+};
+
+// 战斗舞台渲染比例与多状态投影参数（纯配置外置，保障全屏/布阵/34%抽屉视窗完整无裁切）
+export const BATTLE_STAGE_LAYOUT = {
+  heroSpriteSize: 62,
+  eggSpriteSize: 62,
+  enemySpriteSizes: {
+    soloBoss: 112,
+    boss: 86,
+    miniBoss: 72,
+    mob: 58,
+  },
+  stageTransforms: {
+    normal: {
+      transform: 'translate3d(0, 0, 0) scale(1)',
+      transformOrigin: '50% 60%',
+    },
+    formationEdit: {
+      transform: 'translate3d(0, -5%, 0) scale(0.96)',
+      transformOrigin: '50% 60%',
+    },
+    drawerOpen: {
+      transform: 'translate3d(0, -38.5%, 0) scale(0.56)',
+      transformOrigin: '50% 60%',
+    },
+  },
 };
 
 // ============================================================================
