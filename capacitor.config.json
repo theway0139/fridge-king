@@ -1,0 +1,23 @@
+{
+  "appId": "com.fridgeking.app",
+  "appName": "冰箱之王",
+  "webDir": "dist",
+  "backgroundColor": "#020617",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  },
+  "ios": {
+    "contentInset": "never",
+    "preferredContentMode": "mobile",
+    "backgroundColor": "#020617",
+    "allowsLinkPreview": false
+  },
+  "android": {
+    "backgroundColor": "#020617",
+    "allowMixedContent": false
+  }
+}

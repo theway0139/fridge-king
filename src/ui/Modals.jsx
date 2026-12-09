@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Vibrate,
   Volume2,
   VolumeX,
   X,
@@ -77,9 +78,11 @@ export default function Modals({
   saveVersion,
   bgmEnabled,
   soundEnabled,
+  hapticsEnabled = true,
   currentTrackName,
   onToggleBgm,
   onToggleSound,
+  onToggleHaptics,
   boxResultModal,
   onCloseBoxResult,
   onOpenBoxes,
@@ -715,30 +718,39 @@ export default function Modals({
               </div>
             </div>
 
-            {/* 音乐与音效独立控制区 */}
+            {/* 音乐、音效与震动反馈独立控制区 */}
             <div className="p-2.5 rounded-2xl comic-inset space-y-2">
               <div className="flex items-center justify-between text-[0.65625rem]">
                 <span className="font-bold text-slate-300">当前配乐</span>
                 <span className="font-black text-amber-300">🎵 {currentTrackName || '冰箱深夜奇遇'}</span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={onToggleBgm}
-                  className={`py-2 px-2 rounded-xl text-xs font-black flex items-center justify-center gap-1 ${
+                  className={`py-2 px-1.5 rounded-xl text-[0.6875rem] font-black whitespace-nowrap flex items-center justify-center gap-1 ${
                     bgmEnabled ? 'comic-btn comic-btn-gold' : 'comic-btn comic-btn-slate text-slate-400'
                   }`}
                 >
-                  <Music className="w-3.5 h-3.5" /> 音乐: {bgmEnabled ? '开' : '关'}
+                  <Music className="w-3.5 h-3.5 shrink-0" /> 音乐:{bgmEnabled ? '开' : '关'}
                 </button>
                 <button
                   type="button"
                   onClick={onToggleSound}
-                  className={`py-2 px-2 rounded-xl text-xs font-black flex items-center justify-center gap-1 ${
+                  className={`py-2 px-1.5 rounded-xl text-[0.6875rem] font-black whitespace-nowrap flex items-center justify-center gap-1 ${
                     soundEnabled ? 'comic-btn comic-btn-sky' : 'comic-btn comic-btn-slate text-slate-400'
                   }`}
                 >
-                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />} 音效: {soundEnabled ? '开' : '关'}
+                  {soundEnabled ? <Volume2 className="w-3.5 h-3.5 shrink-0" /> : <VolumeX className="w-3.5 h-3.5 shrink-0" />} 音效:{soundEnabled ? '开' : '关'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleHaptics}
+                  className={`py-2 px-1.5 rounded-xl text-[0.6875rem] font-black whitespace-nowrap flex items-center justify-center gap-1 ${
+                    hapticsEnabled ? 'comic-btn comic-btn-emerald' : 'comic-btn comic-btn-slate text-slate-400'
+                  }`}
+                >
+                  <Vibrate className="w-3.5 h-3.5 shrink-0" /> 震动:{hapticsEnabled ? '开' : '关'}
                 </button>
               </div>
             </div>

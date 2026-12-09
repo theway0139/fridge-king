@@ -43,7 +43,7 @@ export class SoundEngine {
         this.bgmBus.connect(this.ctx.destination);
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
+    if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) {
       this.ctx.resume().catch(() => {});
     }
     if (this.ctx && this.ctx.state === 'running') {
@@ -56,7 +56,7 @@ export class SoundEngine {
     try {
       this.init();
       if (!this.ctx) return;
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
         this.ctx.resume().then(() => {
           this.unlocked = true;
           if (this.bgmEnabled && !this.isPausedByBackground) {
@@ -129,7 +129,7 @@ export class SoundEngine {
     }
   }
 
-  // 页面切后台 / Capacitor App Pause 时静音暂停，回前台无缝恢复
+  // 页面切后台 / Capacitor App Pause 时静音暂停并挂起上下文，回前台无缝恢复
   setBackgroundPaused(paused) {
     this.isPausedByBackground = Boolean(paused);
     if (!this.ctx || !this.bgmBus) return;
@@ -140,15 +140,20 @@ export class SoundEngine {
         this.bgmBus.gain.cancelScheduledValues(now);
         this.bgmBus.gain.setTargetAtTime(0.0001, now, 0.04);
       } catch (e) {}
-    } else if (this.bgmEnabled) {
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state === 'running' && typeof this.ctx.suspend === 'function') {
+        this.ctx.suspend().catch(() => {});
+      }
+    } else {
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
         this.ctx.resume().catch(() => {});
       }
-      try {
-        this.bgmBus.gain.cancelScheduledValues(now);
-        this.bgmBus.gain.setTargetAtTime(this.bgmVolume, now, 0.08);
-      } catch (e) {}
-      this.startBgmScheduler();
+      if (this.bgmEnabled) {
+        try {
+          this.bgmBus.gain.cancelScheduledValues(now);
+          this.bgmBus.gain.setTargetAtTime(this.bgmVolume, now, 0.08);
+        } catch (e) {}
+        this.startBgmScheduler();
+      }
     }
   }
 

@@ -6,11 +6,13 @@ import {
 } from 'lucide-react';
 
 import { BGM_TRACKS } from './data/bgmTracks';
+import { HEROES } from './data/heroes';
 import { getNextBannerStageMilestone } from './data/stages';
-import { FORMULAS, formatNum } from './core/formulas';
+import { FORMULAS, formatNum, getTodayKey } from './core/formulas';
 import {
   createInitialSave,
   loadSave,
+  loadNativeBackupSave,
   saveToStorage,
   encodeSaveCode,
   decodeSaveCode,
@@ -20,6 +22,8 @@ import {
 } from './core/saveManager';
 import { SFX } from './core/sound';
 import { applyUiScale, applyTheme, watchSystemTheme, resolveTheme } from './platform/uiPrefs';
+import { HAPTICS } from './platform/haptics';
+import { subscribeAppLifecycle, subscribeBackButton, minimizeOrExitApp } from './platform/lifecycle';
 import {
   BattleEngine,
   computeSmartFormation,
@@ -95,6 +99,20 @@ export default function App() {
   const [bossFailTip, setBossFailTip] = useState('');
   const [stageBanner, setStageBanner] = useState(null);
   const stageBannerTimerRef = useRef(null);
+  const isBackgroundRef = useRef(false);
+  const backgroundedAtRef = useRef(null);
+  const lastBackPressRef = useRef(0);
+  const backStateRef = useRef({});
+  backStateRef.current = {
+    resetConfirm,
+    showSettingsModal,
+    showStageMapModal,
+    boxResultModal,
+    dailyResultModal,
+    offlineModal,
+    formationEditMode,
+    activePanel,
+  };
 
   // 战斗引擎实例（纯 JS）与战场 VFX 句柄
   const engineRef = useRef(null);
@@ -116,11 +134,15 @@ export default function App() {
     setBattleUI(snapshot);
   }, []);
 
-  // 引擎事件分发器（桥接纯逻辑事件与音效 / Canvas VFX / 打击感 / 弹窗）
+  // 引擎事件分发器（桥接纯逻辑事件与音效 / 震动 / Canvas VFX / 打击感 / 弹窗）
   const handleEngineEvent = useCallback((event) => {
     switch (event.type) {
       case 'sfx':
         if (typeof SFX[event.sound] === 'function') SFX[event.sound]();
+        if (event.sound === 'tap') HAPTICS.tap();
+        else if (event.sound === 'crit') HAPTICS.crit();
+        else if (event.sound === 'microwaveDing') HAPTICS.heavy();
+        else if (event.sound === 'bossClear') HAPTICS.success();
         break;
       case 'toast':
         showToast(event.message);
@@ -144,15 +166,21 @@ export default function App() {
       case 'modeChange':
         setBattleMode(event.mode);
         break;
+      case 'shake':
+        if (event.heavy) HAPTICS.crit();
+        battleArenaRef.current?.handleVfxEvent(event);
+        break;
+      case 'hitStop':
+        HAPTICS.heavy();
+        battleArenaRef.current?.handleVfxEvent(event);
+        break;
       case 'vfx':
       case 'floater':
-      case 'shake':
       case 'enemyHit':
       case 'enemyLunge':
       case 'heroLunge':
       case 'heroHit':
       case 'eggBounce':
-      case 'hitStop':
         battleArenaRef.current?.handleVfxEvent(event);
         break;
       default:
@@ -184,7 +212,7 @@ export default function App() {
     syncBattleSnapshot();
   }, [initialLoad.data, syncBattleSnapshot]);
 
-  // 同步音效与 BGM 开关
+  // 同步音效、BGM 与震动开关
   useEffect(() => {
     SFX.enabled = save.soundEnabled;
   }, [save.soundEnabled]);
@@ -192,6 +220,10 @@ export default function App() {
   useEffect(() => {
     SFX.setBgmEnabled(save.bgmEnabled);
   }, [save.bgmEnabled]);
+
+  useEffect(() => {
+    HAPTICS.setEnabled(save.hapticsEnabled);
+  }, [save.hapticsEnabled]);
 
   // 同步全局 UI 缩放档位与白天/黑夜主题（含跟随系统监听）
   const [resolvedTheme, setResolvedTheme] = useState(() => resolveTheme(initialLoad.data.uiTheme));
@@ -241,34 +273,122 @@ export default function App() {
     if (reward) setOfflineModal(reward);
   }, [initialLoad.offlineSeconds, initialLoad.data.stage]);
 
-  // 自动存档 + 切后台静音暂停 BGM / 回前台自动恢复
+  // 原生端灾备存档恢复：若 localStorage 被系统清理，尝试从 Capacitor Preferences 拉回存档
+  useEffect(() => {
+    if (initialLoad.fromStorage) return undefined;
+    let cancelled = false;
+    loadNativeBackupSave().then((restored) => {
+      if (cancelled || !restored?.data) return;
+      saveRef.current = restored.data;
+      setSave(restored.data);
+      setSelectedEquipHero(restored.data.team[0] || 'withered_scallion');
+      saveToStorage(restored.data);
+      const snap = engineRef.current.startBattleMode('main', restored.data, restored.data.stage, handleEngineEvent);
+      syncBattleSnapshot(snap);
+      const reward = FORMULAS.calcOfflineRewards(restored.offlineSeconds, restored.data.stage);
+      if (reward) setOfflineModal(reward);
+      showToast('已从原生备份恢复存档');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialLoad.fromStorage, handleEngineEvent, syncBattleSnapshot, showToast]);
+
+  // 自动存档 + 统一前后台生命周期（切后台静音停帧；回前台无缝结算离线收益与跨天刷新）
   const persistSave = useCallback(() => {
     saveToStorage(saveRef.current);
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(persistSave, 5000);
-    const onBeforeUnload = () => persistSave();
-    const onVisibility = () => {
-      if (document.hidden) {
-        persistSave();
+    const timer = setInterval(() => {
+      if (!isBackgroundRef.current) persistSave();
+    }, 5000);
+
+    const unsubscribeLifecycle = subscribeAppLifecycle({
+      onBackground: () => {
+        isBackgroundRef.current = true;
+        const now = Date.now();
+        backgroundedAtRef.current = now;
+        saveToStorage(saveRef.current, now);
         SFX.setBackgroundPaused(true);
-      } else {
+      },
+      onForeground: () => {
+        isBackgroundRef.current = false;
         SFX.setBackgroundPaused(false);
-      }
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    document.addEventListener('visibilitychange', onVisibility);
+        const now = Date.now();
+        const awaySec = backgroundedAtRef.current
+          ? Math.max(0, Math.floor((now - backgroundedAtRef.current) / 1000))
+          : 0;
+        backgroundedAtRef.current = null;
+
+        const today = getTodayKey();
+        if (saveRef.current.dailyBoss?.date !== today) {
+          setSave((prev) => {
+            const updated = {
+              ...prev,
+              dailyBoss: {
+                date: today,
+                attemptsLeft: 3,
+                bestDamage: prev.dailyBoss?.bestDamage || 0,
+              },
+            };
+            saveRef.current = updated;
+            return updated;
+          });
+        }
+
+        const reward = FORMULAS.calcOfflineRewards(awaySec, saveRef.current.stage);
+        if (reward) {
+          setOfflineModal((prev) => {
+            if (!prev) return reward;
+            return {
+              seconds: Math.min(8 * 3600, (prev.seconds || 0) + reward.seconds),
+              salt: (prev.salt || 0) + reward.salt,
+              boxes: (prev.boxes || 0) + reward.boxes,
+            };
+          });
+        }
+
+        saveToStorage(saveRef.current, now);
+      },
+      onExit: ({ wasBackground }) => {
+        if (!wasBackground) persistSave();
+      },
+    });
+
     return () => {
       clearInterval(timer);
-      window.removeEventListener('beforeunload', onBeforeUnload);
-      document.removeEventListener('visibilitychange', onVisibility);
+      unsubscribeLifecycle();
     };
   }, [persistSave]);
 
-  // 100ms 固定步长战斗主循环（支持 ×2 倍速单间隔执行 2 次 stepTick，不提高重渲染频率）
+  // Android 物理返回键层级返回（弹窗 -> 布阵 -> 抽屉 -> 双击回桌面）
+  useEffect(() => {
+    return subscribeBackButton(() => {
+      const st = backStateRef.current;
+      if (st.resetConfirm) { setResetConfirm(false); return; }
+      if (st.showSettingsModal) { setShowSettingsModal(false); return; }
+      if (st.showStageMapModal) { setShowStageMapModal(false); return; }
+      if (st.boxResultModal) { setBoxResultModal(null); return; }
+      if (st.dailyResultModal) { setDailyResultModal(null); return; }
+      if (st.offlineModal) { showToast('请先领取离线收益'); return; }
+      if (st.formationEditMode) { setFormationEditMode(false); return; }
+      if (st.activePanel) { setActivePanel(null); return; }
+
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        minimizeOrExitApp();
+      } else {
+        lastBackPressRef.current = now;
+        showToast('再按一次返回桌面');
+      }
+    });
+  }, [showToast]);
+
+  // 100ms 固定步长战斗主循环（切后台暂停；支持 ×2 倍速单间隔执行 2 次 stepTick，不提高重渲染频率）
   useEffect(() => {
     const interval = setInterval(() => {
+      if (isBackgroundRef.current) return;
       const curSave = saveRef.current;
       const times = isBattleSpeedUnlocked(curSave) && curSave.battleSpeed === 2 ? 2 : 1;
       let snap = null;
@@ -302,6 +422,7 @@ export default function App() {
       }
     }
     if (res.sound && typeof SFX[res.sound] === 'function') SFX[res.sound]();
+    if (res.sound === 'levelUp' || res.sound === 'boxOpen') HAPTICS.tap();
     if (res.toast) showToast(res.toast);
   }, [showToast, syncBattleSnapshot]);
 
@@ -455,6 +576,12 @@ export default function App() {
       return next;
     });
     SFX.boxOpen();
+    const hasHighRarity = Object.keys(roll.modalData?.shards || {}).some((hid) => {
+      const r = HEROES.find((h) => h.id === hid)?.rarity;
+      return r === 'red' || r === 'orange';
+    });
+    if (hasHighRarity) HAPTICS.success();
+    else HAPTICS.tap();
     setBoxResultModal({ ...roll.modalData, boxId, revealId: Date.now() });
   };
 
@@ -545,7 +672,7 @@ export default function App() {
       >
 
         {/* ================= 1. 顶部漫画风控制顶栏 ================= */}
-        <header className="px-2.5 pt-[max(0.45rem,env(safe-area-inset-top))] pb-2 bg-[var(--fk-bar)] border-b-[2.5px] border-[#080d18] shadow-[0_3px_0_rgba(8,13,24,0.72)] flex items-center justify-between gap-1.5 shrink-0 z-30">
+        <header className="px-2.5 pt-[max(0.45rem,var(--safe-area-inset-top,env(safe-area-inset-top)))] pb-2 bg-[var(--fk-bar)] border-b-[2.5px] border-[#080d18] shadow-[0_3px_0_rgba(8,13,24,0.72)] flex items-center justify-between gap-1.5 shrink-0 z-30">
           <div className="flex flex-col min-w-0">
             <button
               type="button"
@@ -814,7 +941,7 @@ export default function App() {
         </div>
 
         {/* ================= 3. 底部 5 格漫画托盘导航栏 ================= */}
-        <nav className="grid grid-cols-5 gap-1.5 px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] bg-[var(--fk-nav)] border-t-[3px] border-[#080d18] shrink-0 z-40">
+        <nav className="grid grid-cols-5 gap-1.5 px-2 pt-1.5 pb-[max(0.45rem,var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] bg-[var(--fk-nav)] border-t-[3px] border-[#080d18] shrink-0 z-40">
           {[
             { id: 'battle', label: '战斗', icon: Swords },
             { id: 'heroes', label: '食材', icon: Users, dot: heroActionDot },
@@ -856,6 +983,7 @@ export default function App() {
           saveVersion={save.saveVersion}
           bgmEnabled={save.bgmEnabled}
           soundEnabled={save.soundEnabled}
+          hapticsEnabled={save.hapticsEnabled}
           currentTrackName={BGM_TRACKS[activeBgmTrack]?.name || '冰箱深夜奇遇'}
           onToggleBgm={() => {
             const next = !save.bgmEnabled;
@@ -863,6 +991,13 @@ export default function App() {
             if (next) SFX.unlockAndStartBgm();
           }}
           onToggleSound={() => setSave((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
+          onToggleHaptics={() => {
+            const next = !saveRef.current.hapticsEnabled;
+            setSave((p) => ({ ...p, hapticsEnabled: next }));
+            HAPTICS.setEnabled(next);
+            if (next) HAPTICS.tap();
+            showToast(next ? '📳 震动反馈已开启' : '震动反馈已关闭');
+          }}
           boxResultModal={boxResultModal}
           onCloseBoxResult={() => setBoxResultModal(null)}
           onOpenBoxes={openBoxes}
@@ -877,6 +1012,7 @@ export default function App() {
             }));
             setOfflineModal(null);
             SFX.boxOpen();
+            HAPTICS.success();
           }}
           showStageMapModal={showStageMapModal}
           onCloseStageMap={() => setShowStageMapModal(false)}

@@ -1,6 +1,6 @@
 # 《冰箱之王》游戏策划与跨端开发执行方案
 
-> 文档同步基线：当前已实现 **Save v9**（含 16 名食材、5 大温区 × 1000 关 + 5000 关后无尽周目、2-3 透视阵型、确定性 ATB 出手队列与 ①②③ 预告、第 30 关解锁二倍速、厨具进化/共鸣/精炼洗炼、三阶觉醒天赋树、8 组冰箱羁绊、4 轨动态 Web Audio BGM、全局 `rem` 三档缩放、白天/黑夜双主题与可全屏展开功能抽屉）。
+> 文档同步基线：当前已实现 **Save v10**（含 16 名食材、5 大温区 × 1000 关 + 5000 关后无尽周目、2-3 透视阵型、确定性 ATB 出手队列与 ①②③ 预告、第 30 关解锁二倍速、厨具进化/共鸣/精炼洗炼、三阶觉醒天赋树、8 组冰箱羁绊、4 轨动态 Web Audio BGM、全局 `rem` 三档缩放、白天/黑夜双主题、可全屏展开功能抽屉、`src/platform/` 原生适配层、震动反馈、Capacitor 8 双端工程及 GitHub Actions 自动打包工作流）。
 
 ## 一、 核心世界观与玩法设计
 
@@ -89,28 +89,39 @@
 | **战斗渲染** | DOM 透视舞台 + HTML5 2D Canvas 对象池 VFX | 100ms 低频状态快照驱动 DOM，高频粒子/飘字/斩击交由按需唤醒的 Canvas 渲染 |
 | **音频引擎** | Web Audio API 合成 SFX + 4 轨 Lookahead BGM 音序器 | 零外部音频文件，完全离线运行；按主线 / Boss / 微波炉暴走自动切曲，切后台自动静音暂停 |
 | **美术资产** | 内联漫画 SVG（角色/图标）+ 本地 WebP 场景图 (`public/bg/`) | 体积轻量、矢量清晰、支持完全离线加载与 PWA 图标 |
-| **原生封装（Phase 3）** | Capacitor（iOS + Android） | 零重写复用现有 Web 代码，逐步替换存储、震动与前后台生命周期适配层 |
+| **原生封装（Phase 3）** | Capacitor 8（iOS SPM + Android） | 零重写复用现有 Web 代码，已接入存储灾备、触觉震动、前后台生命周期与原生状态栏适配 |
 
 ### 2. 当前项目目录结构
 
 ```text
 fridge-king/
+├── .github/workflows/
+│   ├── ios-build.yml            # macos-26 + Xcode 26 云端自动编译未签名 .ipa
+│   └── android-build.yml        # ubuntu-latest + JDK 21 云端自动编译调试 .apk
+├── android/                     # Capacitor 8 Android 原生工程（竖屏锁定 + 深色启动 + 全密度图标）
+├── ios/                         # Capacitor 8 iOS 原生工程（SPM 依赖 + 竖屏锁定 + 1024px RGB 图标）
 ├── public/
 │   ├── bg/                      # 5 大温区 + 爬塔/每日 Boss 9:16 手绘背景 (WebP)
 │   ├── manifest.webmanifest     # PWA 清单与 App 图标 (favicon / 192 / 512 / apple-touch-icon)
 ├── docs/
 │   └── firdge_king_plan.md      # 游戏策划与跨端开发执行方案（本文档）
+├── tests/
+│   └── saveAndPlatform.test.mjs # Node 22 自动化单元测试（存档迁移 / 离线收益 / 平台适配层）
 ├── src/
-│   ├── App.jsx                  # 9:16 竖屏主容器、100ms Tick/倍速驱动、昼夜/缩放同步、半屏/全屏抽屉
+│   ├── App.jsx                  # 9:16 竖屏主容器、100ms Tick/倍速、前后台离线结算、返回键与抽屉
 │   ├── index.css                # 漫画风 UI、昼夜语义色变量、rem 根字号缩放与 GPU 打击感关键帧
 │   ├── main.jsx                 # React 入口
-│   ├── platform/                # 跨端平台适配层（预留 Capacitor 接入点）
-│   │   └── uiPrefs.js           # 全局三档 UI 缩放与白天/黑夜/跟随系统主题切换封装
+│   ├── platform/                # 跨端平台适配层（Web 与 Capacitor 原生桥接收口）
+│   │   ├── env.js               # 运行环境检测（Web / Android / iOS）
+│   │   ├── storage.js           # 同步 localStorage + @capacitor/preferences 原生双写容灾备份
+│   │   ├── haptics.js           # 轻/中/重触觉震动反馈（含防抖节流与 Web/原生双通道）
+│   │   ├── lifecycle.js         # 统一前后台切换、退出回调与 Android 物理返回键监听
+│   │   └── uiPrefs.js           # 全局三档 UI 缩放、昼夜主题切换与原生 SystemBars 明暗联动
 │   ├── core/                    # 纯 JS 核心引擎（不依赖 React，逻辑与渲染彻底解耦）
 │   │   ├── engine.js            # BattleEngine (100ms Tick/ATB 出手队列/多波次/诊断) + 纯函数养成动作
 │   │   ├── formulas.js          # 5 段防溢出无尽曲线、大数格式化、战力/羁绊/8 小时离线收益公式
-│   │   ├── saveManager.js       # Save v9 存档结构、v1~v8 无缝迁移、localStorage 与 Base64 编解码
-│   │   └── sound.js             # Web Audio SFX 合成器 + 4 轨动态自适应 BGM 音序器
+│   │   ├── saveManager.js       # Save v10 存档结构、v1~v9 无缝迁移、原生存档灾备与 Base64 编解码
+│   │   └── sound.js             # Web Audio SFX 合成器 + 4 轨动态自适应 BGM（含 iOS 中断恢复）
 │   ├── data/                    # 纯静态配置表（调数值/加内容不侵入核心引擎）
 │   │   ├── heroes.js            # 4 阵营 16 名食材配置、稀有度倍率、装备四槽位定义
 │   │   ├── stages.js            # 5 大温区 (每区 1000 关)、多波次权重、无限首通礼盒、每日 Boss 阶梯
@@ -131,6 +142,7 @@ fridge-king/
 │       ├── Modals.jsx           # 温区地图/首通礼盒、开盒展示、离线收益、每日结算与设置弹窗
 │       ├── Avatars.jsx          # 16 名食材、临期鸡蛋与各类怪物手绘漫画 SVG
 │       └── GameIcons.jsx        # 自定义游戏货币与道具 SVG 图标
+├── capacitor.config.json        # Capacitor 8 应用标识、SystemBars 与双端基础配置
 ├── index.html                   # 移动端视口/安全区与 PWA meta 配置
 ├── package.json
 └── vite.config.js
@@ -144,7 +156,7 @@ fridge-king/
 | :--- | :--- | :--- | :--- |
 | **Phase 1：核心闭环 MVP** | ✅ 已完成 | 跑通最小可玩挂机循环 | 100ms Tick 战斗引擎、5 大温区推图、点击砸蛋、自动挂机与本地自动存档 |
 | **Phase 2：养成深度、内容与表现升级** | ✅ 已完成 | 模块化架构 + 完整长线数值与漫画表现 | 代码拆分为 `core/data/ui/platform` 四层；扩充至 16 角色、2-3 透视阵型、ATB 出手队列、二倍速、5000 关+无尽周目与多波次、厨具进化/共鸣/精炼、三阶觉醒天赋、8 组羁绊、心愿单、Canvas VFX、4 轨动态 BGM、全局 `rem` 三档缩放、白天/黑夜双主题、可全屏抽屉与 Base64 存档导入导出（Save v9） |
-| **Phase 3：双端原生打包** | ⏳ 待启动 | 输出可安装的 Android & iOS 包 | 抽离 `src/platform/`（存储/震动/生命周期）、接入 Capacitor、原生震动反馈、前后台无缝离线结算、Android 本地出包与 GitHub Actions iOS `.ipa` 流水线 |
+| **Phase 3：双端原生打包** | ✅ 已完成 | 平台适配层 + Capacitor 8 双端工程与自动出包 | 补齐 `src/platform/`（`env`/`storage`/`haptics`/`lifecycle`/`uiPrefs`）、前后台无缝离线结算与跨天刷新、原生存档灾备恢复、Android 物理返回键、Capacitor 8 Android & iOS (SPM) 工程、全尺寸原生图标与 `.github/workflows/{ios,android}-build.yml` 自动出包流水线（Save v10） |
 | **Phase 4：长线扩展（可选）** | ⏳ 规划中 | 云端同步与更多活动玩法 | 可选接入云存档/排行榜、新温区活动或更多阵营食材（直接扩展 `src/data/` 配置表） |
 
 ---
@@ -152,7 +164,7 @@ fridge-king/
 ## 四、 核心工程与数值防坑设计
 
 ### 1. 逻辑与渲染解耦（省电防发热）
-* 战斗引擎采用固定频率运行（每 **100ms** 执行一次 `stepTick` 结算攻速条、怒气、技能与持续伤害），仅向 React 同步低频状态快照。
+* 战斗引擎采用固定频率运行（每 **100ms** 执行一次 `stepTick` 结算攻速条、怒气、技能与持续伤害），切后台立即暂停 Tick 与音频上下文，仅在前台向 React 同步低频状态快照。
 * 伤害飘字、粒子、斩击光效由 `BattleVfxCanvas` 通过**固定大小对象池 + 按需唤醒 `requestAnimationFrame`** 绘制（无特效时自动休眠），避免空转耗电与 React 高频重绘。
 
 ### 2. 防溢出数值曲线与预算拆分
@@ -160,28 +172,28 @@ fridge-king/
 * **多怪与多波次总血量池守恒**：每关先算出总血量与总攻击预算，再按波次权重（如 `[0.25, 0.30, 0.45]`）和敌方阵型模板比例拆分到每只怪物，**绝不按人数或波数倍增血量**。
 * **非线性防御减伤与资源闭环**：采用 `ATK * K / (K + DEF)` 防止高防锁死 1 滴血；每 100 级角色突破与 100/200/400 级厨具进化绑定保鲜膜消耗，串联推图、开盒与双副本资源循环。
 
-### 3. 离线收益解析结算
-* 每 5 秒自动存档，并在 `beforeunload` 与 `visibilitychange` 切后台时立即写入 `lastActiveAt`（同时静音暂停 BGM）。
-* 回到游戏且离线超过 60 秒时，按上限 **8 小时**通过 `FORMULAS.calcOfflineRewards` 解析计算食盐与塑料保鲜盒收益，**严禁快进跑帧**。
+### 3. 离线收益解析结算（冷启动 + 前后台切换全覆盖）
+* 每 5 秒自动存档，并在切后台（`visibilitychange` / Capacitor `pause` / `appStateChange`）与退出时写入 `lastActiveAt`（同时静音挂起 Web Audio）。
+* 无论冷启动还是从后台切回前台，只要离开超过 60 秒即按上限 **8 小时**通过 `FORMULAS.calcOfflineRewards` 解析计算食盐与塑料保鲜盒收益，并自动检查跨天刷新每日 Boss 次数，**严禁快进跑帧**。
 
-### 4. 存档版本迁移与跨端导出（Save v9）
-* 存档携带 `saveVersion: 9` 字段，`migrateSave()` 支持 **v1 ~ v8 → v9** 自动补齐默认值（含阵型兼容、厨具突破阶数推断、词条/天赋/心愿单/里程碑规范化及 `uiScale` / `uiTheme` / `battleSpeed` 白名单校验），严禁破坏老玩家本地存档。
+### 4. 存档版本迁移与跨端导出（Save v10）
+* 存档携带 `saveVersion: 10` 字段，`migrateSave()` 支持 **v1 ~ v9 → v10** 自动补齐默认值（含阵型兼容、厨具突破阶数推断、词条/天赋/心愿单/里程碑规范化及 `uiScale` / `uiTheme` / `battleSpeed` / `hapticsEnabled` 校验），严禁破坏老玩家本地存档；原生端额外通过 `@capacitor/preferences` 双写灾备。
 * 内置**「复制存档码 / 导入存档码」**（UTF-8 安全 JSON ↔ Base64），便于跨设备迁移与测试调试。
 
 ---
 
-## 五、 Windows 开发机的双端构建工作流（Phase 3 预留）
+## 五、 Windows 开发机的双端构建工作流
 
 无需购买 Mac 即可跑通双端出包：
 
-1. **日常开发与真机调试**：Windows 本地执行 `npm run dev -- --host`，iPhone 与安卓机连同一 Wi-Fi 通过局域网 IP 实时热更新试玩；生产构建验证执行 `npm run build`。
-2. **Android 打包（本地直出）**：
-   * 接入 Capacitor 后执行 `npm run build` 与 `npx cap sync android`。
-   * 用 Android Studio 打开 `android/` 目录，直接编译签名 `.apk` 安装测试。
+1. **日常开发与真机调试**：Windows 本地执行 `npm run dev -- --host`，iPhone 与安卓机连同一 Wi-Fi 通过局域网 IP 实时热更新试玩；生产构建验证执行 `npm run build` 与 `npm test`。
+2. **Android 打包（本地直出或云端自动出包）**：
+   * 本地执行 `npm run cap:android` 后用 Android Studio 打开 `android/` 目录，直接编译签名 `.apk` 安装测试。
+   * 或触发 `.github/workflows/android-build.yml`（`ubuntu-latest` + JDK 21）自动输出 `FridgeKing-Android-debug-apk`。
 3. **iOS 打包（GitHub Actions 云端编译）**：
-   * 配置 `.github/workflows/ios-build.yml`，指定 `runs-on: macos-latest`。
-   * 触发后云端自动执行 `npm ci` → `npm run build` → `npx cap sync ios` → `xcodebuild` 打包出未签名 `.ipa` 作为 Artifact。
+   * 已配置 `.github/workflows/ios-build.yml`（`macos-26` + Xcode 26 + Swift Package Manager）。
+   * 推送 `v*` 标签或手动触发后，云端自动执行 `npm ci` → `npm run build` → `npx cap sync ios` → `xcodebuild` 打包出未签名 `FridgeKing-unsigned.ipa` 作为 Artifact。
    * 下载 `.ipa` 后，通过 Windows 端 **Sideloadly** 或手机端 **SideStore** 侧载安装至 iPhone（未来上架 App Store 再补充开发者证书与 Fastlane 上传配置）。
 4. **移动端体验红线**：
    * CSS 全局禁用双指缩放、文本长按选中与橡皮筋回弹：`touch-action: manipulation; user-select: none; overscroll-behavior: none;`。
-   * 浏览器 API（`localStorage`、音频/生命周期、震动）保持独立封装，便于 Phase 3 零侵入接入 Capacitor 原生插件。
+   * 浏览器与原生插件 API 统一封装在 `src/platform/`，Web 静态构建与原生壳彻底解耦。

@@ -1,9 +1,10 @@
 import { HEROES } from '../data/heroes.js';
 import { AFFIX_POOL, AFFIX_RARITIES } from '../data/equipment.js';
+import { getStorageItem, setStorageItem, getNativeBackupItem } from '../platform/storage.js';
 import { getTodayKey } from './formulas.js';
 
 // ============================================================================
-// SAVE MANAGER v9 WITH SEAMLESS v1~v8 -> v9 MIGRATION
+// SAVE MANAGER v10 WITH SEAMLESS v1~v9 -> v10 MIGRATION
 // ============================================================================
 export const SAVE_KEY = 'fridge_king_save_v1';
 
@@ -117,7 +118,7 @@ export const formationToTeam = (formation) => (Array.isArray(formation) ? format
 export const createInitialSave = () => {
   const formation = defaultFormation();
   return {
-    saveVersion: 9,
+    saveVersion: 10,
     lastActiveAt: Date.now(),
     stage: 1,
     maxStage: 1,
@@ -155,6 +156,7 @@ export const createInitialSave = () => {
     },
     soundEnabled: true,
     bgmEnabled: true,
+    hapticsEnabled: true,
     uiScale: 'large',
     uiTheme: 'night',
     battleSpeed: 1,
@@ -194,6 +196,7 @@ export const migrateSave = (raw) => {
 
   const soundEnabled = raw.soundEnabled !== undefined ? Boolean(raw.soundEnabled) : true;
   const bgmEnabled = raw.bgmEnabled !== undefined ? Boolean(raw.bgmEnabled) : soundEnabled;
+  const hapticsEnabled = raw.hapticsEnabled !== undefined ? Boolean(raw.hapticsEnabled) : true;
   const claimedStageMilestones = Array.isArray(raw.claimedStageMilestones)
     ? Array.from(new Set(raw.claimedStageMilestones.map((x) => Math.floor(Number(x))).filter((x) => Number.isFinite(x) && x > 0)))
     : [];
@@ -203,7 +206,7 @@ export const migrateSave = (raw) => {
   return {
     ...base,
     ...raw,
-    saveVersion: 9,
+    saveVersion: 10,
     stage: safeStage,
     maxStage: safeMaxStage,
     heroes,
@@ -219,32 +222,45 @@ export const migrateSave = (raw) => {
     dailyBoss,
     soundEnabled,
     bgmEnabled,
+    hapticsEnabled,
     uiScale: UI_SCALE_IDS.includes(raw.uiScale) ? raw.uiScale : base.uiScale,
     uiTheme: UI_THEME_IDS.includes(raw.uiTheme) ? raw.uiTheme : base.uiTheme,
     battleSpeed: Number(raw.battleSpeed) === 2 ? 2 : 1,
   };
 };
 
+export const parseRawSave = (rawStr, now = Date.now()) => {
+  const parsed = JSON.parse(rawStr);
+  const migrated = migrateSave(parsed);
+  const diffSec = Math.max(0, Math.floor((now - (migrated.lastActiveAt || now)) / 1000));
+  migrated.lastActiveAt = now;
+  return { data: migrated, offlineSeconds: diffSec, fromStorage: true };
+};
+
 export const loadSave = () => {
   try {
-    const rawStr = localStorage.getItem(SAVE_KEY);
-    if (!rawStr) return { data: createInitialSave(), offlineSeconds: 0 };
-    const parsed = JSON.parse(rawStr);
-    const migrated = migrateSave(parsed);
-    const now = Date.now();
-    const diffSec = Math.max(0, Math.floor((now - (migrated.lastActiveAt || now)) / 1000));
-    migrated.lastActiveAt = now;
-    return { data: migrated, offlineSeconds: diffSec };
+    const rawStr = getStorageItem(SAVE_KEY);
+    if (!rawStr) return { data: createInitialSave(), offlineSeconds: 0, fromStorage: false };
+    return parseRawSave(rawStr);
   } catch (e) {
-    return { data: createInitialSave(), offlineSeconds: 0 };
+    return { data: createInitialSave(), offlineSeconds: 0, fromStorage: false };
   }
 };
 
-export const saveToStorage = (saveData) => {
+export const loadNativeBackupSave = async () => {
   try {
-    const payload = { ...saveData, lastActiveAt: Date.now() };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
-    return true;
+    const rawStr = await getNativeBackupItem(SAVE_KEY);
+    if (!rawStr) return null;
+    return parseRawSave(rawStr);
+  } catch (e) {
+    return null;
+  }
+};
+
+export const saveToStorage = (saveData, customLastActiveAt = null) => {
+  try {
+    const payload = { ...saveData, lastActiveAt: customLastActiveAt ?? Date.now() };
+    return setStorageItem(SAVE_KEY, JSON.stringify(payload));
   } catch (e) {
     return false;
   }

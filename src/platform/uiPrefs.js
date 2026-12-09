@@ -1,5 +1,8 @@
+import { SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { isNativePlatform } from './env.js';
+
 // ============================================================================
-// 平台适配层：界面缩放 / 昼夜主题（封装 document 与 matchMedia，为 Capacitor 预留替换点）
+// 平台适配层：界面缩放 / 昼夜主题（封装 document、matchMedia 与原生 SystemBars）
 // ============================================================================
 export const UI_SCALE_PRESETS = {
   normal: { id: 'normal', label: '标准', value: 1 },
@@ -31,12 +34,22 @@ export const resolveTheme = (themeId) => {
   return systemPrefersDark() ? 'night' : 'day';
 };
 
+// 同步原生状态栏/导航栏明暗图标（Light = 浅底深字；Dark = 深底浅字）
+export const syncNativeSystemBars = (resolvedTheme) => {
+  if (!isNativePlatform() || typeof SystemBars?.setStyle !== 'function') return;
+  try {
+    const style = resolvedTheme === 'day' ? SystemBarsStyle.Light : SystemBarsStyle.Dark;
+    SystemBars.setStyle({ style }).catch(() => {});
+  } catch (e) {}
+};
+
 export const applyTheme = (themeId) => {
-  if (typeof document === 'undefined') return 'night';
   const resolved = resolveTheme(themeId);
+  if (typeof document === 'undefined') return resolved;
   document.documentElement.setAttribute('data-theme', resolved);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', resolved === 'day' ? '#f8fafc' : '#020617');
+  syncNativeSystemBars(resolved);
   return resolved;
 };
 

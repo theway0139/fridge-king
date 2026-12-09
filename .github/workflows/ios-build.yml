@@ -1,0 +1,87 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_note:
+        description: '可选构建备注（仅用于标识本次打包）'
+        required: false
+        default: 'manual-build'
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios:
+    name: Build Unsigned .ipa (Xcode 26 + SPM)
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.node-version'
+          cache: 'npm'
+
+      - name: Print toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+          node -v
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Sync Capacitor iOS (SPM)
+        run: npx cap sync ios
+
+      - name: Verify Xcode project and CapApp-SPM package
+        run: |
+          test -d ios/App/App.xcodeproj
+          test -f ios/App/CapApp-SPM/Package.swift
+
+      - name: Build unsigned Release App.app
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned .ipa (Payload/App.app)
+        run: |
+          APP_PATH="ios/build/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH"
+          rm -rf ios/ipa_staging ios/FridgeKing-unsigned.ipa
+          mkdir -p ios/ipa_staging/Payload
+          cp -R "$APP_PATH" ios/ipa_staging/Payload/App.app
+          (cd ios/ipa_staging && zip -qr ../FridgeKing-unsigned.ipa Payload)
+          rm -rf ios/ipa_staging
+          test -s ios/FridgeKing-unsigned.ipa
+          ls -lh ios/FridgeKing-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FridgeKing-iOS-unsigned-ipa
+          path: ios/FridgeKing-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error

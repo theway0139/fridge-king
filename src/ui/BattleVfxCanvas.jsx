@@ -1,4 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
+import { subscribeAppLifecycle } from '../platform/lifecycle';
 
 // ============================================================================
 // 高性能 2D 战斗特效 Canvas 引擎（对象池 / 循环缓冲 / 按需唤醒 RAF）
@@ -136,24 +137,31 @@ const BattleVfxCanvas = forwardRef(function BattleVfxCanvas(_, ref) {
     window.addEventListener('resize', resize);
 
     // 切后台/切回前台立即清空积压特效与时间差，防止炸屏
-    const handleVisibility = () => {
-      clearBuffers(rt);
-      rt.lastTime = 0;
-      rt.hitStopRemaining = 0;
-      if (document.hidden && rt.running) {
-        cancelAnimationFrame(rt.rafId);
-        rt.rafId = 0;
-        rt.running = false;
-      } else if (!document.hidden && hasAmbientWork(rt)) {
-        startLoop(rt);
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
+    const unsubscribeLifecycle = subscribeAppLifecycle({
+      onBackground: () => {
+        clearBuffers(rt);
+        rt.lastTime = 0;
+        rt.hitStopRemaining = 0;
+        if (rt.running) {
+          cancelAnimationFrame(rt.rafId);
+          rt.rafId = 0;
+          rt.running = false;
+        }
+      },
+      onForeground: () => {
+        clearBuffers(rt);
+        rt.lastTime = 0;
+        rt.hitStopRemaining = 0;
+        if (hasAmbientWork(rt)) {
+          startLoop(rt);
+        }
+      },
+    });
 
     return () => {
       if (ro) ro.disconnect();
       window.removeEventListener('resize', resize);
-      document.removeEventListener('visibilitychange', handleVisibility);
+      unsubscribeLifecycle();
       if (rt.rafId) cancelAnimationFrame(rt.rafId);
       rt.running = false;
       rt.rafId = 0;
