@@ -33,7 +33,14 @@ const BOX_CARD_THEME = {
   },
 };
 
-export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWishlist }) {
+export default function BoxesTab({
+  save,
+  onClaimMilestone,
+  onClaimAllMilestones,
+  onOpenBoxes,
+  onSetWishlist,
+  onApplyRecommendedWishlist,
+}) {
   const [pickingRarity, setPickingRarity] = useState(null); // null | 'red' | 'orange'
   const wishlist = normalizeWishlist(save.wishlist);
 
@@ -41,18 +48,34 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
   const orangeWishHero = wishlist.orange ? HEROES.find((h) => h.id === wishlist.orange) : null;
   const pickerPool = pickingRarity ? HEROES.filter((h) => h.rarity === pickingRarity) : [];
   const milestonePct = Math.min(100, (save.boxMilestonePts / 500) * 100);
+  const claimableCount = BOX_MILESTONES.filter(
+    (m) => !save.boxMilestoneClaimed.includes(m.pts) && save.boxMilestonePts >= m.pts
+  ).length;
+  const hasTotalBoxes = Object.values(save.boxes || {}).reduce((a, b) => a + b, 0) > 0;
+  const needsWishlistWarn = (!redWishHero || !orangeWishHero) && hasTotalBoxes;
 
   return (
     <div className="space-y-3 pb-2">
       {/* 1. 50 / 150 / 300 / 500 开盒积分循环奖励能量条 */}
       <div className="p-3 rounded-2xl comic-card bg-[var(--fk-surface-3)] space-y-2.5">
-        <div className="flex items-center justify-between text-xs font-black">
+        <div className="flex items-center justify-between gap-2 text-xs font-black">
           <span className="text-amber-300 flex items-center gap-1.5 comic-text-stroke">
             <Award className="w-4 h-4 text-amber-400" /> 开盒积分循环奖励
           </span>
-          <span className="text-sky-200 px-2 py-0.5 rounded-lg comic-inset text-[0.6875rem] tabular-nums">
-            {save.boxMilestonePts} / 500 分
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {claimableCount > 0 && (
+              <button
+                type="button"
+                onClick={onClaimAllMilestones}
+                className="px-2 py-0.5 rounded-lg comic-btn comic-btn-gold text-[0.625rem] font-black whitespace-nowrap"
+              >
+                一键领奖({claimableCount})
+              </button>
+            )}
+            <span className="text-sky-200 px-2 py-0.5 rounded-lg comic-inset text-[0.6875rem] tabular-nums">
+              {save.boxMilestonePts} / 500 分
+            </span>
+          </div>
         </div>
 
         <div className="w-full h-3.5 bg-[var(--fk-well)] rounded-full overflow-hidden border-2 border-[#080d18] shadow-[inset_0_2px_4px_rgba(0,0,0,0.7)]">
@@ -91,7 +114,9 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
       </div>
 
       {/* 2. 心愿食材漫画画框（红将 / 橙将各 1 槽） */}
-      <div className="p-3 rounded-2xl comic-card bg-[var(--fk-tint-purple)] space-y-2">
+      <div className={`p-3 rounded-2xl comic-card bg-[var(--fk-tint-purple)] space-y-2 ${
+        needsWishlistWarn ? 'ring-2 ring-amber-400/80' : ''
+      }`}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-black text-rose-200 flex items-center gap-1.5 comic-text-stroke">
             <Heart className="w-3.5 h-3.5 text-rose-400 fill-rose-400" /> 心愿食材 UP
@@ -100,6 +125,19 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
             抽中同品质 50% 必出
           </span>
         </div>
+
+        {needsWishlistWarn && (
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl comic-inset text-[0.625rem]">
+            <span className="text-amber-200 font-bold">开盒前先设心愿，红/橙碎片定向 UP！</span>
+            <button
+              type="button"
+              onClick={onApplyRecommendedWishlist}
+              className="shrink-0 px-2 py-1 rounded-lg comic-btn comic-btn-gold text-[0.59375rem] font-black whitespace-nowrap"
+            >
+              ✨ 一键推荐心愿
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           {[
@@ -203,6 +241,7 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
           const qty = save.boxes[box.id] || 0;
           const theme = BOX_CARD_THEME[box.id] || BOX_CARD_THEME.plastic;
           const redRate = Math.round(box.rarityWeights.red * 100);
+          const openAllCount = Math.min(qty, 200);
           return (
             <div key={box.id} className={`rounded-2xl comic-card ${theme.bg} overflow-hidden`}>
               <div className={`h-1 ${theme.stripe}`} />
@@ -235,19 +274,19 @@ export default function BoxesTab({ save, onClaimMilestone, onOpenBoxes, onSetWis
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => onOpenBoxes(box.id, 1)}
+                    onClick={() => onOpenBoxes(box.id, qty > 10 ? 10 : 1)}
                     disabled={qty < 1}
                     className="px-2.5 py-2.5 rounded-xl comic-btn comic-btn-slate font-black text-xs whitespace-nowrap"
                   >
-                    开1个
+                    {qty > 10 ? '十连开' : '开1个'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => onOpenBoxes(box.id, 10)}
+                    onClick={() => onOpenBoxes(box.id, Math.max(1, openAllCount))}
                     disabled={qty < 1}
-                    className="px-3 py-2.5 rounded-xl comic-btn comic-btn-gold font-black text-xs whitespace-nowrap"
+                    className="px-3 py-2.5 rounded-xl comic-btn comic-btn-gold font-black text-xs whitespace-nowrap tabular-nums"
                   >
-                    {qty > 10 ? '十连开' : '全开'}
+                    {qty > 1 ? `全开 ×${openAllCount}` : '全开'}
                   </button>
                 </div>
               </div>

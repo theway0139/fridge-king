@@ -1,5 +1,5 @@
 import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
-import { ArrowLeft, Check, Clock, Crown, FastForward, Flame, Gift, LayoutGrid, Lock, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Crown, FastForward, Flame, Gift, LayoutGrid, Lock, PackageOpen, Sparkles, X, Zap } from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
 import { DUNGEON_BG_IMAGES } from '../data/stages';
 import { ALLY_SLOTS, ENEMY_SLOTS, SOLO_BOSS_SLOT, BATTLE_STAGE_LAYOUT } from '../data/formations';
@@ -22,6 +22,14 @@ const RARITY_AURA = {
   purple: 'bg-purple-500/26 border-purple-400/50 shadow-[0_0_10px_rgba(168,85,247,0.38)]',
 };
 
+const QUICK_TONE_BTN = {
+  gold: 'comic-btn-gold text-[#080d18]',
+  emerald: 'comic-btn-emerald text-[#080d18]',
+  sky: 'comic-btn-sky text-white',
+  crimson: 'comic-btn-crimson text-white',
+  slate: 'comic-btn-slate text-slate-200',
+};
+
 const BattleArena = forwardRef(function BattleArena(
   {
     battleMode,
@@ -30,8 +38,13 @@ const BattleArena = forwardRef(function BattleArena(
     battleUI,
     platterBonus,
     bossFailTip,
+    bossFailActions = [],
     stageBanner,
     nextStageMilestone,
+    smartGoal = null,
+    idleElapsedSec = 0,
+    quickIdleLeft = 0,
+    hasEmptyFormationSlot = false,
     drawerOpen,
     drawerFull = false,
     uiScale = 'large',
@@ -52,6 +65,9 @@ const BattleArena = forwardRef(function BattleArena(
     onCloseDrawer,
     onClaimStageMilestone,
     onOpenStageMap,
+    onOpenIdleChest,
+    onTriggerSmartGoal,
+    onQuickJump,
   },
   ref
 ) {
@@ -765,19 +781,52 @@ const BattleArena = forwardRef(function BattleArena(
           </div>
         )}
 
-        {/* 战败智能引导条 */}
+        {/* 战败智能引导条（附一键直达变强按钮） */}
         {battleMode === 'main' && bossFailTip && !formationEditMode && !drawerOpen && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto px-3 py-1.5 rounded-xl comic-card-sm bg-amber-950/95 text-amber-100 text-[0.625rem] font-bold flex items-center justify-between gap-2"
+            className="pointer-events-auto px-3 py-2 rounded-xl comic-card-sm bg-amber-950/95 text-amber-100 text-[0.625rem] font-bold space-y-1.5"
           >
-            <span className="leading-snug">{bossFailTip}</span>
+            <div className="flex items-start justify-between gap-2">
+              <span className="leading-snug">{bossFailTip}</span>
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onDismissFailTip?.(); }}
+                className="shrink-0 w-5 h-5 rounded-md bg-amber-900 border border-[#080d18] text-amber-200 hover:text-white flex items-center justify-center font-black"
+              >
+                ✕
+              </button>
+            </div>
+            {bossFailActions.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {bossFailActions.map((act) => (
+                  <button
+                    key={act.action + act.label}
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onQuickJump?.(act.action); }}
+                    className={`px-2 py-1 rounded-lg comic-btn text-[0.59375rem] font-black whitespace-nowrap ${
+                      QUICK_TONE_BTN[act.tone] || QUICK_TONE_BTN.gold
+                    }`}
+                  >
+                    {act.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 非阻塞单行「下一步推荐目标」新手/卡点动态引导条 */}
+        {battleMode === 'main' && smartGoal && !bossFailTip && !stageBanner && !formationEditMode && !drawerOpen && (
+          <div className="flex justify-center mt-0.5">
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); onDismissFailTip?.(); }}
-              className="shrink-0 w-5 h-5 rounded-md bg-amber-900 border border-[#080d18] text-amber-200 hover:text-white flex items-center justify-center font-black"
+              onClick={(e) => { e.stopPropagation(); onTriggerSmartGoal?.(smartGoal); }}
+              className={`pointer-events-auto px-3 py-1 rounded-xl comic-btn text-[0.625rem] font-black flex items-center gap-1 whitespace-nowrap animate-comic-pop ${
+                QUICK_TONE_BTN[smartGoal.tone] || QUICK_TONE_BTN.gold
+              }`}
             >
-              ✕
+              <span>{smartGoal.label}</span>
             </button>
           </div>
         )}
@@ -1234,25 +1283,67 @@ const BattleArena = forwardRef(function BattleArena(
           </div>
         ) : (
           <div className="absolute bottom-2.5 inset-x-2.5 z-30 flex items-end justify-between pointer-events-none">
-            {/* 左下角：独立督战位「临期鸡蛋」（紧凑高识别度底座，与上方后5阵位保持安全隔离） */}
-            <div className="relative flex flex-col items-center pointer-events-none">
-              <div className="absolute left-1/2 -translate-x-1/2 bottom-3.5 w-14 h-3 rounded-full bg-slate-950/80 blur-[2px]" />
-              <div className="absolute left-1/2 -translate-x-1/2 bottom-3 w-15 h-3.5 rounded-full bg-amber-400/28 border border-amber-300/50 shadow-[0_0_12px_rgba(251,191,36,0.42)]" />
-              <div
-                ref={eggRef}
-                onAnimationEnd={() => eggRef.current?.classList.remove('animate-egg-bounce')}
-                className="relative drop-shadow-[0_6px_9px_rgba(2,6,23,0.82)]"
-              >
-                <div className="animate-egg-idle">
-                  <HeroAvatar id="egg" size={BATTLE_STAGE_LAYOUT.eggSpriteSize} />
+            {/* 左下角：独立督战位「临期鸡蛋」+ 随时可领的「挂机箱」 */}
+            <div className="flex items-end gap-2">
+              <div className="relative flex flex-col items-center pointer-events-none">
+                <div className="absolute left-1/2 -translate-x-1/2 bottom-3.5 w-14 h-3 rounded-full bg-slate-950/80 blur-[2px]" />
+                <div className="absolute left-1/2 -translate-x-1/2 bottom-3 w-15 h-3.5 rounded-full bg-amber-400/28 border border-amber-300/50 shadow-[0_0_12px_rgba(251,191,36,0.42)]" />
+                <div
+                  ref={eggRef}
+                  onAnimationEnd={() => eggRef.current?.classList.remove('animate-egg-bounce')}
+                  className="relative drop-shadow-[0_6px_9px_rgba(2,6,23,0.82)]"
+                >
+                  <div className="animate-egg-idle">
+                    <HeroAvatar id="egg" size={BATTLE_STAGE_LAYOUT.eggSpriteSize} />
+                  </div>
+                  <span className="absolute -top-0.5 -right-1 text-[0.53125rem] font-black tabular-nums px-1.5 py-[1px] rounded-full bg-amber-400 border-2 border-[#080d18] text-[#080d18] shadow-[0_1.5px_0_#080d18]">
+                    Lv.{save.eggLevel}
+                  </span>
                 </div>
-                <span className="absolute -top-0.5 -right-1 text-[0.53125rem] font-black tabular-nums px-1.5 py-[1px] rounded-full bg-amber-400 border-2 border-[#080d18] text-[#080d18] shadow-[0_1.5px_0_#080d18]">
-                  Lv.{save.eggLevel}
+                <span className="text-[0.5625rem] font-black text-amber-100 tracking-tight comic-text-stroke -mt-0.5 whitespace-nowrap">
+                  点屏 / 点怪砸蛋
                 </span>
               </div>
-              <span className="text-[0.5625rem] font-black text-amber-100 tracking-tight comic-text-stroke -mt-0.5 whitespace-nowrap">
-                点屏 / 点怪砸蛋
-              </span>
+
+              {(() => {
+                const isFull = idleElapsedSec >= 8 * 3600;
+                const isReady = idleElapsedSec >= 60;
+                const label = isFull
+                  ? '已满!'
+                  : idleElapsedSec >= 3600
+                  ? `${(idleElapsedSec / 3600).toFixed(1)}h`
+                  : isReady
+                  ? `${Math.floor(idleElapsedSec / 60)}分`
+                  : quickIdleLeft > 0
+                  ? `快挂×${quickIdleLeft}`
+                  : '挂机';
+                const btnCls = isFull
+                  ? 'comic-btn-gold text-[#080d18] animate-bounce'
+                  : isReady
+                  ? 'comic-btn-emerald text-[#080d18]'
+                  : 'comic-btn-slate text-sky-200';
+
+                return (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onOpenIdleChest?.(); }}
+                    title="打开冰箱挂机收菜箱（随时领食盐与保鲜盒 / 每日快速挂机）"
+                    className={`pointer-events-auto relative w-12 h-12 rounded-2xl comic-btn flex flex-col items-center justify-center whitespace-nowrap ${btnCls}`}
+                  >
+                    {(!isReady && quickIdleLeft > 0) ? (
+                      <Zap className="w-4 h-4" strokeWidth={2.5} />
+                    ) : (
+                      <PackageOpen className="w-4 h-4" strokeWidth={2.5} />
+                    )}
+                    <span className="text-[0.5625rem] font-black mt-0.5 leading-none tabular-nums">
+                      {label}
+                    </span>
+                    {(isReady || quickIdleLeft > 0) && (
+                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shadow-[0_1px_0_#080d18]" />
+                    )}
+                  </button>
+                );
+              })()}
             </div>
 
             {/* 右下角：二倍速 + 3D 立体快捷布阵按钮 + 微波炉加热爆发按钮 */}
@@ -1282,10 +1373,13 @@ const BattleArena = forwardRef(function BattleArena(
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onToggleFormationMode(true); }}
-                className="w-12 h-12 rounded-2xl comic-btn comic-btn-sky flex flex-col items-center justify-center whitespace-nowrap"
+                className="relative w-12 h-12 rounded-2xl comic-btn comic-btn-sky flex flex-col items-center justify-center whitespace-nowrap"
               >
                 <LayoutGrid className="w-4 h-4" strokeWidth={2.5} />
                 <span className="text-[0.59375rem] font-black mt-0.5 leading-none">布阵</span>
+                {hasEmptyFormationSlot && (
+                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#080d18] animate-pulse" />
+                )}
               </button>
 
               <button

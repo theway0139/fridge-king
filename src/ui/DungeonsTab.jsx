@@ -1,18 +1,35 @@
-import React from 'react';
-import { Ghost, Layers, RefreshCw, Trophy } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Clock, Ghost, Layers, Trophy } from 'lucide-react';
 import { DAILY_BOSS_TIERS, DUNGEON_BG_IMAGES } from '../data/stages';
 import { formatNum } from '../core/formulas';
 import { BoxIcon, WrapIcon } from './GameIcons';
+
+const formatTimeUntilMidnight = () => {
+  const now = new Date();
+  const next = new Date(now);
+  next.setHours(24, 0, 0, 0);
+  const diffMin = Math.max(1, Math.floor((next.getTime() - now.getTime()) / 60000));
+  const h = Math.floor(diffMin / 60);
+  const m = diffMin % 60;
+  return `每日 00:00 重置 · 剩 ${h}时${m}分`;
+};
 
 export default function DungeonsTab({
   save,
   battleMode,
   onToggleAutoTower,
   onStartTower,
-  onResetDailyTestAttempts,
   onLaunchDailyBoss,
 }) {
   const nextVacuumFloor = Math.ceil(save.towerFloor / 10) * 10;
+  const [resetCountdown, setResetCountdown] = useState(formatTimeUntilMidnight);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setResetCountdown(formatTimeUntilMidnight());
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <div className="space-y-3 pb-2">
@@ -110,13 +127,10 @@ export default function DungeonsTab({
               <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />
               历史最高 <strong className="text-amber-300 font-black">{formatNum(save.dailyBoss.bestDamage)}</strong>
             </span>
-            <button
-              type="button"
-              onClick={onResetDailyTestAttempts}
-              className="text-[0.625rem] px-2 py-1 rounded-lg comic-btn comic-btn-slate text-sky-200 font-black flex items-center gap-1 whitespace-nowrap"
-            >
-              <RefreshCw className="w-2.5 h-2.5" /> 刷新测试次数
-            </button>
+            <span className="text-[0.625rem] px-2 py-0.5 rounded-lg bg-[var(--fk-surface-2)] border border-[#080d18] text-sky-200 font-black inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+              <Clock className="w-3 h-3 text-sky-300 shrink-0" />
+              {resetCountdown}
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-1.5 text-[0.65625rem]">

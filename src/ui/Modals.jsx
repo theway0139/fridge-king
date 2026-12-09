@@ -16,6 +16,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
 import {
@@ -26,7 +27,11 @@ import {
   getStageMilestoneDisplayList,
 } from '../data/stages';
 import { FORMULAS, formatNum } from '../core/formulas';
-import { BATTLE_SPEED_UNLOCK_STAGE } from '../core/saveManager';
+import {
+  BATTLE_SPEED_UNLOCK_STAGE,
+  DAILY_QUICK_IDLE_LIMIT,
+  QUICK_IDLE_SECONDS,
+} from '../core/saveManager';
 import { UI_SCALE_PRESETS, UI_THEME_OPTIONS } from '../platform/uiPrefs';
 import { HeroAvatar } from './Avatars';
 import { BoxIcon, SaltIcon, WrapIcon } from './GameIcons';
@@ -88,8 +93,12 @@ export default function Modals({
   onOpenBoxes,
   dailyResultModal,
   onCloseDailyResult,
-  offlineModal,
-  onClaimOffline,
+  idleChestModal,
+  idleElapsedSec = 0,
+  quickIdleLeft = 0,
+  onCloseIdleChest,
+  onClaimIdleChest,
+  onTriggerQuickIdle,
   showStageMapModal,
   onCloseStageMap,
   onClaimStageMilestone,
@@ -332,34 +341,110 @@ export default function Modals({
         </div>
       )}
 
-      {/* ================= 弹窗 3：离线挂机收益 ================= */}
-      {offlineModal && (
-        <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
-          <div className="w-full max-w-xs comic-modal bg-[var(--fk-surface)] rounded-[1.5rem] p-4 space-y-3 text-center animate-comic-pop">
-            <div className="text-lg font-black text-sky-200 comic-text-stroke">🌙 离线挂机收益</div>
-            <p className="text-xs text-slate-200 font-bold leading-relaxed">
-              离开了 <span className="text-amber-300 font-black tabular-nums">{Math.floor(offlineModal.seconds / 60)} 分钟</span>（上限 8 小时），食材小队为你搜刮了：
-            </p>
-            <div className="grid grid-cols-2 gap-2 text-sm font-black tabular-nums">
-              <div className="comic-inset p-2.5 rounded-2xl flex flex-col items-center gap-1 text-amber-200">
-                <SaltIcon size={26} />
-                <span>+{formatNum(offlineModal.salt)}</span>
+      {/* ================= 弹窗 3：统一冰箱挂机收菜箱 + 每日快速挂机 ================= */}
+      {idleChestModal && (() => {
+        const cappedSec = Math.min(8 * 3600, Math.max(0, idleElapsedSec));
+        const pct = Math.min(100, (cappedSec / (8 * 3600)) * 100);
+        const hrs = Math.floor(cappedSec / 3600);
+        const mins = Math.floor((cappedSec % 3600) / 60);
+        const canClaim = cappedSec >= 60;
+        const reward = FORMULAS.calcOfflineRewards(cappedSec, curStage);
+        const quick2h = FORMULAS.calcOfflineRewards(QUICK_IDLE_SECONDS, curStage);
+        const saltPerMin = Math.floor(4 * FORMULAS.getEnemyRewardSalt(curStage) * 0.72);
+        const awayMins = Math.floor((idleChestModal.awaySeconds || 0) / 60);
+
+        return (
+          <div
+            onClick={onCloseIdleChest}
+            className="absolute inset-0 bg-black/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-xs comic-modal bg-[var(--fk-surface)] rounded-[1.5rem] p-4 space-y-3 animate-comic-pop"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-black text-sky-200 comic-text-stroke">🧊 冰箱挂机收菜箱</span>
+                <button
+                  type="button"
+                  onClick={onCloseIdleChest}
+                  className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <div className="comic-inset p-2.5 rounded-2xl flex flex-col items-center gap-1 text-sky-200">
-                <BoxIcon type="plastic" size={28} />
-                <span>塑料盒 +{offlineModal.boxes}</span>
+
+              {awayMins >= 1 && (
+                <div className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/40 text-[0.65625rem] text-sky-200 font-black text-center tabular-nums">
+                  欢迎回来！刚才离开了 {awayMins} 分钟，收益已汇入挂机箱
+                </div>
+              )}
+
+              <div className="p-2.5 rounded-2xl comic-inset space-y-2">
+                <div className="flex items-center justify-between text-[0.625rem] font-black tabular-nums">
+                  <span className="text-slate-300">累计挂机时长（上限 8 小时）</span>
+                  <span className="text-amber-300">
+                    {hrs > 0 ? `${hrs}时${mins}分` : `${mins}分钟`}
+                  </span>
+                </div>
+                <div className="w-full h-2.5 rounded-full bg-[var(--fk-well)] border-2 border-[#080d18] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-300 transition-all duration-300"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="text-[0.59375rem] text-slate-300 font-bold text-center tabular-nums">
+                  第 {curStage} 关效率：🧂+{formatNum(saltPerMin)}/分 · 塑料盒 1个/10分
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-sm font-black tabular-nums text-center">
+                <div className="comic-inset p-2.5 rounded-2xl flex flex-col items-center gap-1 text-amber-200">
+                  <SaltIcon size={24} />
+                  <span>{reward ? `+${formatNum(reward.salt)}` : '蓄能中'}</span>
+                </div>
+                <div className="comic-inset p-2.5 rounded-2xl flex flex-col items-center gap-1 text-sky-200">
+                  <BoxIcon type="plastic" size={26} />
+                  <span>{reward ? `塑料盒 +${reward.boxes}` : `还差 ${Math.max(1, 60 - cappedSec)}s`}</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClaimIdleChest}
+                disabled={!canClaim}
+                className={`w-full py-2.5 rounded-xl comic-btn font-black text-sm ${
+                  canClaim ? 'comic-btn-gold' : 'comic-btn-slate opacity-65 text-slate-400'
+                }`}
+              >
+                {canClaim ? '一键领菜' : '蓄满 1 分钟可领'}
+              </button>
+
+              <div className="pt-2 border-t-2 border-[#080d18] space-y-1.5">
+                <div className="flex items-center justify-between text-[0.625rem] font-black tabular-nums">
+                  <span className="text-emerald-300 flex items-center gap-1">
+                    <Zap className="w-3.5 h-3.5" /> 免费快速挂机 (2小时)
+                  </span>
+                  <span className="text-slate-300">今日剩 {quickIdleLeft}/{DAILY_QUICK_IDLE_LIMIT}</span>
+                </div>
+                <div className="text-[0.59375rem] text-slate-300 font-bold tabular-nums">
+                  立得 🧂+{formatNum(quick2h.salt)} 与 塑料盒 ×{quick2h.boxes}，卡关救急必备
+                </div>
+                <button
+                  type="button"
+                  onClick={onTriggerQuickIdle}
+                  disabled={quickIdleLeft <= 0}
+                  className={`w-full py-2 rounded-xl comic-btn text-xs font-black flex items-center justify-center gap-1.5 ${
+                    quickIdleLeft > 0 ? 'comic-btn-emerald' : 'comic-btn-slate opacity-65 text-slate-400'
+                  }`}
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  {quickIdleLeft > 0 ? `立即快速挂机 (${quickIdleLeft}/${DAILY_QUICK_IDLE_LIMIT})` : '今日免费次数已用完'}
+                </button>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onClaimOffline}
-              className="w-full py-2.5 rounded-xl comic-btn comic-btn-gold font-black text-sm"
-            >
-              一键领取
-            </button>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ================= 弹窗 4：温区地图 & 首通里程碑礼盒 ================= */}
       {showStageMapModal && (

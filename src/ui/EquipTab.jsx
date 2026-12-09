@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Dices, Lock, RotateCcw, Sparkles, Unlock, Zap } from 'lucide-react';
 import { EQUIP_SLOTS, HEROES, RARITY_STYLES } from '../data/heroes';
 import { AFFIX_RARITIES, EQUIP_REFINE_UNLOCKS } from '../data/equipment';
 import { FORMULAS, formatNum } from '../core/formulas';
+import { normalizeFormation } from '../core/saveManager';
 import { HeroAvatar } from './Avatars';
 import { EquipIcon, SaltIcon, WrapIcon } from './GameIcons';
 
@@ -14,6 +15,7 @@ const EQUIP_MODES = [
 ];
 
 const AFFIX_RARITY_MAP = Object.fromEntries(AFFIX_RARITIES.map((r) => [r.id, r]));
+const RARITY_RANK = { red: 3, orange: 2, purple: 1 };
 
 export default function EquipTab({
   save,
@@ -30,7 +32,29 @@ export default function EquipTab({
   const [equipMode, setEquipMode] = useState(10);
   const [confirmRebirth, setConfirmRebirth] = useState(false);
 
-  const unlockedHeroes = HEROES.filter((h) => save.heroes[h.id]?.unlocked);
+  const formation = useMemo(
+    () => normalizeFormation(save.formation, save.team, save.heroes),
+    [save.formation, save.team, save.heroes]
+  );
+
+  const unlockedHeroes = useMemo(() => {
+    return HEROES
+      .filter((h) => save.heroes[h.id]?.unlocked)
+      .sort((a, b) => {
+        const aIdx = formation.indexOf(a.id);
+        const bIdx = formation.indexOf(b.id);
+        const aIn = aIdx >= 0 ? 1 : 0;
+        const bIn = bIdx >= 0 ? 1 : 0;
+        if (aIn !== bIn) return bIn - aIn;
+        if (aIn && bIn) return aIdx - bIdx;
+
+        const lvDiff = (save.heroes[b.id]?.level || 1) - (save.heroes[a.id]?.level || 1);
+        if (lvDiff !== 0) return lvDiff;
+
+        return (RARITY_RANK[b.rarity] || 0) - (RARITY_RANK[a.rarity] || 0);
+      });
+  }, [formation, save.heroes]);
+
   const activeEquipHeroId = save.heroes[selectedEquipHero]?.unlocked
     ? selectedEquipHero
     : (unlockedHeroes[0]?.id || 'withered_scallion');
@@ -59,12 +83,30 @@ export default function EquipTab({
 
   return (
     <div className="space-y-2.5 pb-2">
-      {/* 1. 顶部横向英雄选择器 */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-0.5">
+      {/* 1. 顶部横向英雄选择器（已上阵优先并标「阵」徽章 + 可操作绿点） */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1.5 pt-1 px-0.5">
         {unlockedHeroes.map((cfg) => {
           const active = cfg.id === activeEquipHeroId;
           const rStyle = RARITY_STYLES[cfg.rarity];
-          const lv = save.heroes[cfg.id]?.level || 1;
+          const hSave = save.heroes[cfg.id];
+          const lv = hSave?.level || 1;
+          const inTeam = formation.includes(cfg.id);
+          const hasAction = inTeam && EQUIP_SLOTS.some((slot) => {
+            const sLv = hSave?.equip?.[slot.id] || 0;
+            const sTier = hSave?.equipTier?.[slot.id] || 0;
+            const gate = FORMULAS.getEquipAscendGate(sLv, sTier);
+            if (gate && (save.wraps || 0) >= gate.wrapCost) return true;
+            const unlockedSlots = FORMULAS.getEquipRefineSlotCount(sLv, sTier);
+            if (unlockedSlots > 0) {
+              const affixes = hSave?.equipAffixes?.[slot.id] || [];
+              let empty = false;
+              for (let i = 0; i < unlockedSlots; i++) {
+                if (!affixes[i]) { empty = true; break; }
+              }
+              if (empty && (save.wraps || 0) >= FORMULAS.getEquipRefineCost(affixes, unlockedSlots).cost) return true;
+            }
+            return false;
+          });
           return (
             <button
               key={cfg.id}
@@ -73,12 +115,20 @@ export default function EquipTab({
                 onSelectHero(cfg.id);
                 setConfirmRebirth(false);
               }}
-              className={`shrink-0 flex flex-col items-center p-1.5 rounded-2xl transition ${
+              className={`relative shrink-0 flex flex-col items-center p-1.5 rounded-2xl transition ${
                 active
                   ? 'comic-card-sm bg-gradient-to-b from-amber-500/30 to-[var(--fk-surface-3)] ring-2 ring-amber-400 -translate-y-0.5'
-                  : `comic-card-sm bg-[var(--fk-surface)] opacity-75 hover:opacity-100 ${rStyle.border}`
+                  : `comic-card-sm bg-[var(--fk-surface)] opacity-80 hover:opacity-100 ${rStyle.border}`
               }`}
             >
+              {inTeam && (
+                <span className="absolute -top-1 -left-1 px-1 py-[0.5px] rounded-md bg-amber-400 border border-[#080d18] text-[#080d18] text-[0.46875rem] font-black leading-none shadow">
+                  阵
+                </span>
+              )}
+              {hasAction && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18]" />
+              )}
               <HeroAvatar id={cfg.id} size={38} />
               <span className="text-[0.625rem] font-black text-slate-100 mt-0.5 max-w-[3.625rem] truncate">
                 {cfg.shortName || cfg.name}

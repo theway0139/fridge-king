@@ -4,7 +4,7 @@ import { getStorageItem, setStorageItem, getNativeBackupItem } from '../platform
 import { getTodayKey } from './formulas.js';
 
 // ============================================================================
-// SAVE MANAGER v10 WITH SEAMLESS v1~v9 -> v10 MIGRATION
+// SAVE MANAGER v11 WITH SEAMLESS v1~v10 -> v11 MIGRATION
 // ============================================================================
 export const SAVE_KEY = 'fridge_king_save_v1';
 
@@ -15,11 +15,13 @@ export const defaultTalents = () => ({ t1: null, t2: null, t3: null });
 export const defaultFormation = () => ['withered_scallion', null, null, null, null];
 export const defaultWishlist = () => ({ red: null, orange: null });
 
-// v9 界面与战斗偏好设置
+// v9~v11 界面、战斗与挂机偏好设置
 export const UI_SCALE_IDS = ['normal', 'large', 'xlarge'];
 export const UI_THEME_IDS = ['night', 'day', 'auto'];
 export const BATTLE_SPEED_UNLOCK_STAGE = 30; // 通关第 30 关（maxStage > 30）解锁二倍速
 export const isBattleSpeedUnlocked = (save) => (Number(save?.maxStage) || 1) > BATTLE_SPEED_UNLOCK_STAGE;
+export const DAILY_QUICK_IDLE_LIMIT = 2;
+export const QUICK_IDLE_SECONDS = 2 * 3600;
 
 const VALID_AFFIX_KEYS = new Set(AFFIX_POOL.map((a) => a.key));
 const VALID_AFFIX_RARITIES = new Set(AFFIX_RARITIES.map((r) => r.id));
@@ -117,9 +119,11 @@ export const formationToTeam = (formation) => (Array.isArray(formation) ? format
 
 export const createInitialSave = () => {
   const formation = defaultFormation();
+  const now = Date.now();
   return {
-    saveVersion: 10,
-    lastActiveAt: Date.now(),
+    saveVersion: 11,
+    lastActiveAt: now,
+    idleChestLastClaimAt: now,
     stage: 1,
     maxStage: 1,
     bossFailed: false,
@@ -153,6 +157,10 @@ export const createInitialSave = () => {
       date: getTodayKey(),
       attemptsLeft: 3,
       bestDamage: 0,
+    },
+    quickIdle: {
+      date: getTodayKey(),
+      left: DAILY_QUICK_IDLE_LIMIT,
     },
     soundEnabled: true,
     bgmEnabled: true,
@@ -194,6 +202,20 @@ export const migrateSave = (raw) => {
     ? { ...base.dailyBoss, ...prevDaily }
     : { date: today, attemptsLeft: 3, bestDamage: prevDaily.bestDamage || 0 };
 
+  const prevQuick = raw.quickIdle;
+  const quickIdle = prevQuick && prevQuick.date === today
+    ? {
+        date: today,
+        left: Math.max(0, Math.min(DAILY_QUICK_IDLE_LIMIT, Math.floor(Number(prevQuick.left) || 0))),
+      }
+    : { date: today, left: DAILY_QUICK_IDLE_LIMIT };
+
+  const rawIdleAt = Number(raw.idleChestLastClaimAt);
+  const rawLastAt = Number(raw.lastActiveAt);
+  const idleChestLastClaimAt = (Number.isFinite(rawIdleAt) && rawIdleAt > 0)
+    ? rawIdleAt
+    : (Number.isFinite(rawLastAt) && rawLastAt > 0 ? rawLastAt : Date.now());
+
   const soundEnabled = raw.soundEnabled !== undefined ? Boolean(raw.soundEnabled) : true;
   const bgmEnabled = raw.bgmEnabled !== undefined ? Boolean(raw.bgmEnabled) : soundEnabled;
   const hapticsEnabled = raw.hapticsEnabled !== undefined ? Boolean(raw.hapticsEnabled) : true;
@@ -206,7 +228,8 @@ export const migrateSave = (raw) => {
   return {
     ...base,
     ...raw,
-    saveVersion: 10,
+    saveVersion: 11,
+    idleChestLastClaimAt,
     stage: safeStage,
     maxStage: safeMaxStage,
     heroes,
@@ -220,6 +243,7 @@ export const migrateSave = (raw) => {
     towerFloor: raw.towerFloor ?? 1,
     autoTower: Boolean(raw.autoTower),
     dailyBoss,
+    quickIdle,
     soundEnabled,
     bgmEnabled,
     hapticsEnabled,

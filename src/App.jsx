@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   Volume2, VolumeX, Swords, Package,
-  Settings, Layers, Wrench, Users, X, Music, Map,
+  Settings, Layers, Wrench, Users, X, Map,
   Sun, Moon, Maximize2, Minimize2, FastForward,
 } from 'lucide-react';
 
@@ -17,7 +17,9 @@ import {
   encodeSaveCode,
   decodeSaveCode,
   formationToTeam,
+  normalizeFormation,
   BATTLE_SPEED_UNLOCK_STAGE,
+  DAILY_QUICK_IDLE_LIMIT,
   isBattleSpeedUnlocked,
 } from './core/saveManager';
 import { SFX } from './core/sound';
@@ -45,11 +47,16 @@ import {
   rollBoxesOpening,
   applyBoxesOpeningToSave,
   calcClaimMilestone,
+  calcClaimAllMilestones,
+  calcClaimIdleChest,
+  calcQuickIdle,
   calcClaimStageMilestone,
   calcClaimAllStageMilestones,
   calcSetWishlist,
   hasHeroActionBadge,
   hasEquipActionBadge,
+  hasClaimableBoxMilestone,
+  getSmartNextGoal,
 } from './core/engine';
 
 import BattleArena from './ui/BattleArena';
@@ -92,7 +99,13 @@ export default function App() {
   const [showStageMapModal, setShowStageMapModal] = useState(false); // false | 'zones' | 'milestones'
   const [boxResultModal, setBoxResultModal] = useState(null);
   const [dailyResultModal, setDailyResultModal] = useState(null);
-  const [offlineModal, setOfflineModal] = useState(null);
+  const [idleChestModal, setIdleChestModal] = useState(null); // null | { awaySeconds: number }
+  const [idleClockNow, setIdleClockNow] = useState(() => Date.now());
+  const [powerDelta, setPowerDelta] = useState(null); // null | { gain: number, id: number }
+  const prevTotalPowerRef = useRef(null);
+  const suppressPowerDeltaRef = useRef(false);
+  const powerDeltaTimerRef = useRef(null);
+  const prevAudioPrefRef = useRef({ soundEnabled: true, bgmEnabled: true });
   const [resetConfirm, setResetConfirm] = useState(false);
   const [importText, setImportText] = useState('');
   const [toastMsg, setToastMsg] = useState('');
@@ -109,7 +122,7 @@ export default function App() {
     showStageMapModal,
     boxResultModal,
     dailyResultModal,
-    offlineModal,
+    idleChestModal,
     formationEditMode,
     activePanel,
   };
@@ -267,11 +280,12 @@ export default function App() {
     SFX.setBgmTrack(activeBgmTrack);
   }, [activeBgmTrack]);
 
-  // 离线收益弹窗（超过 60 秒触发，上限 8 小时）
+  // 冷启动离线收益弹窗（超过 60 秒自动弹开挂机收菜箱）
   useEffect(() => {
-    const reward = FORMULAS.calcOfflineRewards(initialLoad.offlineSeconds, initialLoad.data.stage);
-    if (reward) setOfflineModal(reward);
-  }, [initialLoad.offlineSeconds, initialLoad.data.stage]);
+    if ((initialLoad.offlineSeconds || 0) >= 60) {
+      setIdleChestModal({ awaySeconds: initialLoad.offlineSeconds });
+    }
+  }, [initialLoad.offlineSeconds]);
 
   // 原生端灾备存档恢复：若 localStorage 被系统清理，尝试从 Capacitor Preferences 拉回存档
   useEffect(() => {
@@ -279,14 +293,18 @@ export default function App() {
     let cancelled = false;
     loadNativeBackupSave().then((restored) => {
       if (cancelled || !restored?.data) return;
+      suppressPowerDeltaRef.current = true;
+      setPowerDelta(null);
       saveRef.current = restored.data;
       setSave(restored.data);
+      setIdleClockNow(Date.now());
       setSelectedEquipHero(restored.data.team[0] || 'withered_scallion');
       saveToStorage(restored.data);
       const snap = engineRef.current.startBattleMode('main', restored.data, restored.data.stage, handleEngineEvent);
       syncBattleSnapshot(snap);
-      const reward = FORMULAS.calcOfflineRewards(restored.offlineSeconds, restored.data.stage);
-      if (reward) setOfflineModal(reward);
+      if ((restored.offlineSeconds || 0) >= 60) {
+        setIdleChestModal({ awaySeconds: restored.offlineSeconds });
+      }
       showToast('已从原生备份恢复存档');
     });
     return () => {
@@ -304,6 +322,10 @@ export default function App() {
       if (!isBackgroundRef.current) persistSave();
     }, 5000);
 
+    const idleClockTimer = setInterval(() => {
+      if (!isBackgroundRef.current) setIdleClockNow(Date.now());
+    }, 1000);
+
     const unsubscribeLifecycle = subscribeAppLifecycle({
       onBackground: () => {
         isBackgroundRef.current = true;
@@ -320,33 +342,27 @@ export default function App() {
           ? Math.max(0, Math.floor((now - backgroundedAtRef.current) / 1000))
           : 0;
         backgroundedAtRef.current = null;
+        setIdleClockNow(now);
 
         const today = getTodayKey();
-        if (saveRef.current.dailyBoss?.date !== today) {
+        if (saveRef.current.dailyBoss?.date !== today || saveRef.current.quickIdle?.date !== today) {
           setSave((prev) => {
             const updated = {
               ...prev,
-              dailyBoss: {
-                date: today,
-                attemptsLeft: 3,
-                bestDamage: prev.dailyBoss?.bestDamage || 0,
-              },
+              dailyBoss: prev.dailyBoss?.date === today
+                ? prev.dailyBoss
+                : { date: today, attemptsLeft: 3, bestDamage: prev.dailyBoss?.bestDamage || 0 },
+              quickIdle: prev.quickIdle?.date === today
+                ? prev.quickIdle
+                : { date: today, left: DAILY_QUICK_IDLE_LIMIT },
             };
             saveRef.current = updated;
             return updated;
           });
         }
 
-        const reward = FORMULAS.calcOfflineRewards(awaySec, saveRef.current.stage);
-        if (reward) {
-          setOfflineModal((prev) => {
-            if (!prev) return reward;
-            return {
-              seconds: Math.min(8 * 3600, (prev.seconds || 0) + reward.seconds),
-              salt: (prev.salt || 0) + reward.salt,
-              boxes: (prev.boxes || 0) + reward.boxes,
-            };
-          });
+        if (awaySec >= 60) {
+          setIdleChestModal((prev) => ({ awaySeconds: (prev?.awaySeconds || 0) + awaySec }));
         }
 
         saveToStorage(saveRef.current, now);
@@ -358,6 +374,7 @@ export default function App() {
 
     return () => {
       clearInterval(timer);
+      clearInterval(idleClockTimer);
       unsubscribeLifecycle();
     };
   }, [persistSave]);
@@ -371,7 +388,7 @@ export default function App() {
       if (st.showStageMapModal) { setShowStageMapModal(false); return; }
       if (st.boxResultModal) { setBoxResultModal(null); return; }
       if (st.dailyResultModal) { setDailyResultModal(null); return; }
-      if (st.offlineModal) { showToast('请先领取离线收益'); return; }
+      if (st.idleChestModal) { setIdleChestModal(null); return; }
       if (st.formationEditMode) { setFormationEditMode(false); return; }
       if (st.activePanel) { setActivePanel(null); return; }
 
@@ -410,6 +427,31 @@ export default function App() {
     [save, platterBonus, collectionBonus, bondBonus]
   );
 
+  // 战力飙升正反馈飘字（连升累加，读档/重置时跳过）
+  useEffect(() => {
+    if (prevTotalPowerRef.current === null || suppressPowerDeltaRef.current) {
+      prevTotalPowerRef.current = totalPower;
+      suppressPowerDeltaRef.current = false;
+      return;
+    }
+    const diff = totalPower - prevTotalPowerRef.current;
+    prevTotalPowerRef.current = totalPower;
+    if (diff > 0) {
+      if (powerDeltaTimerRef.current) clearTimeout(powerDeltaTimerRef.current);
+      const id = Date.now() + Math.random();
+      setPowerDelta((cur) => ({ gain: (cur?.gain || 0) + diff, id }));
+      powerDeltaTimerRef.current = window.setTimeout(() => {
+        setPowerDelta((cur) => (cur?.id === id ? null : cur));
+      }, 1600);
+    }
+  }, [totalPower]);
+
+  useEffect(() => {
+    return () => {
+      if (powerDeltaTimerRef.current) clearTimeout(powerDeltaTimerRef.current);
+    };
+  }, []);
+
   // 通用存档动作执行器
   const applySaveAction = useCallback((actionFn) => {
     const res = actionFn(saveRef.current);
@@ -422,7 +464,7 @@ export default function App() {
       }
     }
     if (res.sound && typeof SFX[res.sound] === 'function') SFX[res.sound]();
-    if (res.sound === 'levelUp' || res.sound === 'boxOpen') HAPTICS.tap();
+    if (res.sound === 'levelUp' || res.sound === 'boxOpen' || res.sound === 'tap') HAPTICS.tap();
     if (res.toast) showToast(res.toast);
   }, [showToast, syncBattleSnapshot]);
 
@@ -586,9 +628,94 @@ export default function App() {
   };
 
   const claimMilestone = (m) => applySaveAction((prev) => calcClaimMilestone(prev, m));
+  const claimAllBoxMilestones = () => applySaveAction((prev) => calcClaimAllMilestones(prev));
   const claimStageMilestone = (targetStage) => applySaveAction((prev) => calcClaimStageMilestone(prev, targetStage));
   const claimAllStageMilestones = () => applySaveAction((prev) => calcClaimAllStageMilestones(prev));
   const setWishlist = (rarity, heroId) => applySaveAction((prev) => calcSetWishlist(prev, rarity, heroId));
+
+  const applyRecommendedWishlist = () => {
+    applySaveAction((prev) => {
+      const cur = prev.wishlist || {};
+      const nextRed = cur.red || 'zombie_meat';
+      const nextOrange = cur.orange || 'sprouted_potato';
+      if (cur.red === nextRed && cur.orange === nextOrange) {
+        return { nextSave: prev, changed: false };
+      }
+      return {
+        nextSave: { ...prev, wishlist: { red: nextRed, orange: nextOrange } },
+        changed: true,
+        sound: 'tap',
+        toast: '已设为推荐心愿：僵尸肉 + 发芽土豆',
+      };
+    });
+  };
+
+  const claimIdleChest = () => {
+    const now = Date.now();
+    const res = calcClaimIdleChest(saveRef.current, now);
+    if (res.changed) {
+      saveRef.current = res.nextSave;
+      setSave(res.nextSave);
+      saveToStorage(res.nextSave, now);
+      setIdleClockNow(now);
+      setIdleChestModal(null);
+      SFX.boxOpen();
+      HAPTICS.success();
+    }
+    if (res.toast) showToast(res.toast);
+  };
+
+  const triggerQuickIdle = () => {
+    const res = calcQuickIdle(saveRef.current);
+    if (res.changed) {
+      saveRef.current = res.nextSave;
+      setSave(res.nextSave);
+      saveToStorage(res.nextSave);
+      SFX.boxOpen();
+      HAPTICS.success();
+    }
+    if (res.toast) showToast(res.toast);
+  };
+
+  const handleQuickJump = (action) => {
+    if (action === 'boxes' || action === 'heroes' || action === 'equip' || action === 'dungeons') {
+      setFormationEditMode(false);
+      setActivePanel(action);
+    } else if (action === 'idleChest') {
+      setIdleChestModal({ awaySeconds: 0 });
+    } else if (action === 'formation') {
+      setActivePanel(null);
+      setFormationEditMode(true);
+    } else if (action === 'autoFormation') {
+      autoSmartFormation();
+    } else if (action === 'claimStageMilestone') {
+      if (nextStageMilestone?.claimable) {
+        claimStageMilestone(nextStageMilestone.milestone.stage);
+      }
+    } else if (action === 'microwave') {
+      activateMicrowave();
+    }
+  };
+
+  const handleQuickToggleMute = () => {
+    const cur = saveRef.current;
+    const allMuted = !cur.soundEnabled && !cur.bgmEnabled;
+    if (!allMuted) {
+      prevAudioPrefRef.current = {
+        soundEnabled: Boolean(cur.soundEnabled),
+        bgmEnabled: Boolean(cur.bgmEnabled),
+      };
+      setSave((p) => ({ ...p, soundEnabled: false, bgmEnabled: false }));
+      showToast('🔇 已一键静音（老板键）');
+    } else {
+      const prevPref = prevAudioPrefRef.current;
+      const restoreSound = prevPref?.soundEnabled || prevPref?.bgmEnabled ? Boolean(prevPref.soundEnabled) : true;
+      const restoreBgm = prevPref?.soundEnabled || prevPref?.bgmEnabled ? Boolean(prevPref.bgmEnabled) : true;
+      setSave((p) => ({ ...p, soundEnabled: restoreSound, bgmEnabled: restoreBgm }));
+      if (restoreBgm) SFX.unlockAndStartBgm();
+      showToast('🔊 声音已恢复');
+    }
+  };
 
   const startTowerBattle = () => {
     setActivePanel(null);
@@ -622,8 +749,11 @@ export default function App() {
   const importSaveCode = () => {
     try {
       const migrated = decodeSaveCode(importText);
+      suppressPowerDeltaRef.current = true;
+      setPowerDelta(null);
       saveRef.current = migrated;
       setSave(migrated);
+      setIdleClockNow(Date.now());
       saveToStorage(migrated);
       setBossFailTip('');
       setActivePanel(null);
@@ -637,8 +767,11 @@ export default function App() {
 
   const confirmReset = () => {
     const fresh = createInitialSave();
+    suppressPowerDeltaRef.current = true;
+    setPowerDelta(null);
     saveRef.current = fresh;
     setSave(fresh);
+    setIdleClockNow(Date.now());
     saveToStorage(fresh);
     setBossFailTip('');
     setActivePanel(null);
@@ -655,10 +788,58 @@ export default function App() {
   const totalBoxesCount = Object.values(save.boxes).reduce((a, b) => a + b, 0);
   const heroActionDot = useMemo(() => hasHeroActionBadge(save), [save]);
   const equipActionDot = useMemo(() => hasEquipActionBadge(save), [save]);
+  const boxMilestoneDot = useMemo(() => hasClaimableBoxMilestone(save), [save]);
   const nextStageMilestone = useMemo(
     () => getNextBannerStageMilestone(save.maxStage, save.claimedStageMilestones),
     [save.maxStage, save.claimedStageMilestones]
   );
+
+  const idleElapsedSec = Math.max(
+    0,
+    Math.floor((idleClockNow - (save.idleChestLastClaimAt || idleClockNow)) / 1000)
+  );
+  const quickIdleLeft = save.quickIdle?.date === getTodayKey()
+    ? (save.quickIdle.left ?? 0)
+    : DAILY_QUICK_IDLE_LIMIT;
+
+  const unlockedCount = useMemo(
+    () => HEROES.filter((h) => save.heroes?.[h.id]?.unlocked).length,
+    [save.heroes]
+  );
+  const deployedCount = useMemo(
+    () => normalizeFormation(save.formation, save.team, save.heroes).filter(Boolean).length,
+    [save.formation, save.team, save.heroes]
+  );
+  const hasEmptyFormationSlot = deployedCount < Math.min(5, unlockedCount);
+  const smartGoal = useMemo(
+    () => getSmartNextGoal(save, battleUI, nextStageMilestone),
+    [save, battleUI, nextStageMilestone]
+  );
+
+  const bossFailActions = useMemo(() => {
+    if (!bossFailTip) return [];
+    const list = [];
+    if (totalBoxesCount > 0) {
+      list.push({ label: `📦 开保鲜盒(×${totalBoxesCount})`, action: 'boxes', tone: 'gold' });
+    } else if (quickIdleLeft > 0 || idleElapsedSec >= 60) {
+      list.push({
+        label: quickIdleLeft > 0 ? '⚡ 领2h挂机' : '🧊 领挂机食盐',
+        action: 'idleChest',
+        tone: 'emerald',
+      });
+    }
+    if (hasEmptyFormationSlot) {
+      list.push({ label: '⚔️ 上阵新食材', action: 'autoFormation', tone: 'sky' });
+    } else if (list.length < 2) {
+      list.push({ label: '⬆️ 升级食材', action: 'heroes', tone: 'sky' });
+    }
+    if (list.length < 2) {
+      list.push({ label: '🔧 强化装备', action: 'equip', tone: 'slate' });
+    }
+    return list.slice(0, 2);
+  }, [bossFailTip, totalBoxesCount, quickIdleLeft, idleElapsedSec, hasEmptyFormationSlot]);
+
+  const isAllMuted = !save.soundEnabled && !save.bgmEnabled;
 
   return (
     <div
@@ -713,25 +894,12 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={() => {
-                const next = !save.bgmEnabled;
-                setSave((p) => ({ ...p, bgmEnabled: next }));
-                if (next) SFX.unlockAndStartBgm();
-                showToast(next ? `背景音乐已开启 (${BGM_TRACKS[activeBgmTrack]?.name})` : '背景音乐已关闭');
-              }}
+              onClick={handleQuickToggleMute}
               className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
-              aria-label="切换背景音乐"
-              title={save.bgmEnabled ? `音乐开：${BGM_TRACKS[activeBgmTrack]?.name}` : '背景音乐已关闭'}
+              aria-label={isAllMuted ? '取消静音' : '一键静音'}
+              title={isAllMuted ? '已静音（点击恢复音乐与音效）' : '摸鱼老板键：点击一键静音'}
             >
-              <Music className={`w-3 h-3 ${save.bgmEnabled ? 'text-amber-300' : 'text-slate-500'}`} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setSave((p) => ({ ...p, soundEnabled: !p.soundEnabled }))}
-              className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
-              aria-label="切换音效"
-            >
-              {save.soundEnabled ? <Volume2 className="w-3 h-3 text-sky-300" /> : <VolumeX className="w-3 h-3 text-slate-500" />}
+              {isAllMuted ? <VolumeX className="w-3 h-3 text-rose-400" /> : <Volume2 className="w-3 h-3 text-sky-300" />}
             </button>
             <button
               type="button"
@@ -767,8 +935,13 @@ export default function App() {
             battleUI={battleUI}
             platterBonus={platterBonus}
             bossFailTip={bossFailTip}
+            bossFailActions={bossFailActions}
             stageBanner={stageBanner}
             nextStageMilestone={nextStageMilestone}
+            smartGoal={smartGoal}
+            idleElapsedSec={idleElapsedSec}
+            quickIdleLeft={quickIdleLeft}
+            hasEmptyFormationSlot={hasEmptyFormationSlot}
             drawerOpen={activePanel !== null}
             drawerFull={isDrawerFull}
             uiScale={save.uiScale}
@@ -789,6 +962,9 @@ export default function App() {
             onCloseDrawer={() => setActivePanel(null)}
             onClaimStageMilestone={claimStageMilestone}
             onOpenStageMap={(tab = 'zones') => setShowStageMapModal(tab)}
+            onOpenIdleChest={() => setIdleChestModal({ awaySeconds: 0 })}
+            onTriggerSmartGoal={(goal) => handleQuickJump(goal.action)}
+            onQuickJump={handleQuickJump}
           />
 
           {/* 底部滑出功能抽屉（默认 66% 半屏透出 34% 实时战场；支持一键或上拉展开全屏 + 迷你战况条） */}
@@ -917,8 +1093,10 @@ export default function App() {
                   <BoxesTab
                     save={save}
                     onClaimMilestone={claimMilestone}
+                    onClaimAllMilestones={claimAllBoxMilestones}
                     onOpenBoxes={openBoxes}
                     onSetWishlist={setWishlist}
+                    onApplyRecommendedWishlist={applyRecommendedWishlist}
                   />
                 )}
 
@@ -928,10 +1106,6 @@ export default function App() {
                     battleMode={battleMode}
                     onToggleAutoTower={(checked) => setSave((p) => ({ ...p, autoTower: checked }))}
                     onStartTower={startTowerBattle}
-                    onResetDailyTestAttempts={() => {
-                      setSave((p) => ({ ...p, dailyBoss: { ...p.dailyBoss, attemptsLeft: 3 } }));
-                      showToast('已刷新测试挑战次数 (3/3)');
-                    }}
                     onLaunchDailyBoss={launchDailyBoss}
                   />
                 )}
@@ -946,7 +1120,7 @@ export default function App() {
             { id: 'battle', label: '战斗', icon: Swords },
             { id: 'heroes', label: '食材', icon: Users, dot: heroActionDot },
             { id: 'equip', label: '装备', icon: Wrench, dot: equipActionDot },
-            { id: 'boxes', label: '保鲜盒', icon: Package, badge: totalBoxesCount },
+            { id: 'boxes', label: '保鲜盒', icon: Package, badge: totalBoxesCount, dot: boxMilestoneDot },
             { id: 'dungeons', label: '副本', icon: Layers, dot: save.dailyBoss.attemptsLeft > 0 },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -970,7 +1144,9 @@ export default function App() {
                   </span>
                 )}
                 {tab.dot && (
-                  <span className="absolute -top-1 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shadow-[0_1px_0_#080d18]" />
+                  <span
+                    className={`absolute -top-1 ${tab.badge > 0 ? 'left-1.5' : 'right-1.5'} w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shadow-[0_1px_0_#080d18]`}
+                  />
                 )}
               </button>
             );
@@ -1003,17 +1179,12 @@ export default function App() {
           onOpenBoxes={openBoxes}
           dailyResultModal={dailyResultModal}
           onCloseDailyResult={() => setDailyResultModal(null)}
-          offlineModal={offlineModal}
-          onClaimOffline={() => {
-            setSave((p) => ({
-              ...p,
-              salt: p.salt + offlineModal.salt,
-              boxes: { ...p.boxes, plastic: p.boxes.plastic + offlineModal.boxes },
-            }));
-            setOfflineModal(null);
-            SFX.boxOpen();
-            HAPTICS.success();
-          }}
+          idleChestModal={idleChestModal}
+          idleElapsedSec={idleElapsedSec}
+          quickIdleLeft={quickIdleLeft}
+          onCloseIdleChest={() => setIdleChestModal(null)}
+          onClaimIdleChest={claimIdleChest}
+          onTriggerQuickIdle={triggerQuickIdle}
           showStageMapModal={showStageMapModal}
           onCloseStageMap={() => setShowStageMapModal(false)}
           onClaimStageMilestone={claimStageMilestone}
@@ -1036,6 +1207,16 @@ export default function App() {
           onCancelReset={() => setResetConfirm(false)}
           onConfirmReset={confirmReset}
         />
+
+        {/* 战力飙升金色弹跳提示 */}
+        {powerDelta && (
+          <div
+            key={powerDelta.id}
+            className="pointer-events-none absolute top-[max(3.35rem,calc(env(safe-area-inset-top)+2.9rem))] left-3 z-50 px-2.5 py-1 rounded-xl comic-card-sm bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-400 text-[#080d18] text-[0.6875rem] font-black tabular-nums whitespace-nowrap animate-comic-pop"
+          >
+            ⚔️ 战力 +{formatNum(powerDelta.gain)} ↑
+          </div>
+        )}
 
         {/* 漫画气泡 Toast 轻提示 */}
         {toastMsg && (

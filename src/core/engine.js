@@ -8,7 +8,7 @@ import {
   getClaimableStageMilestones,
 } from '../data/stages.js';
 import { BOXES, BOX_MILESTONES } from '../data/boxes.js';
-import { FORMULAS, formatNum } from './formulas.js';
+import { FORMULAS, formatNum, getTodayKey } from './formulas.js';
 import {
   defaultEquip,
   defaultEquipTier,
@@ -19,6 +19,8 @@ import {
   formationToTeam,
   normalizeFormation,
   normalizeWishlist,
+  DAILY_QUICK_IDLE_LIMIT,
+  QUICK_IDLE_SECONDS,
 } from './saveManager.js';
 
 // ============================================================================
@@ -2089,7 +2091,7 @@ export const hasHeroActionBadge = (save) => {
   });
 };
 
-// 检测「装备」导航栏红点（上阵食材存在已达 100/200/400 门限且保鲜膜足够进阶的厨具）
+// 检测「装备」导航栏红点（上阵食材存在可进阶厨具，或已解锁空精炼词条槽且保鲜膜充足）
 export const hasEquipActionBadge = (save) => {
   if (!save?.heroes) return false;
   const activeTeam = formationToTeam(normalizeFormation(save.formation, save.team, save.heroes));
@@ -2097,10 +2099,35 @@ export const hasEquipActionBadge = (save) => {
     const h = save.heroes[hid];
     if (!h?.unlocked) return false;
     return ['knife', 'wrap', 'foil', 'icepack'].some((slot) => {
-      const gate = FORMULAS.getEquipAscendGate(h.equip?.[slot] || 0, h.equipTier?.[slot] || 0);
-      return Boolean(gate && (save.wraps || 0) >= gate.wrapCost);
+      const lv = h.equip?.[slot] || 0;
+      const tierVal = h.equipTier?.[slot] || 0;
+      const gate = FORMULAS.getEquipAscendGate(lv, tierVal);
+      if (gate && (save.wraps || 0) >= gate.wrapCost) return true;
+      const unlockedSlots = FORMULAS.getEquipRefineSlotCount(lv, tierVal);
+      if (unlockedSlots > 0) {
+        const affixes = h.equipAffixes?.[slot] || [];
+        let hasEmptySlot = false;
+        for (let i = 0; i < unlockedSlots; i++) {
+          if (!affixes[i]) {
+            hasEmptySlot = true;
+            break;
+          }
+        }
+        if (hasEmptySlot) {
+          const refineMeta = FORMULAS.getEquipRefineCost(affixes, unlockedSlots);
+          if (refineMeta.canRoll && (save.wraps || 0) >= refineMeta.cost) return true;
+        }
+      }
+      return false;
     });
   });
+};
+
+// 检测「保鲜盒」是否存在可领取的积分循环里程碑
+export const hasClaimableBoxMilestone = (save) => {
+  const pts = save?.boxMilestonePts || 0;
+  const claimed = Array.isArray(save?.boxMilestoneClaimed) ? save.boxMilestoneClaimed : [];
+  return BOX_MILESTONES.some((m) => pts >= m.pts && !claimed.includes(m.pts));
 };
 
 // 设置或取消保鲜盒心愿食材（红将/橙将各 1 个，抽中对应稀有度时 50% 概率必出）
@@ -2191,8 +2218,18 @@ export const rollBoxesOpening = (save, boxId, count) => {
 export const applyBoxesOpeningToSave = (prev, boxId, roll) => {
   const nextHeroes = { ...prev.heroes };
   Object.entries(roll.shardMap).forEach(([hid, amt]) => {
-    const cur = nextHeroes[hid] || { unlocked: false, level: 1, stars: 1, shards: 0, breakthrough: 0, equip: defaultEquip() };
-    nextHeroes[hid] = { ...cur, shards: cur.shards + amt };
+    const cur = nextHeroes[hid] || {
+      unlocked: false,
+      level: 1,
+      stars: 1,
+      shards: 0,
+      breakthrough: 0,
+      equip: defaultEquip(),
+      equipTier: defaultEquipTier(),
+      equipAffixes: defaultEquipAffixes(),
+      talents: defaultTalents(),
+    };
+    nextHeroes[hid] = { ...cur, shards: (cur.shards || 0) + amt };
   });
   return {
     ...prev,
@@ -2228,6 +2265,45 @@ export const calcClaimMilestone = (prev, m) => {
     changed: true,
     sound: 'boxOpen',
     toast: `已领取 ${m.label} 积分奖励！`,
+  };
+};
+
+// 一键领取所有已达标的开盒积分里程碑（支持满 500 分循环续领）
+export const calcClaimAllMilestones = (prev) => {
+  let cur = prev;
+  let totalSalt = 0;
+  let totalWraps = 0;
+  let totalVacuum = 0;
+  let totalGold = 0;
+  let claimCount = 0;
+
+  for (let guard = 0; guard < 20; guard++) {
+    const claimed = Array.isArray(cur.boxMilestoneClaimed) ? cur.boxMilestoneClaimed : [];
+    const nextM = BOX_MILESTONES.find((m) => (cur.boxMilestonePts || 0) >= m.pts && !claimed.includes(m.pts));
+    if (!nextM) break;
+    const saltBefore = cur.salt || 0;
+    const wrapsBefore = cur.wraps || 0;
+    const vacBefore = cur.boxes?.vacuum || 0;
+    const goldBefore = cur.boxes?.gold || 0;
+    const res = calcClaimMilestone(cur, nextM);
+    if (!res.changed) break;
+    cur = res.nextSave;
+    totalSalt += (cur.salt || 0) - saltBefore;
+    totalWraps += (cur.wraps || 0) - wrapsBefore;
+    totalVacuum += (cur.boxes?.vacuum || 0) - vacBefore;
+    totalGold += (cur.boxes?.gold || 0) - goldBefore;
+    claimCount += 1;
+  }
+
+  if (claimCount === 0) {
+    return { nextSave: prev, changed: false, toast: '暂无可领取的积分奖励' };
+  }
+
+  return {
+    nextSave: cur,
+    changed: true,
+    sound: 'boxOpen',
+    toast: `🎉 一键领取 ${claimCount} 项积分奖励！🧂+${formatNum(totalSalt)} 🎞️+${totalWraps}${totalVacuum > 0 ? ` 真空×${totalVacuum}` : ''}${totalGold > 0 ? ` 黄金×${totalGold}` : ''}`,
   };
 };
 
@@ -2348,3 +2424,118 @@ export const calcClaimAllStageMilestones = (prev) => {
     toast: `🎉 一键领取 ${list.length} 份首通礼盒！🧂+${formatNum(totalSalt)} 🎞️+${totalWraps}`,
   };
 };
+
+// 领取在线/离线统一挂机箱收益（最低满 60 秒可领，最高累积 8 小时）
+export const calcClaimIdleChest = (prev, now = Date.now()) => {
+  const baseAt = Number(prev?.idleChestLastClaimAt) || now;
+  const elapsedSec = Math.max(0, Math.floor((now - baseAt) / 1000));
+  const reward = FORMULAS.calcOfflineRewards(elapsedSec, prev?.stage || 1);
+  if (!reward) {
+    return { nextSave: prev, changed: false, toast: '挂机满 1 分钟后即可领菜！' };
+  }
+  return {
+    nextSave: {
+      ...prev,
+      salt: (prev.salt || 0) + reward.salt,
+      boxes: {
+        ...prev.boxes,
+        plastic: (prev.boxes?.plastic || 0) + reward.boxes,
+      },
+      idleChestLastClaimAt: now,
+    },
+    changed: true,
+    sound: 'boxOpen',
+    reward,
+    toast: `🧊 收菜成功！🧂+${formatNum(reward.salt)} 塑料盒+${reward.boxes}`,
+  };
+};
+
+// 每日免费快速挂机（立即按当前关卡领取 2 小时收益，每日限 2 次）
+export const calcQuickIdle = (prev) => {
+  const today = getTodayKey();
+  const prevQuick = prev?.quickIdle;
+  const cur = prevQuick && prevQuick.date === today
+    ? {
+        date: today,
+        left: Math.max(0, Math.min(DAILY_QUICK_IDLE_LIMIT, Math.floor(Number(prevQuick.left) || 0))),
+      }
+    : { date: today, left: DAILY_QUICK_IDLE_LIMIT };
+
+  if (cur.left <= 0) {
+    return { nextSave: prev, changed: false, toast: '今日免费快速挂机次数已用完（明日 00:00 刷新）' };
+  }
+
+  const reward = FORMULAS.calcOfflineRewards(QUICK_IDLE_SECONDS, prev?.stage || 1);
+  return {
+    nextSave: {
+      ...prev,
+      salt: (prev.salt || 0) + reward.salt,
+      boxes: {
+        ...prev.boxes,
+        plastic: (prev.boxes?.plastic || 0) + reward.boxes,
+      },
+      quickIdle: {
+        date: today,
+        left: cur.left - 1,
+      },
+    },
+    changed: true,
+    sound: 'boxOpen',
+    reward,
+    toast: `⚡ 快速挂机 2 小时！🧂+${formatNum(reward.salt)} 塑料盒+${reward.boxes}`,
+  };
+};
+
+// 智能生成非阻塞「下一步推荐目标」（帮助新手前 3 分钟迅速上手且不遮挡战场）
+export const getSmartNextGoal = (save, battleUI, nextStageMilestone) => {
+  if (!save) return null;
+  const unlockedHeroes = HEROES.filter((h) => save.heroes?.[h.id]?.unlocked);
+  const unlockedCount = unlockedHeroes.length;
+  const formation = normalizeFormation(save.formation, save.team, save.heroes);
+  const deployedCount = formation.filter(Boolean).length;
+  const totalBoxes = Object.values(save.boxes || {}).reduce((a, b) => a + (b || 0), 0);
+  const maxHeroLv = Math.max(1, ...unlockedHeroes.map((h) => save.heroes[h.id]?.level || 1));
+
+  if (unlockedCount <= 1 && totalBoxes > 0) {
+    return {
+      id: 'open_starter_boxes',
+      label: `🎁 背包有 ${totalBoxes} 个保鲜盒，点此招募新食材`,
+      action: 'boxes',
+      tone: 'gold',
+    };
+  }
+  if (deployedCount < Math.min(5, unlockedCount)) {
+    return {
+      id: 'deploy_new_hero',
+      label: `⚔️ 有新食材可上阵 (${deployedCount}/${Math.min(5, unlockedCount)})，点此一键最优布阵`,
+      action: 'autoFormation',
+      tone: 'emerald',
+    };
+  }
+  if (nextStageMilestone?.claimable) {
+    return {
+      id: 'claim_stage_milestone',
+      label: `🏆 第 ${nextStageMilestone.milestone.stage} 关首通礼盒可领，点此领取`,
+      action: 'claimStageMilestone',
+      tone: 'emerald',
+    };
+  }
+  if ((save.maxStage || 1) <= 10 && maxHeroLv < 10 && (save.salt || 0) >= FORMULAS.getUpgradeCost(maxHeroLv)) {
+    return {
+      id: 'upgrade_hero',
+      label: '🧂 食盐充足！去升级主C食材战力翻倍',
+      action: 'heroes',
+      tone: 'sky',
+    };
+  }
+  if ((save.maxStage || 1) <= 10 && (battleUI?.microwaveEnergy || 0) >= 100 && (battleUI?.microwaveActive || 0) <= 0) {
+    return {
+      id: 'use_microwave',
+      label: '🔥 微波炉已充能 100%，点此暴走清屏！',
+      action: 'microwave',
+      tone: 'crimson',
+    };
+  }
+  return null;
+};
+
