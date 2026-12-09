@@ -3,6 +3,7 @@ import {
   Volume2, VolumeX, Swords, Package,
   Settings, Layers, Wrench, Users, X, Map,
   Sun, Moon, Maximize2, Minimize2, FastForward,
+  ChevronRight, TrendingUp,
 } from 'lucide-react';
 
 import { BGM_TRACKS } from './data/bgmTracks';
@@ -67,11 +68,11 @@ import DungeonsTab from './ui/DungeonsTab';
 import Modals from './ui/Modals';
 import { SaltIcon, WrapIcon } from './ui/GameIcons';
 
-const PANEL_TITLES = {
-  heroes: '食材养成与图鉴',
-  equip: '厨具装备强化',
-  boxes: '保鲜盒抽卡',
-  dungeons: '冰箱副本挑战',
+const PANEL_META = {
+  heroes: { title: '食材养成与图鉴', icon: Users, accent: 'text-sky-400 bg-sky-500/15 border-sky-400/30' },
+  equip: { title: '厨具装备强化', icon: Wrench, accent: 'text-amber-400 bg-amber-500/15 border-amber-400/30' },
+  boxes: { title: '保鲜盒抽卡', icon: Package, accent: 'text-rose-400 bg-rose-500/15 border-rose-400/30' },
+  dungeons: { title: '冰箱副本挑战', icon: Layers, accent: 'text-purple-400 bg-purple-500/15 border-purple-400/30' },
 };
 
 // ============================================================================
@@ -820,21 +821,22 @@ export default function App() {
     if (!bossFailTip) return [];
     const list = [];
     if (totalBoxesCount > 0) {
-      list.push({ label: `📦 开保鲜盒(×${totalBoxesCount})`, action: 'boxes', tone: 'gold' });
+      list.push({ label: `开保鲜盒(×${totalBoxesCount})`, icon: 'box', action: 'boxes', tone: 'gold' });
     } else if (quickIdleLeft > 0 || idleElapsedSec >= 60) {
       list.push({
-        label: quickIdleLeft > 0 ? '⚡ 领2h挂机' : '🧊 领挂机食盐',
+        label: quickIdleLeft > 0 ? '领2h快挂' : '领挂机食盐',
+        icon: 'idle',
         action: 'idleChest',
         tone: 'emerald',
       });
     }
     if (hasEmptyFormationSlot) {
-      list.push({ label: '⚔️ 上阵新食材', action: 'autoFormation', tone: 'sky' });
+      list.push({ label: '上阵新食材', icon: 'formation', action: 'autoFormation', tone: 'sky' });
     } else if (list.length < 2) {
-      list.push({ label: '⬆️ 升级食材', action: 'heroes', tone: 'sky' });
+      list.push({ label: '升级食材', icon: 'upgrade', action: 'heroes', tone: 'sky' });
     }
     if (list.length < 2) {
-      list.push({ label: '🔧 强化装备', action: 'equip', tone: 'slate' });
+      list.push({ label: '强化装备', icon: 'equip', action: 'equip', tone: 'slate' });
     }
     return list.slice(0, 2);
   }, [bossFailTip, totalBoxesCount, quickIdleLeft, idleElapsedSec, hasEmptyFormationSlot]);
@@ -846,82 +848,84 @@ export default function App() {
       className="min-h-[100dvh] w-full bg-[var(--fk-app)] flex items-center justify-center sm:p-3 text-slate-100 overflow-hidden"
       style={{ touchAction: 'manipulation', userSelect: 'none', overscrollBehavior: 'none', WebkitUserSelect: 'none' }}
     >
-      {/* 9:16 移动端竖屏主容器（粗描边午夜冰箱漫画机框） */}
+      {/* 9:16 移动端竖屏主容器（Frost Enamel 冰箱机框） */}
       <div
         id="fridge-app-frame"
-        className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[55rem] sm:max-w-[26.875rem] bg-[var(--fk-frame)] sm:rounded-[1.875rem] sm:border-[3px] sm:border-[#080d18] sm:shadow-[0_24px_60px_rgba(0,0,0,0.9),0_0_0_2px_rgba(56,189,248,0.22)] flex flex-col overflow-hidden"
+        className="relative w-full h-[100dvh] sm:h-[94vh] sm:max-h-[55rem] sm:max-w-[26.875rem] bg-[var(--fk-frame)] sm:rounded-[1.875rem] sm:border sm:border-white/10 sm:shadow-[0_24px_60px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden"
       >
 
-        {/* ================= 1. 顶部漫画风控制顶栏 ================= */}
-        <header className="px-2.5 pt-[max(0.45rem,var(--safe-area-inset-top,env(safe-area-inset-top)))] pb-2 bg-[var(--fk-bar)] border-b-[2.5px] border-[#080d18] shadow-[0_3px_0_rgba(8,13,24,0.72)] flex items-center justify-between gap-1.5 shrink-0 z-30">
-          <div className="flex flex-col min-w-0">
-            <button
-              type="button"
-              onClick={() => setShowStageMapModal('zones')}
-              className="relative flex items-center gap-1.5 text-left group active:translate-y-[1px] transition min-w-0"
-              title="点击查看 5 大温区地图与首通礼盒"
-            >
-              <span className="shrink-0 text-[0.625rem] font-black px-1.5 py-0.5 rounded-lg comic-btn comic-btn-sky flex items-center gap-0.5 leading-none tabular-nums whitespace-nowrap">
-                <Map className="w-2.5 h-2.5" />
-                第{save.stage}关
+        {/* ================= 1. 顶部霜瓷控制顶栏 ================= */}
+        <header className="px-2.5 pt-[max(0.5rem,var(--safe-area-inset-top,env(safe-area-inset-top)))] pb-2 bg-[var(--fk-bar)] border-b border-[var(--fk-border)] shadow-[0_2px_10px_rgba(2,6,23,0.16)] flex items-center justify-between gap-1.5 shrink-0 z-30">
+          <button
+            type="button"
+            onClick={() => setShowStageMapModal('zones')}
+            className="flex flex-col min-w-0 text-left group active:opacity-75 transition"
+            title="点击查看 5 大温区地图与首通礼盒"
+          >
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="relative shrink-0">
+                <Map className="w-3.5 h-3.5 text-sky-400" />
+                {nextStageMilestone.claimable && (
+                  <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_5px_rgba(52,211,153,0.9)]" />
+                )}
               </span>
-              <span className={`text-[0.65625rem] font-black truncate comic-text-stroke tabular-nums ${stageInfo.zone.accent}`}>
+              <span className={`text-[0.6875rem] font-black truncate ${stageInfo.zone.accent}`}>
                 {stageInfo.zone.name}
               </span>
               {stageInfo.loopNum > 1 && (
-                <span className="shrink-0 text-[0.53125rem] font-black px-1 py-[1px] rounded border border-[#080d18] bg-fuchsia-600 text-white shadow-[0_1.5px_0_#080d18]">
+                <span className="shrink-0 text-[0.5625rem] font-black px-1 py-[1px] rounded border border-fuchsia-400/40 bg-fuchsia-500/20 text-fuchsia-300">
                   {stageInfo.loopNum}周
                 </span>
               )}
-              {nextStageMilestone.claimable && (
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shrink-0 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
-              )}
-            </button>
-            <div className="flex items-center gap-1 text-[0.6875rem] text-amber-300 font-black mt-1 tabular-nums comic-text-stroke">
+              <ChevronRight className="w-3 h-3 text-slate-400 shrink-0" />
+            </div>
+            <div className="flex items-center gap-1 text-[0.65625rem] text-amber-300 font-extrabold mt-0.5 fk-num">
               <Swords className="w-3 h-3 text-amber-400 shrink-0" />
               <span className="truncate">战力 {formatNum(totalPower)}</span>
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center gap-1 shrink-0">
-            <div className="flex items-center gap-0.5 comic-inset px-1.5 py-0.5 rounded-xl text-[0.65625rem] font-black text-amber-100 tabular-nums">
-              <SaltIcon size={14} />
+            <div className="flex items-center gap-1 bg-[var(--fk-inset-bg)] border border-[var(--fk-border)] px-1.5 py-0.5 rounded-full text-[0.65625rem] font-black text-amber-100 fk-num">
+              <SaltIcon size={12} />
               <span>{formatNum(save.salt)}</span>
             </div>
-            <div className="flex items-center gap-0.5 comic-inset px-1.5 py-0.5 rounded-xl text-[0.65625rem] font-black text-sky-100 tabular-nums">
-              <WrapIcon size={14} />
+            <div className="flex items-center gap-1 bg-[var(--fk-inset-bg)] border border-[var(--fk-border)] px-1.5 py-0.5 rounded-full text-[0.65625rem] font-black text-sky-100 fk-num">
+              <WrapIcon size={12} />
               <span>{formatNum(save.wraps)}</span>
             </div>
-            <button
-              type="button"
-              onClick={handleQuickToggleMute}
-              className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
-              aria-label={isAllMuted ? '取消静音' : '一键静音'}
-              title={isAllMuted ? '已静音（点击恢复音乐与音效）' : '摸鱼老板键：点击一键静音'}
-            >
-              {isAllMuted ? <VolumeX className="w-3 h-3 text-rose-400" /> : <Volume2 className="w-3 h-3 text-sky-300" />}
-            </button>
-            <button
-              type="button"
-              onClick={handleQuickToggleTheme}
-              className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
-              aria-label="切换白天/黑夜模式"
-              title={resolvedTheme === 'day' ? '当前：白天模式（点击切黑夜）' : '当前：黑夜模式（点击切白天）'}
-            >
-              {resolvedTheme === 'day' ? (
-                <Sun className="w-3 h-3 text-amber-500" />
-              ) : (
-                <Moon className="w-3 h-3 text-indigo-300" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowSettingsModal(true)}
-              className="w-[1.6rem] h-[1.6rem] rounded-lg comic-btn comic-btn-slate flex items-center justify-center"
-              aria-label="打开设置"
-            >
-              <Settings className="w-3 h-3 text-slate-100" />
-            </button>
+            <div className="flex items-center gap-0.5 p-0.5 rounded-xl bg-[var(--fk-ghost-bg)] border border-[var(--fk-border)]">
+              <button
+                type="button"
+                onClick={handleQuickToggleMute}
+                className="w-[1.625rem] h-[1.625rem] rounded-lg flex items-center justify-center hover:bg-[var(--fk-ghost-hover)] active:scale-95 transition"
+                aria-label={isAllMuted ? '取消静音' : '一键静音'}
+                title={isAllMuted ? '已静音（点击恢复音乐与音效）' : '摸鱼老板键：点击一键静音'}
+              >
+                {isAllMuted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5 text-sky-300" />}
+              </button>
+              <button
+                type="button"
+                onClick={handleQuickToggleTheme}
+                className="w-[1.625rem] h-[1.625rem] rounded-lg flex items-center justify-center hover:bg-[var(--fk-ghost-hover)] active:scale-95 transition"
+                aria-label="切换白天/黑夜模式"
+                title={resolvedTheme === 'day' ? '当前：白天模式（点击切黑夜）' : '当前：黑夜模式（点击切白天）'}
+              >
+                {resolvedTheme === 'day' ? (
+                  <Sun className="w-3.5 h-3.5 text-amber-500" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5 text-indigo-300" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(true)}
+                className="w-[1.625rem] h-[1.625rem] rounded-lg flex items-center justify-center hover:bg-[var(--fk-ghost-hover)] active:scale-95 transition"
+                aria-label="打开设置"
+              >
+                <Settings className="w-3.5 h-3.5 text-slate-200" />
+              </button>
+            </div>
           </div>
         </header>
 
@@ -968,36 +972,39 @@ export default function App() {
           />
 
           {/* 底部滑出功能抽屉（默认 66% 半屏透出 34% 实时战场；支持一键或上拉展开全屏 + 迷你战况条） */}
-          {activePanel && (
+          {activePanel && (() => {
+            const panelMeta = PANEL_META[activePanel] || {};
+            const PanelIcon = panelMeta.icon || Users;
+            return (
             <aside
               onClick={(e) => e.stopPropagation()}
-              className={`absolute inset-x-0 bottom-0 z-40 flex flex-col bg-[var(--fk-surface)] shadow-[0_-12px_36px_rgba(2,6,23,0.92),inset_0_2px_0_rgba(125,211,252,0.22)] animate-drawer-up overflow-hidden transition-[height,border-radius] duration-200 ${
+              className={`absolute inset-x-0 bottom-0 z-40 flex flex-col bg-[var(--fk-surface)] shadow-[0_-12px_36px_rgba(2,6,23,0.55)] animate-drawer-up overflow-hidden transition-[height,border-radius] duration-200 ${
                 isDrawerFull
                   ? 'h-full rounded-t-none border-t-0'
-                  : 'h-[66%] border-t-[3px] border-[#080d18] rounded-t-[1.625rem]'
+                  : 'h-[66%] border-t border-[var(--fk-border-strong)] rounded-t-[1.5rem]'
               }`}
             >
               {/* 全屏模式专属：顶部紧凑实时迷你战况条（后台战斗持续运行） */}
               {isDrawerFull && (
-                <div className="shrink-0 px-3 py-1 bg-[var(--fk-well)] border-b-2 border-[#080d18] flex items-center justify-between gap-2 text-[0.65625rem] font-black">
+                <div className="shrink-0 px-3.5 py-1.5 bg-[var(--fk-well)] border-b border-[var(--fk-border)] flex items-center justify-between gap-2 text-[0.65625rem] font-extrabold">
                   <div className="flex items-center gap-1.5 min-w-0 truncate">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                    <span className="truncate text-slate-200">
+                    <span className="truncate text-slate-200 fk-num">
                       {battleMode === 'dailyBoss'
-                        ? `👹 饿死鬼 · 伤害 ${formatNum(battleUI.dailyDamage)}`
+                        ? `深夜饿死鬼 · 伤害 ${formatNum(battleUI.dailyDamage)}`
                         : battleMode === 'tower'
-                        ? `🧹 大扫除 · 第 ${save.towerFloor} 层`
-                        : `⚔️ 第 ${save.stage} 关 · 波次 ${(battleUI.waveIndex || 0) + 1}/${battleUI.totalWaves || 1}`}
+                        ? `大扫除 · 第 ${save.towerFloor} 层`
+                        : `第 ${save.stage} 关 · 波次 ${(battleUI.waveIndex || 0) + 1}/${battleUI.totalWaves || 1}`}
                     </span>
                     {effectiveBattleSpeed === 2 && (
-                      <span className="shrink-0 px-1 py-[0.5px] rounded bg-amber-400 text-[#080d18] border border-[#080d18] text-[0.5625rem] leading-none flex items-center gap-0.5">
+                      <span className="shrink-0 px-1.5 py-[1px] rounded bg-amber-400/20 text-amber-300 border border-amber-400/40 text-[0.5625rem] leading-none inline-flex items-center gap-0.5">
                         <FastForward className="w-2.5 h-2.5" />×2
                       </span>
                     )}
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[0.59375rem] text-slate-400 tabular-nums">敌血</span>
-                    <div className="w-20 h-2 bg-slate-950 rounded-full border border-[#080d18] overflow-hidden">
+                    <span className="text-[0.625rem] text-slate-400 fk-num">敌血</span>
+                    <div className="w-20 h-1.5 bg-slate-900 rounded-full border border-[var(--fk-border)] overflow-hidden">
                       <div
                         className="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-150"
                         style={{
@@ -1013,30 +1020,32 @@ export default function App() {
                 </div>
               )}
 
-              {/* 抽屉顶部漫画标题栏与拖拽把手（支持上下滑动切换全屏/半屏） */}
+              {/* 抽屉顶部霜瓷标题栏与拖拽把手（支持上下滑动切换全屏/半屏） */}
               <div
                 onPointerDown={handleDrawerHeaderPointerDown}
                 onPointerUp={handleDrawerHeaderPointerUp}
-                className="shrink-0 px-3.5 pt-2 pb-2 border-b-[2.5px] border-[#080d18] bg-[var(--fk-bar)] touch-none"
+                className="shrink-0 px-3.5 pt-2 pb-2 border-b border-[var(--fk-border)] bg-[var(--fk-bar)] touch-none"
               >
                 <button
                   type="button"
                   onClick={() => (isDrawerFull ? toggleDrawerFull() : setActivePanel(null))}
-                  className="mx-auto mb-1.5 block w-12 h-1.5 rounded-full bg-slate-600 border border-[#080d18] hover:bg-slate-400"
+                  className="mx-auto mb-1.5 block w-10 h-1 rounded-full bg-slate-500/40 hover:bg-slate-400/70 transition"
                   aria-label={isDrawerFull ? '恢复半屏面板' : '收起面板'}
                 />
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-4 rounded-sm bg-amber-400 border-[1.5px] border-[#080d18] shadow-[0_1.5px_0_#080d18]" />
-                    <span className="text-[0.8125rem] font-black text-amber-200 tracking-wide comic-text-stroke">
-                      {PANEL_TITLES[activePanel] || ''}
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 ${panelMeta.accent || ''}`}>
+                      <PanelIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
+                    </span>
+                    <span className="text-[0.875rem] font-black text-slate-100 tracking-tight truncate">
+                      {panelMeta.title || ''}
                     </span>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={toggleDrawerFull}
-                      className="h-7 px-2 rounded-lg comic-btn comic-btn-slate flex items-center gap-1 text-[0.65625rem] font-black text-slate-200"
+                      className="h-7 px-2.5 rounded-lg bg-[var(--fk-ghost-bg)] border border-[var(--fk-border)] hover:bg-[var(--fk-ghost-hover)] flex items-center gap-1 text-[0.65625rem] font-bold text-slate-200 active:scale-95 transition"
                       aria-label={isDrawerFull ? '切换半屏' : '展开全屏'}
                       title={isDrawerFull ? '恢复半屏（露出顶部战场）' : '展开为全屏面板'}
                     >
@@ -1046,7 +1055,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActivePanel(null)}
-                      className="w-7 h-7 rounded-lg comic-btn comic-btn-slate flex items-center justify-center text-slate-200"
+                      className="w-7 h-7 rounded-lg bg-[var(--fk-ghost-bg)] border border-[var(--fk-border)] hover:bg-[var(--fk-ghost-hover)] flex items-center justify-center text-slate-200 active:scale-95 transition"
                       aria-label="关闭面板"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -1111,11 +1120,12 @@ export default function App() {
                 )}
               </main>
             </aside>
-          )}
+            );
+          })()}
         </div>
 
-        {/* ================= 3. 底部 5 格漫画托盘导航栏 ================= */}
-        <nav className="grid grid-cols-5 gap-1.5 px-2 pt-1.5 pb-[max(0.45rem,var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] bg-[var(--fk-nav)] border-t-[3px] border-[#080d18] shrink-0 z-40">
+        {/* ================= 3. 底部 5 格霜瓷导航托盘 ================= */}
+        <nav className="grid grid-cols-5 gap-1 px-2 pt-1.5 pb-[max(0.45rem,var(--safe-area-inset-bottom,env(safe-area-inset-bottom)))] bg-[var(--fk-nav)] border-t border-[var(--fk-border)] shadow-[0_-4px_16px_rgba(2,6,23,0.12)] shrink-0 z-40">
           {[
             { id: 'battle', label: '战斗', icon: Swords },
             { id: 'heroes', label: '食材', icon: Users, dot: heroActionDot },
@@ -1130,22 +1140,32 @@ export default function App() {
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectNavTab(tab.id)}
-                className={`relative py-1.5 min-h-[2.875rem] rounded-xl flex flex-col items-center justify-center gap-0.5 transition-all whitespace-nowrap ${
+                style={active ? {
+                  background: 'var(--fk-nav-active-bg)',
+                  borderColor: 'var(--fk-nav-active-border)',
+                  color: 'var(--fk-nav-active-text)',
+                } : undefined}
+                className={`relative py-1.5 min-h-[2.875rem] rounded-xl border flex flex-col items-center justify-center gap-0.5 transition-all whitespace-nowrap active:scale-95 ${
                   active
-                    ? 'comic-btn comic-btn-gold -translate-y-1.5 text-[#080d18]'
-                    : 'bg-[var(--fk-surface-3)] border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] text-slate-300 hover:text-slate-50 active:translate-y-[2px]'
+                    ? 'shadow-sm'
+                    : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Icon className="w-4 h-4" strokeWidth={2.4} />
-                <span className="text-[0.625rem] font-black leading-none">{tab.label}</span>
+                {active && (
+                  <span className="absolute top-0.5 w-5 h-[2px] rounded-full bg-current opacity-85" />
+                )}
+                <Icon className="w-[1.125rem] h-[1.125rem]" strokeWidth={active ? 2.4 : 2} />
+                <span className={`text-[0.65625rem] leading-none ${active ? 'font-black' : 'font-bold'}`}>
+                  {tab.label}
+                </span>
                 {tab.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-1 min-w-[1.125rem] h-[1.125rem] px-1 rounded-full bg-rose-500 border-2 border-[#080d18] text-white text-[0.5625rem] font-black tabular-nums flex items-center justify-center shadow-[0_2px_0_#080d18]">
+                  <span className="absolute top-0.5 right-1 min-w-[1.0625rem] h-[1.0625rem] px-1 rounded-full bg-rose-500 border border-[var(--fk-nav)] text-white text-[0.5625rem] font-black fk-num flex items-center justify-center shadow-sm">
                     {tab.badge > 99 ? '99+' : tab.badge}
                   </span>
                 )}
                 {tab.dot && (
                   <span
-                    className={`absolute -top-1 ${tab.badge > 0 ? 'left-1.5' : 'right-1.5'} w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shadow-[0_1px_0_#080d18]`}
+                    className={`absolute top-1 ${tab.badge > 0 ? 'left-2' : 'right-2'} w-2 h-2 rounded-full bg-emerald-400 border border-[var(--fk-nav)] shadow-[0_0_6px_rgba(52,211,153,0.65)]`}
                   />
                 )}
               </button>
@@ -1208,19 +1228,20 @@ export default function App() {
           onConfirmReset={confirmReset}
         />
 
-        {/* 战力飙升金色弹跳提示 */}
+        {/* 战力飙升合并提示 */}
         {powerDelta && (
           <div
             key={powerDelta.id}
-            className="pointer-events-none absolute top-[max(3.35rem,calc(env(safe-area-inset-top)+2.9rem))] left-3 z-50 px-2.5 py-1 rounded-xl comic-card-sm bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-400 text-[#080d18] text-[0.6875rem] font-black tabular-nums whitespace-nowrap animate-comic-pop"
+            className="pointer-events-none absolute top-[max(3.5rem,calc(env(safe-area-inset-top)+3rem))] left-3 z-50 px-2.5 py-1 rounded-full bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 text-[#080d18] border border-amber-700/40 shadow-[0_6px_18px_rgba(245,158,11,0.35)] text-[0.6875rem] font-black fk-num inline-flex items-center gap-1 whitespace-nowrap animate-comic-pop"
           >
-            ⚔️ 战力 +{formatNum(powerDelta.gain)} ↑
+            <TrendingUp className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>战力 +{formatNum(powerDelta.gain)}</span>
           </div>
         )}
 
-        {/* 漫画气泡 Toast 轻提示 */}
+        {/* 轻提示 Toast */}
         {toastMsg && (
-          <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-xl comic-card-sm bg-gradient-to-b from-amber-300 to-amber-400 text-[#080d18] text-xs font-black whitespace-nowrap animate-comic-pop">
+          <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-[#0f172a]/92 backdrop-blur-md text-amber-200 border border-amber-400/35 shadow-[0_10px_28px_rgba(2,6,23,0.5)] text-xs font-black whitespace-nowrap animate-comic-pop">
             {toastMsg}
           </div>
         )}

@@ -117,23 +117,23 @@ export default function EquipTab({
               }}
               className={`relative shrink-0 flex flex-col items-center p-1.5 rounded-2xl transition ${
                 active
-                  ? 'comic-card-sm bg-gradient-to-b from-amber-500/30 to-[var(--fk-surface-3)] ring-2 ring-amber-400 -translate-y-0.5'
-                  : `comic-card-sm bg-[var(--fk-surface)] opacity-80 hover:opacity-100 ${rStyle.border}`
+                  ? 'comic-card-sm bg-gradient-to-b from-amber-500/25 to-[var(--fk-surface-3)] ring-2 ring-amber-400 -translate-y-0.5'
+                  : `border border-[var(--fk-border)] bg-[var(--fk-surface-3)] opacity-85 hover:opacity-100 ${rStyle.border}`
               }`}
             >
               {inTeam && (
-                <span className="absolute -top-1 -left-1 px-1 py-[0.5px] rounded-md bg-amber-400 border border-[#080d18] text-[#080d18] text-[0.46875rem] font-black leading-none shadow">
+                <span className="absolute -top-1 -left-1 px-1 py-[0.5px] rounded-md bg-amber-400 text-[#080d18] text-[0.5rem] font-black leading-none shadow-sm">
                   阵
                 </span>
               )}
               {hasAction && (
-                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18]" />
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-[var(--fk-surface)]" />
               )}
               <HeroAvatar id={cfg.id} size={38} />
               <span className="text-[0.625rem] font-black text-slate-100 mt-0.5 max-w-[3.625rem] truncate">
                 {cfg.shortName || cfg.name}
               </span>
-              <span className="text-[0.53125rem] font-bold text-amber-300 tabular-nums leading-none">Lv.{lv}</span>
+              <span className="text-[0.5625rem] font-bold text-amber-300 fk-num leading-none">Lv.{lv}</span>
             </button>
           );
         })}
@@ -151,7 +151,7 @@ export default function EquipTab({
               className={`px-2.5 py-1 rounded-lg text-[0.625rem] font-black whitespace-nowrap ${
                 equipMode === m.id
                   ? 'comic-btn comic-btn-gold'
-                  : 'bg-[var(--fk-surface-3)] border border-[#080d18] text-slate-300 hover:text-slate-50'
+                  : 'bg-[var(--fk-surface-3)] border border-[var(--fk-border)] text-slate-300 hover:text-slate-50'
               }`}
             >
               {m.label}
@@ -168,30 +168,30 @@ export default function EquipTab({
               <div className="min-w-0 flex-1">
                 <div className="font-black text-sm text-white flex items-center gap-1.5 comic-text-stroke">
                   <span className="truncate">{activeEquipHeroCfg.name}</span>
-                  <span className="text-[0.625rem] px-1.5 py-[1px] rounded-md bg-amber-400 text-[#080d18] border border-[#080d18] font-black shrink-0 tabular-nums">
+                  <span className="text-[0.625rem] px-1.5 py-[1px] rounded-md bg-amber-400 text-[#080d18] font-black shrink-0 fk-num">
                     Lv.{activeEquipHeroSave.level}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[0.65625rem] text-slate-200 mt-1.5 flex-wrap tabular-nums">
-                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
+                <div className="flex items-center gap-1.5 text-[0.65625rem] text-slate-200 mt-1.5 flex-wrap fk-num">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[var(--fk-border)]">
                     攻 <strong className="text-rose-300">{formatNum(activeEquipHeroStats.atk)}</strong>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[var(--fk-border)]">
                     血 <strong className="text-emerald-300">{formatNum(activeEquipHeroStats.hp)}</strong>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[var(--fk-border)]">
                     防 <strong className="text-sky-300">{formatNum(activeEquipHeroStats.def)}</strong>
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
+                  <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[var(--fk-border)]">
                     暴 <strong className="text-amber-300">{Math.round(activeEquipHeroStats.crit * 100)}%</strong>
                   </span>
                   {activeEquipHeroStats.startEnergy > 25 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[var(--fk-border)]">
                       初怒 <strong className="text-purple-300">{activeEquipHeroStats.startEnergy}</strong>
                     </span>
                   )}
                   {activeEquipHeroStats.dmgReduce > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[#080d18]">
+                    <span className="px-1.5 py-0.5 rounded-md bg-[var(--fk-surface-2)] border border-[var(--fk-border)]">
                       减伤 <strong className="text-cyan-300">{Math.round(activeEquipHeroStats.dmgReduce * 100)}%</strong>
                     </span>
                   )}

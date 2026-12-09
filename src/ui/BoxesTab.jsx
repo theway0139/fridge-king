@@ -78,7 +78,7 @@ export default function BoxesTab({
           </div>
         </div>
 
-        <div className="w-full h-3.5 bg-[var(--fk-well)] rounded-full overflow-hidden border-2 border-[#080d18] shadow-[inset_0_2px_4px_rgba(0,0,0,0.7)]">
+        <div className="w-full h-3.5 bg-[var(--fk-well)] rounded-full overflow-hidden border border-[var(--fk-border)] shadow-[inset_0_1.5px_3px_rgba(0,0,0,0.35)]">
           <div
             className="h-full bg-gradient-to-r from-sky-400 via-amber-400 to-yellow-300 transition-all duration-300 relative"
             style={{ width: `${milestonePct}%` }}
@@ -132,9 +132,10 @@ export default function BoxesTab({
             <button
               type="button"
               onClick={onApplyRecommendedWishlist}
-              className="shrink-0 px-2 py-1 rounded-lg comic-btn comic-btn-gold text-[0.59375rem] font-black whitespace-nowrap"
+              className="shrink-0 px-2.5 py-1 rounded-lg comic-btn comic-btn-gold text-[0.59375rem] font-black inline-flex items-center gap-1 whitespace-nowrap"
             >
-              ✨ 一键推荐心愿
+              <Sparkles className="w-3 h-3" />
+              <span>一键推荐心愿</span>
             </button>
           </div>
         )}
@@ -168,7 +169,7 @@ export default function BoxesTab({
                   active ? 'ring-2 ring-sky-300' : ''
                 }`}
               >
-                <div className={`w-10 h-10 rounded-xl bg-[var(--fk-well)] border-2 ${slot.frame} flex items-center justify-center shrink-0`}>
+                <div className={`w-10 h-10 rounded-xl bg-[var(--fk-well)] border ${slot.frame} flex items-center justify-center shrink-0`}>
                   {slot.hero ? (
                     <HeroAvatar id={slot.hero.id} size={34} />
                   ) : (
@@ -176,7 +177,7 @@ export default function BoxesTab({
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className={`inline-block text-[0.53125rem] px-1.5 py-[1px] rounded-md border border-[#080d18] font-black ${slot.tag}`}>
+                  <span className={`inline-block text-[0.53125rem] px-1.5 py-[1px] rounded-md font-black ${slot.tag}`}>
                     {slot.label}
                   </span>
                   <div className="text-[0.6875rem] font-black text-white truncate mt-0.5 comic-text-stroke">
@@ -190,7 +191,7 @@ export default function BoxesTab({
 
         {/* 展开心愿池网格 */}
         {pickingRarity && (
-          <div className="pt-2 border-t-2 border-[#080d18] space-y-2 animate-comic-pop">
+          <div className="pt-2 border-t border-[var(--fk-border)] space-y-2 animate-comic-pop">
             <div className="flex items-center justify-between text-[0.625rem]">
               <span className="font-black text-sky-200">
                 选择{pickingRarity === 'red' ? '红将' : '橙将'}心愿（再次点击已选可取消）

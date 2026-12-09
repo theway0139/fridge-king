@@ -9,6 +9,8 @@ import {
   Lock,
   Map,
   Music,
+  PackageOpen,
+  Settings,
   Sparkles,
   Trash2,
   Upload,
@@ -363,7 +365,10 @@ export default function Modals({
               className="w-full max-w-xs comic-modal bg-[var(--fk-surface)] rounded-[1.5rem] p-4 space-y-3 animate-comic-pop"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-base font-black text-sky-200 comic-text-stroke">🧊 冰箱挂机收菜箱</span>
+                <span className="text-base font-black text-sky-200 comic-text-stroke inline-flex items-center gap-1.5">
+                  <PackageOpen className="w-4 h-4 text-sky-400 shrink-0" />
+                  <span>冰箱挂机收菜箱</span>
+                </span>
                 <button
                   type="button"
                   onClick={onCloseIdleChest}
@@ -374,30 +379,37 @@ export default function Modals({
               </div>
 
               {awayMins >= 1 && (
-                <div className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/40 text-[0.65625rem] text-sky-200 font-black text-center tabular-nums">
+                <div className="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-400/35 text-[0.65625rem] text-sky-200 font-black text-center fk-num">
                   欢迎回来！刚才离开了 {awayMins} 分钟，收益已汇入挂机箱
                 </div>
               )}
 
               <div className="p-2.5 rounded-2xl comic-inset space-y-2">
-                <div className="flex items-center justify-between text-[0.625rem] font-black tabular-nums">
+                <div className="flex items-center justify-between text-[0.625rem] font-black fk-num">
                   <span className="text-slate-300">累计挂机时长（上限 8 小时）</span>
                   <span className="text-amber-300">
                     {hrs > 0 ? `${hrs}时${mins}分` : `${mins}分钟`}
                   </span>
                 </div>
-                <div className="w-full h-2.5 rounded-full bg-[var(--fk-well)] border-2 border-[#080d18] overflow-hidden">
+                <div className="w-full h-2.5 rounded-full bg-[var(--fk-well)] border border-[var(--fk-border)] overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-300 transition-all duration-300"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <div className="text-[0.59375rem] text-slate-300 font-bold text-center tabular-nums">
-                  第 {curStage} 关效率：🧂+{formatNum(saltPerMin)}/分 · 塑料盒 1个/10分
+                <div className="text-[0.625rem] text-slate-300 font-bold fk-num flex items-center justify-center gap-1.5 flex-wrap">
+                  <span>第 {curStage} 关效率：</span>
+                  <span className="inline-flex items-center gap-0.5 text-amber-200">
+                    <SaltIcon size={12} />+{formatNum(saltPerMin)}/分
+                  </span>
+                  <span>·</span>
+                  <span className="inline-flex items-center gap-0.5 text-sky-200">
+                    <BoxIcon type="plastic" size={14} />1个/10分
+                  </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-sm font-black tabular-nums text-center">
+              <div className="grid grid-cols-2 gap-2 text-sm font-black fk-num text-center">
                 <div className="comic-inset p-2.5 rounded-2xl flex flex-col items-center gap-1 text-amber-200">
                   <SaltIcon size={24} />
                   <span>{reward ? `+${formatNum(reward.salt)}` : '蓄能中'}</span>
@@ -419,15 +431,19 @@ export default function Modals({
                 {canClaim ? '一键领菜' : '蓄满 1 分钟可领'}
               </button>
 
-              <div className="pt-2 border-t-2 border-[#080d18] space-y-1.5">
-                <div className="flex items-center justify-between text-[0.625rem] font-black tabular-nums">
+              <div className="pt-2.5 border-t border-[var(--fk-border)] space-y-1.5">
+                <div className="flex items-center justify-between text-[0.625rem] font-black fk-num">
                   <span className="text-emerald-300 flex items-center gap-1">
                     <Zap className="w-3.5 h-3.5" /> 免费快速挂机 (2小时)
                   </span>
                   <span className="text-slate-300">今日剩 {quickIdleLeft}/{DAILY_QUICK_IDLE_LIMIT}</span>
                 </div>
-                <div className="text-[0.59375rem] text-slate-300 font-bold tabular-nums">
-                  立得 🧂+{formatNum(quick2h.salt)} 与 塑料盒 ×{quick2h.boxes}，卡关救急必备
+                <div className="text-[0.625rem] text-slate-300 font-bold fk-num flex items-center gap-1 flex-wrap">
+                  <span>立得</span>
+                  <span className="inline-flex items-center gap-0.5 text-amber-200">
+                    <SaltIcon size={12} />+{formatNum(quick2h.salt)}
+                  </span>
+                  <span>与 塑料盒 ×{quick2h.boxes}，卡关救急必备</span>
                 </div>
                 <button
                   type="button"
@@ -704,8 +720,9 @@ export default function Modals({
             className="w-full max-w-xs max-h-[88%] overflow-y-auto comic-modal bg-[var(--fk-surface)] rounded-[1.5rem] p-4 space-y-2.5 animate-comic-pop"
           >
             <div className="flex items-center justify-between">
-              <span className="font-black text-sm text-amber-200 comic-text-stroke">
-                ⚙️ 存档与设置 (Save v{saveVersion})
+              <span className="font-black text-sm text-amber-200 comic-text-stroke inline-flex items-center gap-1.5">
+                <Settings className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>存档与设置 (Save v{saveVersion})</span>
               </span>
               <button
                 type="button"

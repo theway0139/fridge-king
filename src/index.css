@@ -2,6 +2,8 @@
 
 html {
   font-size: calc(16px * var(--fk-ui-scale, 1.15));
+  font-family: "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 html,
@@ -17,7 +19,12 @@ body,
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  background-color: var(--fk-app, #070c18);
+  background-color: var(--fk-app, #060911);
+}
+
+.fk-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 /* ============================================================================
@@ -285,54 +292,81 @@ body,
 }
 
 /* ============================================================================
- * 粗描边美漫卡通 UI 视觉系统（Midnight Fridge Comic System）
- * 统一墨线边框 #080d18 + 实体底唇硬阴影 + 纯 GPU 按压下沉与抽卡仪式动效
+ * Frost Enamel & Tactile Pop 视觉系统（霜瓷冷感 × 潮玩软糖）
+ * 三层级质感：半透明毛玻璃 HUD / 柔边霜瓷功能卡 / 潮玩立体制动主按钮
  * ============================================================================ */
 
 :root {
   --comic-ink: #080d18;
-  --comic-navy: #0c1426;
-  --comic-surface: #182742;
-  --comic-surface-deep: #101b30;
+  --comic-navy: #0b111e;
+  --comic-surface: #121b2d;
+  --comic-surface-deep: #0d1423;
 
-  /* 语义化表面色（默认黑夜午夜冰箱风） */
-  --fk-app: #070c18;
-  --fk-frame: #0c1426;
-  --fk-bar: #0d182d;
-  --fk-nav: #0a1222;
-  --fk-surface: #111d34;
-  --fk-surface-2: #0d1629;
-  --fk-surface-3: #14223b;
-  --fk-well: #0b1324;
-  --fk-tint-red: #2c1524;
-  --fk-tint-amber: #2b2013;
-  --fk-tint-purple: #221636;
-  --fk-tint-sky: #162844;
-  --fk-inset-bg: rgba(11, 19, 36, 0.82);
-  --fk-inset-shadow: inset 0 2px 4px rgba(2, 6, 23, 0.72);
+  /* 黑夜模式：Midnight Frost（冷感深夜冰箱） */
+  --fk-app: #060911;
+  --fk-frame: #0b111e;
+  --fk-bar: #0e1525;
+  --fk-nav: #0b111e;
+  --fk-surface: #121b2d;
+  --fk-surface-2: #0d1423;
+  --fk-surface-3: #18243a;
+  --fk-well: #090e1a;
+  --fk-tint-red: #2a1521;
+  --fk-tint-amber: #291f13;
+  --fk-tint-purple: #211632;
+  --fk-tint-sky: #13253d;
+
+  --fk-border: rgba(148, 163, 184, 0.16);
+  --fk-border-strong: rgba(148, 163, 184, 0.26);
+  --fk-card-border: rgba(8, 13, 24, 0.9);
+  --fk-card-lip: rgba(4, 8, 16, 0.85);
+  --fk-card-glow: rgba(2, 6, 23, 0.45);
+  --fk-card-highlight: rgba(255, 255, 255, 0.09);
+
+  --fk-inset-bg: rgba(8, 13, 24, 0.65);
+  --fk-inset-shadow: inset 0 1.5px 3px rgba(2, 6, 23, 0.55);
+
+  --fk-nav-active-bg: linear-gradient(180deg, rgba(251, 191, 36, 0.20) 0%, rgba(245, 158, 11, 0.10) 100%);
+  --fk-nav-active-border: rgba(251, 191, 36, 0.42);
+  --fk-nav-active-text: #fbbf24;
+  --fk-ghost-bg: rgba(255, 255, 255, 0.06);
+  --fk-ghost-hover: rgba(255, 255, 255, 0.12);
 }
 
 /* ============================================================================
- * 白天模式（Daytime Open-Fridge Comic Theme）
- * 保持 #080d18 漫画墨线边框；面板切换清爽浅色纸感，战场叠加「冰箱开灯」暖白提亮
+ * 白天模式：Frost-White Enamel Appliance（冷白家电 × 清爽霜瓷面板）
  * ============================================================================ */
 [data-theme='day'] {
-  --fk-app: #dbeafe;
-  --fk-frame: #f8fafc;
-  --fk-bar: #fef3c7;
-  --fk-nav: #f1f5f9;
-  --fk-surface: #ffffff;
-  --fk-surface-2: #f1f5f9;
-  --fk-surface-3: #e2e8f0;
-  --fk-well: #cbd5e1;
-  --fk-tint-red: #ffe4e6;
-  --fk-tint-amber: #fef3c7;
-  --fk-tint-purple: #f3e8ff;
-  --fk-tint-sky: #e0f2fe;
-  --fk-inset-bg: rgba(241, 245, 249, 0.94);
-  --fk-inset-shadow: inset 0 2px 3px rgba(15, 23, 42, 0.12);
+  --fk-app: #dbe5f0;
+  --fk-frame: #f4f7fb;
+  --fk-bar: #ffffff;
+  --fk-nav: #ffffff;
+  --fk-surface: #f4f7fb;
+  --fk-surface-2: #e9eff6;
+  --fk-surface-3: #ffffff;
+  --fk-well: #dde6f0;
+  --fk-tint-red: #fff1f2;
+  --fk-tint-amber: #fffbeb;
+  --fk-tint-purple: #f8f5ff;
+  --fk-tint-sky: #f0f9ff;
 
-  /* 反转 Tailwind v4 slate 色阶，使现有 text-slate-100 / bg-slate-800 自动适配浅底 */
+  --fk-border: rgba(15, 23, 42, 0.10);
+  --fk-border-strong: rgba(15, 23, 42, 0.18);
+  --fk-card-border: rgba(15, 23, 42, 0.14);
+  --fk-card-lip: rgba(15, 23, 42, 0.10);
+  --fk-card-glow: rgba(15, 23, 42, 0.06);
+  --fk-card-highlight: rgba(255, 255, 255, 0.9);
+
+  --fk-inset-bg: #eaf0f7;
+  --fk-inset-shadow: inset 0 1.5px 2.5px rgba(15, 23, 42, 0.08);
+
+  --fk-nav-active-bg: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  --fk-nav-active-border: rgba(217, 119, 6, 0.35);
+  --fk-nav-active-text: #b45309;
+  --fk-ghost-bg: rgba(15, 23, 42, 0.05);
+  --fk-ghost-hover: rgba(15, 23, 42, 0.10);
+
+  /* 反转 Tailwind v4 slate 色阶，使现有 text-slate-100 / bg-slate-800 自动适配浅霜底 */
   --color-slate-50: #020617;
   --color-slate-100: #0f172a;
   --color-slate-200: #1e293b;
@@ -345,7 +379,7 @@ body,
   --color-slate-900: #f1f5f9;
   --color-slate-950: #f8fafc;
 
-  /* 柔化面板内深色阵营/稀有度/词条胶囊底色 */
+  /* 柔化面板内阵营/稀有度/词条胶囊底色 */
   --color-rose-950: #ffe4e6;
   --color-red-950: #fee2e2;
   --color-red-900: #fecaca;
@@ -363,10 +397,12 @@ body,
   --color-cyan-900: #cffafe;
 }
 
-/* 战场区域还原深色 HUD Token，保证立绘血条与悬浮胶囊在手绘背景上清晰锐利 */
-[data-theme='day'] #fk-battle-arena {
-  --fk-inset-bg: rgba(11, 19, 36, 0.82);
-  --fk-inset-shadow: inset 0 2px 4px rgba(2, 6, 23, 0.72);
+/* 战场区域与暗色海报卡在白天模式下仍保持深色 HUD Token，确保场景对比度 */
+[data-theme='day'] #fk-battle-arena,
+[data-theme='day'] .fk-poster-card {
+  --fk-inset-bg: rgba(8, 13, 24, 0.68);
+  --fk-inset-shadow: inset 0 1.5px 3px rgba(2, 6, 23, 0.55);
+  --fk-border: rgba(148, 163, 184, 0.18);
   --color-slate-50: #f8fafc;
   --color-slate-100: #f1f5f9;
   --color-slate-200: #e2e8f0;
@@ -388,43 +424,45 @@ body,
   --color-cyan-900: #164e63;
 }
 
-/* 白天模式「冰箱开灯」战场暖白提亮效果（不替换原手绘背景图） */
+/* 白天模式「冰箱开灯」战场暖白提亮效果 */
 .fk-arena-day-light {
   opacity: 0;
   transition: opacity 260ms ease;
 }
 
 [data-theme='day'] #fk-battle-arena .fk-arena-bg-img {
-  filter: brightness(1.15) saturate(1.05);
+  filter: brightness(1.14) saturate(1.04);
 }
 
 [data-theme='day'] #fk-battle-arena .fk-arena-vignette {
-  opacity: 0.45;
+  opacity: 0.42;
 }
 
 [data-theme='day'] #fk-battle-arena .fk-arena-day-light {
   opacity: 1;
   background:
-    radial-gradient(ellipse 95% 58% at 50% 8%, rgba(254, 249, 195, 0.44) 0%, rgba(255, 255, 255, 0.16) 52%, rgba(255, 255, 255, 0) 85%),
-    linear-gradient(180deg, rgba(255, 251, 235, 0.22) 0%, rgba(224, 242, 254, 0.08) 100%);
+    radial-gradient(ellipse 95% 58% at 50% 8%, rgba(254, 249, 195, 0.36) 0%, rgba(255, 255, 255, 0.14) 52%, rgba(255, 255, 255, 0) 85%),
+    linear-gradient(180deg, rgba(255, 251, 235, 0.18) 0%, rgba(224, 242, 254, 0.08) 100%);
   mix-blend-mode: soft-light;
 }
 
-/* 白天模式面板标题描边与浅色强调字对比度增强（严格限定于顶栏/抽屉/弹窗，绝不侵入战场） */
-[data-theme='day'] header .comic-text-stroke,
-[data-theme='day'] aside .comic-text-stroke,
-[data-theme='day'] .comic-modal .comic-text-stroke {
-  text-shadow:
-    0 1.5px 0 rgba(255, 255, 255, 0.95),
-    -1px -1px 0 rgba(255, 255, 255, 0.9),
-    1px -1px 0 rgba(255, 255, 255, 0.9),
-    -1px 1px 0 rgba(255, 255, 255, 0.9),
-    1px 1px 0 rgba(255, 255, 255, 0.9);
+/* 白天模式下浅底 chrome 取消模糊白描边，保证清晰干爽的排版对比 */
+[data-theme='day'] :is(header, aside, nav, .comic-modal) .comic-text-stroke {
+  text-shadow: none;
+}
+
+[data-theme='day'] .fk-poster-card .comic-text-stroke {
+  text-shadow: 0 1px 2px rgba(4, 8, 18, 0.88), 0 0 1px rgba(4, 8, 18, 0.72);
 }
 
 [data-theme='day'] aside .text-white.comic-text-stroke,
 [data-theme='day'] .comic-modal .text-white.comic-text-stroke {
   color: #0f172a;
+}
+
+[data-theme='day'] .fk-poster-card .text-white,
+[data-theme='day'] .fk-poster-card .text-white.comic-text-stroke {
+  color: #f8fafc;
 }
 
 [data-theme='day'] :is(header, aside, .comic-modal) :is(.text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400, .text-yellow-200) {
@@ -449,50 +487,93 @@ body,
   color: #c2410c;
 }
 
-.comic-text-stroke {
-  text-shadow:
-    0 2px 0 rgba(8, 13, 24, 0.96),
-    -1px -1px 0 rgba(8, 13, 24, 0.85),
-    1px -1px 0 rgba(8, 13, 24, 0.85),
-    -1px 1px 0 rgba(8, 13, 24, 0.85),
-    1px 1px 0 rgba(8, 13, 24, 0.85);
+/* 暗色副本海报卡不受白天文字重映射影响 */
+[data-theme='day'] .fk-poster-card .text-amber-300 { color: #fcd34d; }
+[data-theme='day'] .fk-poster-card .text-amber-100 { color: #fef3c7; }
+[data-theme='day'] .fk-poster-card .text-sky-200 { color: #bae6fd; }
+[data-theme='day'] .fk-poster-card .text-sky-300 { color: #7dd3fc; }
+[data-theme='day'] .fk-poster-card .text-fuchsia-200 { color: #f5d0fe; }
+
+/* 白天模式下保护实心糖果 CTA 按钮文字前景色不被冲淡 */
+[data-theme='day'] :is(header, aside, nav, .comic-modal) :is(.comic-btn-sky, .comic-btn-crimson, .comic-btn-purple, .comic-btn-sky *, .comic-btn-crimson *, .comic-btn-purple *) {
+  color: #ffffff;
+}
+[data-theme='day'] :is(header, aside, nav, .comic-modal) :is(.comic-btn-gold, .comic-btn-gold *) {
+  color: #080d18;
+}
+[data-theme='day'] :is(header, aside, nav, .comic-modal) :is(.comic-btn-emerald, .comic-btn-emerald *) {
+  color: #052e16;
 }
 
-/* 漫画卡片 / 内嵌凹槽 / 弹窗容器 */
-.comic-card {
-  border: 2px solid #080d18;
+/* 一级质感：战场悬浮毛玻璃（轻、透、不挡手绘冰箱场景） */
+.fk-hud-glass {
+  background: rgba(8, 14, 26, 0.64);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 4px 0 #080d18,
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.14);
+    0 4px 14px rgba(2, 6, 23, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.fk-hud-pill {
+  background: rgba(8, 14, 26, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* 干净可读的轻投影（取代旧版四向黑坨描边） */
+.comic-text-stroke {
+  text-shadow:
+    0 1px 2px rgba(4, 8, 18, 0.88),
+    0 0 1px rgba(4, 8, 18, 0.72);
+}
+
+/* 剧场级大横幅专属粗描边 */
+.fk-title-stroke {
+  text-shadow:
+    0 2px 0 rgba(8, 13, 24, 0.92),
+    0 0 6px rgba(8, 13, 24, 0.45);
+}
+
+/* 二级质感：柔边霜瓷功能卡片 / 内嵌凹槽 / 弹窗容器 */
+.comic-card {
+  border: 1.5px solid var(--fk-card-border);
+  box-shadow:
+    0 3px 0 var(--fk-card-lip),
+    0 8px 20px var(--fk-card-glow),
+    inset 0 1px 0 var(--fk-card-highlight);
 }
 
 .comic-card-sm {
-  border: 2px solid #080d18;
+  border: 1.5px solid var(--fk-card-border);
   box-shadow:
-    0 3px 0 #080d18,
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    0 2px 0 var(--fk-card-lip),
+    0 3px 10px var(--fk-card-glow),
+    inset 0 1px 0 var(--fk-card-highlight);
 }
 
 .comic-inset {
-  background-color: var(--fk-inset-bg, rgba(11, 19, 36, 0.82));
-  border: 2px solid #080d18;
-  box-shadow: var(--fk-inset-shadow, inset 0 2px 4px rgba(2, 6, 23, 0.72));
+  background-color: var(--fk-inset-bg, rgba(8, 13, 24, 0.65));
+  border: 1px solid var(--fk-border);
+  box-shadow: var(--fk-inset-shadow, inset 0 1.5px 3px rgba(2, 6, 23, 0.55));
 }
 
 .comic-modal {
-  border: 3px solid #080d18;
+  border: 2px solid var(--fk-card-border);
   box-shadow:
-    0 8px 0 #080d18,
-    0 20px 44px rgba(2, 6, 23, 0.92),
-    inset 0 2px 0 rgba(255, 255, 255, 0.16);
+    0 6px 0 var(--fk-card-lip),
+    0 24px 48px rgba(2, 6, 23, 0.65),
+    inset 0 1px 0 var(--fk-card-highlight);
 }
 
-/* 3D 立体美漫按压按钮基类与主题变体 */
+/* 三级质感：潮玩软糖 3D 立体主按钮（单层干净底唇，收敛边框） */
 .comic-btn {
-  border: 2px solid #080d18;
+  border: 1.5px solid rgba(8, 13, 24, 0.85);
   box-shadow:
-    0 3.5px 0 #080d18,
-    inset 0 2px 0 rgba(255, 255, 255, 0.34);
+    0 3px 0 rgba(8, 13, 24, 0.85),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34);
   transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 90ms cubic-bezier(0.22, 1, 0.36, 1), filter 120ms ease;
   will-change: transform;
 }
@@ -502,15 +583,15 @@ body,
 }
 
 .comic-btn:active:not(:disabled) {
-  transform: translate3d(0, 3px, 0);
+  transform: translate3d(0, 2px, 0);
   box-shadow:
-    0 0.5px 0 #080d18,
+    0 1px 0 rgba(8, 13, 24, 0.85),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .comic-btn:disabled {
   box-shadow:
-    0 2px 0 #080d18,
+    0 1.5px 0 rgba(8, 13, 24, 0.65),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   opacity: 0.52;
   cursor: not-allowed;
@@ -519,107 +600,106 @@ body,
 .comic-btn-gold {
   background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
   color: #080d18;
+  border-color: rgba(120, 53, 15, 0.72);
   box-shadow:
-    0 3.5px 0 #78350f,
-    0 5px 0 #080d18,
-    inset 0 2px 0 rgba(255, 255, 255, 0.55);
+    0 3px 0 #92400e,
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55);
 }
 
 .comic-btn-gold:active:not(:disabled) {
-  transform: translate3d(0, 3px, 0);
+  transform: translate3d(0, 2px, 0);
   box-shadow:
-    0 1px 0 #78350f,
-    0 2px 0 #080d18,
+    0 1px 0 #92400e,
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .comic-btn-emerald {
   background: linear-gradient(180deg, #4ade80 0%, #10b981 100%);
   color: #052e16;
+  border-color: rgba(6, 95, 70, 0.72);
   box-shadow:
-    0 3.5px 0 #065f46,
-    0 5px 0 #080d18,
-    inset 0 2px 0 rgba(255, 255, 255, 0.45);
+    0 3px 0 #047857,
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.45);
 }
 
 .comic-btn-emerald:active:not(:disabled) {
-  transform: translate3d(0, 3px, 0);
+  transform: translate3d(0, 2px, 0);
   box-shadow:
-    0 1px 0 #065f46,
-    0 2px 0 #080d18;
+    0 1px 0 #047857,
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .comic-btn-crimson {
   background: linear-gradient(180deg, #fb7185 0%, #e11d48 100%);
   color: #ffffff;
+  border-color: rgba(136, 19, 55, 0.78);
   box-shadow:
-    0 3.5px 0 #881337,
-    0 5px 0 #080d18,
-    inset 0 2px 0 rgba(255, 255, 255, 0.38);
+    0 3px 0 #9f1239,
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.38);
 }
 
 .comic-btn-crimson:active:not(:disabled) {
-  transform: translate3d(0, 3px, 0);
+  transform: translate3d(0, 2px, 0);
   box-shadow:
-    0 1px 0 #881337,
-    0 2px 0 #080d18;
+    0 1px 0 #9f1239,
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .comic-btn-sky {
   background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
   color: #ffffff;
+  border-color: rgba(7, 89, 133, 0.78);
   box-shadow:
-    0 3.5px 0 #075985,
-    0 5px 0 #080d18,
-    inset 0 2px 0 rgba(255, 255, 255, 0.42);
+    0 3px 0 #0369a1,
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42);
 }
 
 .comic-btn-sky:active:not(:disabled) {
-  transform: translate3d(0, 3px, 0);
+  transform: translate3d(0, 2px, 0);
   box-shadow:
-    0 1px 0 #075985,
-    0 2px 0 #080d18;
+    0 1px 0 #0369a1,
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .comic-btn-purple {
   background: linear-gradient(180deg, #c084fc 0%, #9333ea 100%);
   color: #ffffff;
+  border-color: rgba(88, 28, 135, 0.78);
   box-shadow:
-    0 3.5px 0 #581c87,
-    0 5px 0 #080d18,
-    inset 0 2px 0 rgba(255, 255, 255, 0.36);
+    0 3px 0 #6b21a8,
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.36);
 }
 
 .comic-btn-purple:active:not(:disabled) {
-  transform: translate3d(0, 3px, 0);
+  transform: translate3d(0, 2px, 0);
   box-shadow:
-    0 1px 0 #581c87,
-    0 2px 0 #080d18;
+    0 1px 0 #6b21a8,
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .comic-btn-slate {
-  background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+  background: linear-gradient(180deg, #27344a 0%, #1b2538 100%);
   color: #e2e8f0;
+  border-color: rgba(15, 23, 42, 0.85);
   box-shadow:
-    0 3px 0 #0f172a,
-    0 4.5px 0 #080d18,
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.16);
+    0 2.5px 0 #0f172a,
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 [data-theme='day'] :is(header, aside, nav, .comic-modal) .comic-btn-slate {
-  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #eaf0f7 100%);
   color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.18);
   box-shadow:
-    0 3px 0 #94a3b8,
-    0 4.5px 0 #080d18,
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
+    0 2.5px 0 #cbd5e1,
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .comic-btn-slate:active:not(:disabled) {
-  transform: translate3d(0, 2.5px, 0);
+  transform: translate3d(0, 2px, 0);
   box-shadow:
     0 0.5px 0 #0f172a,
-    0 1.5px 0 #080d18;
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 /* 漫画开盒 & 图鉴高光动效（纯 GPU transform / opacity） */

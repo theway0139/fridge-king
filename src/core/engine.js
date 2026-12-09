@@ -2499,7 +2499,8 @@ export const getSmartNextGoal = (save, battleUI, nextStageMilestone) => {
   if (unlockedCount <= 1 && totalBoxes > 0) {
     return {
       id: 'open_starter_boxes',
-      label: `🎁 背包有 ${totalBoxes} 个保鲜盒，点此招募新食材`,
+      icon: 'box',
+      label: `背包有 ${totalBoxes} 个保鲜盒，点此开盒`,
       action: 'boxes',
       tone: 'gold',
     };
@@ -2507,7 +2508,8 @@ export const getSmartNextGoal = (save, battleUI, nextStageMilestone) => {
   if (deployedCount < Math.min(5, unlockedCount)) {
     return {
       id: 'deploy_new_hero',
-      label: `⚔️ 有新食材可上阵 (${deployedCount}/${Math.min(5, unlockedCount)})，点此一键最优布阵`,
+      icon: 'formation',
+      label: `有新食材可上阵 (${deployedCount}/${Math.min(5, unlockedCount)})，一键布阵`,
       action: 'autoFormation',
       tone: 'emerald',
     };
@@ -2515,7 +2517,8 @@ export const getSmartNextGoal = (save, battleUI, nextStageMilestone) => {
   if (nextStageMilestone?.claimable) {
     return {
       id: 'claim_stage_milestone',
-      label: `🏆 第 ${nextStageMilestone.milestone.stage} 关首通礼盒可领，点此领取`,
+      icon: 'gift',
+      label: `第 ${nextStageMilestone.milestone.stage} 关首通礼盒可领取`,
       action: 'claimStageMilestone',
       tone: 'emerald',
     };
@@ -2523,7 +2526,8 @@ export const getSmartNextGoal = (save, battleUI, nextStageMilestone) => {
   if ((save.maxStage || 1) <= 10 && maxHeroLv < 10 && (save.salt || 0) >= FORMULAS.getUpgradeCost(maxHeroLv)) {
     return {
       id: 'upgrade_hero',
-      label: '🧂 食盐充足！去升级主C食材战力翻倍',
+      icon: 'upgrade',
+      label: '食盐充足，前往升级主力食材',
       action: 'heroes',
       tone: 'sky',
     };
@@ -2531,7 +2535,8 @@ export const getSmartNextGoal = (save, battleUI, nextStageMilestone) => {
   if ((save.maxStage || 1) <= 10 && (battleUI?.microwaveEnergy || 0) >= 100 && (battleUI?.microwaveActive || 0) <= 0) {
     return {
       id: 'use_microwave',
-      label: '🔥 微波炉已充能 100%，点此暴走清屏！',
+      icon: 'flame',
+      label: '微波炉已充能完毕，点此暴走清屏',
       action: 'microwave',
       tone: 'crimson',
     };

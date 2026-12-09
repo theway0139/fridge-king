@@ -1,5 +1,8 @@
 import React, { useEffect, useImperativeHandle, useRef, useState, forwardRef } from 'react';
-import { ArrowLeft, Check, Clock, Crown, FastForward, Flame, Gift, LayoutGrid, Lock, PackageOpen, Sparkles, X, Zap } from 'lucide-react';
+import {
+  ArrowLeft, Check, ChevronRight, Clock, Crown, FastForward, Flame, Gift,
+  LayoutGrid, Lock, Package, PackageOpen, Sparkles, Swords, TrendingUp, Wrench, X, Zap,
+} from 'lucide-react';
 import { HEROES, RARITY_STYLES } from '../data/heroes';
 import { DUNGEON_BG_IMAGES } from '../data/stages';
 import { ALLY_SLOTS, ENEMY_SLOTS, SOLO_BOSS_SLOT, BATTLE_STAGE_LAYOUT } from '../data/formations';
@@ -24,10 +27,31 @@ const RARITY_AURA = {
 
 const QUICK_TONE_BTN = {
   gold: 'comic-btn-gold text-[#080d18]',
-  emerald: 'comic-btn-emerald text-[#080d18]',
+  emerald: 'comic-btn-emerald text-[#052e16]',
   sky: 'comic-btn-sky text-white',
   crimson: 'comic-btn-crimson text-white',
   slate: 'comic-btn-slate text-slate-200',
+};
+
+const QUICK_TONE_DOT = {
+  gold: 'bg-amber-400 text-amber-300',
+  emerald: 'bg-emerald-400 text-emerald-300',
+  sky: 'bg-sky-400 text-sky-300',
+  crimson: 'bg-rose-500 text-rose-300',
+  slate: 'bg-slate-400 text-slate-300',
+};
+
+const renderQuickIcon = (iconKey, cls = 'w-3 h-3 shrink-0') => {
+  switch (iconKey) {
+    case 'box': return <Package className={cls} />;
+    case 'idle': return <Zap className={cls} />;
+    case 'formation': return <Swords className={cls} />;
+    case 'gift': return <Gift className={cls} />;
+    case 'upgrade': return <TrendingUp className={cls} />;
+    case 'equip': return <Wrench className={cls} />;
+    case 'flame': return <Flame className={cls} />;
+    default: return <Sparkles className={cls} />;
+  }
 };
 
 const BattleArena = forwardRef(function BattleArena(
@@ -516,7 +540,7 @@ const BattleArena = forwardRef(function BattleArena(
           />
         )}
         {/* 对比度暗角遮罩：保障顶部 HUD、角色立绘、血条与伤害飘字清晰锐利 */}
-        <div className="fk-arena-vignette absolute inset-0 bg-gradient-to-b from-slate-950/50 via-slate-950/15 to-slate-950/55" />
+        <div className="fk-arena-vignette absolute inset-0 bg-gradient-to-b from-slate-950/42 via-transparent to-slate-950/48" />
         {/* 白天模式「冰箱开灯」暖白提亮滤镜层（黑夜模式默认透明） */}
         <div className="fk-arena-day-light absolute inset-0 pointer-events-none" />
 
@@ -560,169 +584,180 @@ const BattleArena = forwardRef(function BattleArena(
         <div className="absolute inset-0 bg-orange-600/12 border-2 border-orange-400/70 pointer-events-none animate-microwave-pulse z-10" />
       )}
 
-      {/* ================= 1. 顶部悬浮信息区（抽屉展开时自动紧凑收敛，为顶部 34% 全景舞台留出空间） ================= */}
-      <div className={`relative z-30 px-2.5 flex flex-col pointer-events-none ${drawerOpen ? 'pt-1 gap-0.5' : 'pt-1.5 gap-1'}`}>
-        {/* 第一行：左侧阵营光环 + 阵型信息｜右侧返回/挑战Boss/首通礼盒（抽屉打开时隐去次要行） */}
+      {/* ================= 1. 顶部悬浮毛玻璃 HUD（2 精简层，把主视窗还给冰箱战场） ================= */}
+      <div className={`relative z-30 px-2.5 flex flex-col pointer-events-none ${drawerOpen ? 'pt-1 gap-1' : 'pt-2 gap-1.5'}`}>
+        {/* Layer 1：关卡节点进度 + 波次 + 单个主上下文按钮（抽屉打开时隐去，腾出 34% 观战视窗） */}
         {!drawerOpen && (
-        <div className="flex items-center justify-between gap-1.5">
-          <div className="flex items-center gap-1 min-w-0">
-            <div className={`text-[0.625rem] px-2 py-0.5 rounded-lg border-2 border-[#080d18] shadow-[0_2px_0_#080d18] font-black truncate ${
-              platterBonus.active
-                ? 'bg-gradient-to-b from-amber-500/95 to-amber-600/95 text-[#080d18]'
-                : 'bg-[#0e192f]/90 text-slate-300'
-            }`}>
-              🍱 {platterBonus.label}
-            </div>
-            {battleMode !== 'dailyBoss' && (
-              <span className="shrink-0 text-[0.59375rem] font-black px-2 py-0.5 rounded-lg bg-[#0e192f]/90 border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-sky-300 tabular-nums">
-                {battleUI.formationName || stageInfo.formationName} ({battleUI.aliveEnemyCount ?? enemies.length}/{enemies.length})
-              </span>
+          <div className="flex items-center justify-between gap-1.5">
+            {battleMode === 'main' ? (() => {
+              const curStage = save.stage || 1;
+              const blockStart = Math.floor((curStage - 1) / 5) * 5 + 1;
+              const nodes = [0, 1, 2, 3, 4].map((offset) => blockStart + offset);
+              const waveIdx = battleUI.waveIndex || 0;
+              const totalWaves = battleUI.totalWaves || stageInfo.totalWaves || 1;
+              return (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onOpenStageMap?.('zones'); }}
+                  className="pointer-events-auto fk-hud-glass rounded-full px-2.5 py-1 flex items-center gap-1.5 hover:border-sky-400/50 active:scale-[0.98] transition fk-num min-w-0"
+                  title="查看 5 大温区与关卡进度"
+                >
+                  <div className="flex items-center gap-1">
+                    {nodes.map((n) => {
+                      const isCurrent = n === curStage;
+                      const isCleared = n < curStage;
+                      const isBossNode = n % 10 === 0;
+                      const isMiniNode = n % 5 === 0 && !isBossNode;
+                      return (
+                        <span
+                          key={n}
+                          className={`text-[0.625rem] leading-none inline-flex items-center gap-0.5 ${
+                            isCurrent
+                              ? `px-1.5 py-[2px] rounded-full font-black shadow-sm ${
+                                  isBossNode ? 'bg-rose-500 text-white' : 'bg-amber-400 text-[#080d18]'
+                                }`
+                              : isCleared
+                              ? 'font-bold text-emerald-400/75 px-0.5'
+                              : isBossNode
+                              ? 'font-black text-rose-300/90 px-0.5'
+                              : isMiniNode
+                              ? 'font-black text-amber-300/90 px-0.5'
+                              : 'font-bold text-slate-400 px-0.5'
+                          }`}
+                        >
+                          {isBossNode && <Crown className="w-2.5 h-2.5 shrink-0" />}
+                          {isMiniNode && !isCurrent && <Swords className="w-2.5 h-2.5 shrink-0" />}
+                          <span>{isCurrent ? `第${n}关` : n}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <span className="w-px h-3 bg-white/15 shrink-0" />
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="text-[0.59375rem] font-extrabold text-sky-200">
+                      {save.bossFailed ? '蓄力' : `${waveIdx + 1}/${totalWaves}`}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      {Array.from({ length: totalWaves }).map((_, idx) => {
+                        const isFinal = idx === totalWaves - 1;
+                        const done = idx < waveIdx;
+                        const active = idx === waveIdx;
+                        return (
+                          <span
+                            key={idx}
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              done
+                                ? 'bg-emerald-400'
+                                : active
+                                ? (isFinal && (stageInfo.isBoss || stageInfo.isMiniBoss) ? 'bg-rose-400 scale-125' : 'bg-amber-300 scale-125')
+                                : (isFinal && stageInfo.isBoss ? 'bg-rose-800' : 'bg-slate-600')
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                </button>
+              );
+            })() : (
+              <div className="fk-hud-glass rounded-full px-3 py-1 text-[0.65625rem] font-black text-sky-200 inline-flex items-center gap-1.5 fk-num">
+                <span className="w-1.5 h-1.5 rounded-full bg-fuchsia-400 animate-pulse" />
+                <span>{battleMode === 'dailyBoss' ? '深夜饿死鬼 · 30s 竞速' : `无尽大扫除 · 第${save.towerFloor}层`}</span>
+              </div>
             )}
-          </div>
 
-          <div className="flex items-center gap-1 shrink-0 pointer-events-auto">
-            {battleMode !== 'main' ? (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onReturnMain(); }}
-                className="px-2.5 py-1 rounded-lg comic-btn comic-btn-sky text-[0.625rem] font-black flex items-center gap-1 whitespace-nowrap"
-              >
-                <ArrowLeft className="w-3 h-3" /> 返回主线
-              </button>
-            ) : save.bossFailed ? (
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onRetryBoss(); }}
-                className="px-2.5 py-1 rounded-lg comic-btn comic-btn-crimson text-[0.625rem] font-black flex items-center gap-1 animate-bounce whitespace-nowrap"
-              >
-                <Crown className="w-3 h-3" /> 挑战第{Math.ceil(save.stage / 10) * 10}关Boss
-              </button>
-            ) : nextStageMilestone?.milestone && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (nextStageMilestone.claimable) {
-                    onClaimStageMilestone?.(nextStageMilestone.milestone.stage);
-                  } else {
-                    onOpenStageMap?.('milestones');
-                  }
-                }}
-                className={`px-2.5 py-1 rounded-lg text-[0.625rem] font-black flex items-center gap-1 whitespace-nowrap ${
-                  nextStageMilestone.claimable
-                    ? 'comic-btn comic-btn-emerald'
-                    : 'comic-btn comic-btn-slate text-amber-200'
-                }`}
-              >
-                <Gift className="w-3 h-3 shrink-0" />
-                <span>
-                  {nextStageMilestone.claimable
-                    ? `领第${nextStageMilestone.milestone.stage}关礼盒${nextStageMilestone.claimableCount > 1 ? `(${nextStageMilestone.claimableCount})` : ''}`
-                    : `${nextStageMilestone.milestone.stage}关礼盒`}
-                </span>
-              </button>
-            )}
+            <div className="flex items-center gap-1 shrink-0 pointer-events-auto">
+              {battleMode !== 'main' ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onReturnMain(); }}
+                  className="fk-hud-glass px-2.5 py-1 rounded-full text-[0.65625rem] font-bold text-slate-100 inline-flex items-center gap-1 hover:border-sky-400/50 active:scale-95 transition whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-3 h-3" /> 返回主线
+                </button>
+              ) : save.bossFailed ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onRetryBoss(); }}
+                  className="px-2.5 py-1 rounded-full comic-btn comic-btn-crimson text-[0.65625rem] font-black inline-flex items-center gap-1 animate-bounce whitespace-nowrap"
+                >
+                  <Crown className="w-3 h-3" /> 挑战第{Math.ceil(save.stage / 10) * 10}关Boss
+                </button>
+              ) : nextStageMilestone?.milestone && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (nextStageMilestone.claimable) {
+                      onClaimStageMilestone?.(nextStageMilestone.milestone.stage);
+                    } else {
+                      onOpenStageMap?.('milestones');
+                    }
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[0.625rem] font-black inline-flex items-center gap-1 whitespace-nowrap active:scale-95 transition ${
+                    nextStageMilestone.claimable
+                      ? 'comic-btn comic-btn-emerald'
+                      : 'fk-hud-glass text-amber-200 hover:border-amber-400/45'
+                  }`}
+                >
+                  <Gift className="w-3 h-3 shrink-0" />
+                  <span>
+                    {nextStageMilestone.claimable
+                      ? `领礼盒${nextStageMilestone.claimableCount > 1 ? `(${nextStageMilestone.claimableCount})` : ''}`
+                      : `${nextStageMilestone.milestone.stage}关礼盒`}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
-        </div>
         )}
 
-        {/* 主线专属：5 关节点预览条 + 波次进度胶囊（抽屉展开时隐去，腾出顶部 34% 观战视窗） */}
-        {battleMode === 'main' && !drawerOpen && (() => {
-          const curStage = save.stage || 1;
-          const blockStart = Math.floor((curStage - 1) / 5) * 5 + 1;
-          const nodes = [0, 1, 2, 3, 4].map((offset) => blockStart + offset);
-          const waveIdx = battleUI.waveIndex || 0;
-          const totalWaves = battleUI.totalWaves || stageInfo.totalWaves || 1;
-          return (
-            <div className="flex items-center justify-between gap-1.5">
-              {/* 5 关节点条（点击打开温区地图） */}
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onOpenStageMap?.('zones'); }}
-                className="pointer-events-auto flex items-center gap-1 px-2 py-0.5 rounded-xl comic-inset hover:border-sky-400 active:translate-y-[1px] transition tabular-nums"
-              >
-                {nodes.map((n) => {
-                  const isCurrent = n === curStage;
-                  const isCleared = n < curStage;
-                  const isBossNode = n % 10 === 0;
-                  const isMiniNode = n % 5 === 0 && !isBossNode;
-                  return (
-                    <span
-                      key={n}
-                      className={`text-[0.59375rem] font-black px-1.5 py-[2px] rounded-md leading-none ${
-                        isCurrent
-                          ? (isBossNode
-                              ? 'bg-rose-500 text-white border border-[#080d18] shadow-[0_1.5px_0_#080d18]'
-                              : 'bg-amber-400 text-[#080d18] border border-[#080d18] shadow-[0_1.5px_0_#080d18]')
-                          : isCleared
-                          ? 'text-emerald-400'
-                          : isBossNode
-                          ? 'text-rose-300'
-                          : isMiniNode
-                          ? 'text-amber-300'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      {isBossNode ? `👑${n}` : isMiniNode ? `⚔️${n}` : n}
-                    </span>
-                  );
-                })}
-              </button>
-
-              {/* 当前关波次进度指示（第 X/Y 波） */}
-              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-xl comic-inset shrink-0 tabular-nums">
-                <span className="text-[0.59375rem] font-black text-sky-200">
-                  {save.bossFailed ? '🔁蓄力' : `第${waveIdx + 1}/${totalWaves}波`}
-                </span>
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: totalWaves }).map((_, idx) => {
-                    const isFinal = idx === totalWaves - 1;
-                    const done = idx < waveIdx;
-                    const active = idx === waveIdx;
-                    return (
-                      <span
-                        key={idx}
-                        className={`w-2 h-2 rounded-full border border-[#080d18] ${
-                          done
-                            ? 'bg-emerald-400'
-                            : active
-                            ? (isFinal && (stageInfo.isBoss || stageInfo.isMiniBoss) ? 'bg-rose-400 scale-110' : 'bg-amber-300 scale-110')
-                            : (isFinal && stageInfo.isBoss ? 'bg-rose-900' : 'bg-slate-700')
-                        }`}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* 第二行：名称 + 特性胶囊 + 粗描边漫画总血条/倒计时 */}
+        {/* Layer 2：聚焦敌方名称 + 特性/激活拼盘 + 高亮血条/倒计时 */}
         <div className="flex flex-col items-center gap-1">
           <div className="flex items-center justify-center flex-wrap gap-1.5">
-            <span className="text-[0.71875rem] font-black text-white comic-text-stroke tracking-tight">
-              {battleMode === 'dailyBoss'
-                ? '👻 深夜饿死鬼 (累计伤害模式)'
-                : battleMode === 'tower'
-                ? `${towerInfo?.isBoss ? '👑 ' : '🧹 '}${towerInfo?.name || '大扫除'} · 第${save.towerFloor}层`
-                : `${stageInfo.isZoneFinalBoss ? '🏆 ' : stageInfo.isBoss ? '👑 ' : stageInfo.isMiniBoss ? '⚔️ ' : ''}第${save.stage}关 · ${primaryBoss?.monster?.displayName || stageInfo.name}`}
+            <span className="text-[0.75rem] font-black text-white comic-text-stroke tracking-tight inline-flex items-center gap-1">
+              {battleMode === 'dailyBoss' ? (
+                '深夜饿死鬼 · 伤害竞速'
+              ) : battleMode === 'tower' ? (
+                <>
+                  {towerInfo?.isBoss && <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />}
+                  <span>{towerInfo?.name || '大扫除'} · 第{save.towerFloor}层</span>
+                </>
+              ) : (
+                <>
+                  {(stageInfo.isZoneFinalBoss || stageInfo.isBoss) && (
+                    <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  )}
+                  {stageInfo.isMiniBoss && !stageInfo.isBoss && (
+                    <Swords className="w-3 h-3 text-sky-300 shrink-0" />
+                  )}
+                  <span>{primaryBoss?.monster?.displayName || stageInfo.name}</span>
+                </>
+              )}
             </span>
+
             {activeTrait && (
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setShowTraitTip((v) => !v); }}
-                className={`pointer-events-auto text-[0.5625rem] font-black px-2 py-0.5 rounded-lg border-2 border-[#080d18] shadow-[0_2px_0_#080d18] ${activeTrait.badgeClass} active:translate-y-[1px]`}
+                className={`pointer-events-auto text-[0.59375rem] font-black px-2 py-0.5 rounded-full border border-white/15 shadow-sm ${activeTrait.badgeClass} active:scale-95 transition`}
               >
                 {activeTrait.icon} {activeTrait.name}
               </button>
+            )}
+
+            {platterBonus.active && !drawerOpen && (
+              <span className="fk-hud-pill px-2 py-0.5 rounded-full text-[0.59375rem] font-bold text-amber-300 border border-amber-400/35 inline-flex items-center gap-1">
+                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                <span>{platterBonus.label}</span>
+              </span>
             )}
           </div>
 
           {showTraitTip && activeTrait && (
             <div
               onClick={(e) => { e.stopPropagation(); setShowTraitTip(false); }}
-              className="pointer-events-auto px-3 py-1 rounded-xl comic-card-sm bg-[#0c1629] text-[0.625rem] text-sky-200 font-bold max-w-[92%] text-center"
+              className="pointer-events-auto fk-hud-glass px-3 py-1 rounded-full text-[0.625rem] text-sky-200 font-bold max-w-[92%] text-center"
             >
               {activeTrait.desc} · {activeTrait.counterTip}
             </div>
@@ -730,25 +765,25 @@ const BattleArena = forwardRef(function BattleArena(
 
           <div className="flex items-center justify-center gap-1.5">
             {showBossBanner && (
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-700 border-2 border-[#080d18] shadow-[0_2px_0_#080d18] text-white text-[0.625rem] font-black tabular-nums shrink-0">
+              <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600/90 border border-rose-300/35 text-white text-[0.625rem] font-black fk-num shrink-0 shadow-sm">
                 <Clock className="w-3 h-3" />
                 <span>{battleUI.timer.toFixed(1)}s</span>
               </div>
             )}
 
             {battleMode === 'dailyBoss' ? (
-              <div className="px-3.5 py-0.5 rounded-xl bg-purple-900 border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] text-amber-300 text-xs font-black tabular-nums comic-text-stroke">
-                累计伤害: {formatNum(battleUI.dailyDamage)}
+              <div className="fk-hud-glass px-3.5 py-0.5 rounded-full text-amber-300 text-xs font-black fk-num">
+                累计伤害 {formatNum(battleUI.dailyDamage)}
               </div>
             ) : (
-              <div className={`${drawerOpen ? 'w-48 h-4' : 'w-56 h-[1.125rem]'} bg-[#0b1324] rounded-full border-2 border-[#080d18] shadow-[0_2.5px_0_#080d18] overflow-hidden relative`}>
+              <div className={`${drawerOpen ? 'w-48 h-[0.9375rem]' : 'w-56 h-[1.0625rem]'} fk-hud-glass rounded-full p-[2px] overflow-hidden relative`}>
                 <div
-                  className="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-100 relative"
+                  className="h-full rounded-full bg-gradient-to-r from-rose-500 via-orange-500 to-amber-400 transition-all duration-100 relative"
                   style={{ width: `${hpPct}%` }}
                 >
-                  <div className="absolute inset-x-0 top-0 h-[40%] bg-white/30" />
+                  <div className="absolute inset-x-0 top-0 h-[38%] bg-white/30 rounded-full" />
                 </div>
-                <span className="absolute inset-0 flex items-center justify-center text-[0.59375rem] font-black text-white tabular-nums comic-text-stroke">
+                <span className="absolute inset-0 flex items-center justify-center text-[0.625rem] font-black text-white fk-num comic-text-stroke">
                   {battleUI.waveCooldownTicks > 0 ? '下一波怪进场中...' : `${formatNum(totalEnemyHp)} / ${formatNum(totalEnemyMaxHp)}`}
                 </span>
               </div>
@@ -756,11 +791,11 @@ const BattleArena = forwardRef(function BattleArena(
           </div>
         </div>
 
-        {/* 非阻塞式过关 / BOSS来袭 / 征服温区漫画横幅 */}
+        {/* 单个动态悬浮提示槽（横幅 / 战败调优 / 下一步目标 三者互斥，无叠加） */}
         {stageBanner && !drawerOpen && (
           <div
             key={stageBanner.id}
-            className="mx-auto mt-1 pointer-events-none w-[90%] max-w-[20.625rem] animate-comic-pop"
+            className="mx-auto mt-0.5 pointer-events-none w-[90%] max-w-[20.625rem] animate-comic-pop"
           >
             <div className={`px-3.5 py-2 rounded-2xl comic-card text-center ${
               stageBanner.kind === 'zoneClear'
@@ -771,7 +806,7 @@ const BattleArena = forwardRef(function BattleArena(
                 ? 'bg-gradient-to-b from-fuchsia-500 via-purple-600 to-indigo-800 text-amber-200'
                 : 'bg-gradient-to-b from-emerald-500 to-teal-700 text-white'
             }`}>
-              <div className={`text-xs font-black tracking-wide ${stageBanner.kind === 'zoneClear' ? '' : 'comic-text-stroke'}`}>
+              <div className={`text-xs font-black tracking-wide ${stageBanner.kind === 'zoneClear' ? '' : 'fk-title-stroke'}`}>
                 {stageBanner.title}
               </div>
               {stageBanner.subtitle && (
@@ -781,20 +816,20 @@ const BattleArena = forwardRef(function BattleArena(
           </div>
         )}
 
-        {/* 战败智能引导条（附一键直达变强按钮） */}
-        {battleMode === 'main' && bossFailTip && !formationEditMode && !drawerOpen && (
+        {battleMode === 'main' && bossFailTip && !stageBanner && !formationEditMode && !drawerOpen && (
           <div
             onClick={(e) => e.stopPropagation()}
-            className="pointer-events-auto px-3 py-2 rounded-xl comic-card-sm bg-amber-950/95 text-amber-100 text-[0.625rem] font-bold space-y-1.5"
+            className="pointer-events-auto mx-auto w-full max-w-[21.5rem] px-3 py-2 rounded-2xl fk-hud-glass text-amber-100 text-[0.65625rem] font-bold space-y-1.5 animate-comic-pop"
           >
             <div className="flex items-start justify-between gap-2">
               <span className="leading-snug">{bossFailTip}</span>
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onDismissFailTip?.(); }}
-                className="shrink-0 w-5 h-5 rounded-md bg-amber-900 border border-[#080d18] text-amber-200 hover:text-white flex items-center justify-center font-black"
+                className="shrink-0 w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 flex items-center justify-center transition"
+                aria-label="关闭战败提示"
               >
-                ✕
+                <X className="w-3 h-3" />
               </button>
             </div>
             {bossFailActions.length > 0 && (
@@ -804,11 +839,12 @@ const BattleArena = forwardRef(function BattleArena(
                     key={act.action + act.label}
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onQuickJump?.(act.action); }}
-                    className={`px-2 py-1 rounded-lg comic-btn text-[0.59375rem] font-black whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-full comic-btn text-[0.625rem] font-black inline-flex items-center gap-1 whitespace-nowrap ${
                       QUICK_TONE_BTN[act.tone] || QUICK_TONE_BTN.gold
                     }`}
                   >
-                    {act.label}
+                    {renderQuickIcon(act.icon, 'w-3 h-3 shrink-0')}
+                    <span>{act.label}</span>
                   </button>
                 ))}
               </div>
@@ -816,17 +852,20 @@ const BattleArena = forwardRef(function BattleArena(
           </div>
         )}
 
-        {/* 非阻塞单行「下一步推荐目标」新手/卡点动态引导条 */}
         {battleMode === 'main' && smartGoal && !bossFailTip && !stageBanner && !formationEditMode && !drawerOpen && (
-          <div className="flex justify-center mt-0.5">
+          <div className="flex justify-center">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onTriggerSmartGoal?.(smartGoal); }}
-              className={`pointer-events-auto px-3 py-1 rounded-xl comic-btn text-[0.625rem] font-black flex items-center gap-1 whitespace-nowrap animate-comic-pop ${
-                QUICK_TONE_BTN[smartGoal.tone] || QUICK_TONE_BTN.gold
-              }`}
+              className="pointer-events-auto fk-hud-glass px-3 py-1 rounded-full text-[0.65625rem] font-bold text-slate-100 inline-flex items-center gap-1.5 hover:border-white/30 active:scale-95 transition whitespace-nowrap animate-comic-pop"
             >
+              <span className={`w-4 h-4 rounded-full bg-white/10 inline-flex items-center justify-center ${
+                (QUICK_TONE_DOT[smartGoal.tone] || QUICK_TONE_DOT.gold).split(' ')[1]
+              }`}>
+                {renderQuickIcon(smartGoal.icon, 'w-2.5 h-2.5')}
+              </span>
               <span>{smartGoal.label}</span>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </button>
           </div>
         )}
@@ -961,10 +1000,10 @@ const BattleArena = forwardRef(function BattleArena(
                   {/* 角色出手顺序角标（① 高亮脉冲提示下一位出手，②③ 半透明预告） */}
                   {!callout && !formationEditMode && actorOrderIdx >= 0 && actorOrderIdx < 3 && (
                     <span
-                      className={`pointer-events-none mb-0.5 px-1.5 py-[0.5px] rounded-full text-[0.53125rem] font-black leading-none border border-[#080d18] tabular-nums ${
+                      className={`pointer-events-none mb-0.5 w-4 h-4 rounded-full flex items-center justify-center text-[0.5625rem] font-black leading-none fk-num ${
                         actorOrderIdx === 0
-                          ? 'bg-sky-300 text-[#080d18] ring-2 ring-sky-200/80 shadow-[0_1.5px_0_#080d18] animate-pulse'
-                          : 'bg-[#0b1324]/85 text-sky-200 opacity-80'
+                          ? 'bg-sky-300 text-[#080d18] ring-2 ring-sky-200/80 shadow-sm animate-pulse'
+                          : 'bg-[#080e1a]/78 border border-white/15 text-sky-200/90'
                       }`}
                     >
                       {ORDER_LABELS[actorOrderIdx]}
@@ -1047,32 +1086,33 @@ const BattleArena = forwardRef(function BattleArena(
                     </button>
                   )}
 
-                  {/* 独立加宽血条（支持青白护盾叠加层）+ 怒气条 */}
-                  <div className="relative w-14 h-1.5 bg-slate-950/90 rounded-full -mt-1 overflow-hidden border border-slate-800 shadow">
-                    <div className="h-full bg-gradient-to-r from-emerald-500 to-lime-300 transition-all duration-100" style={{ width: `${Math.max(0, (st.hp / st.maxHp) * 100)}%` }} />
-                    {(st.shield || 0) > 0 && (
+                  {/* 紧凑统一微胶囊（HP + 护盾 / 怒气 / 行动条） */}
+                  <div className="w-14 p-[1.5px] rounded-md bg-slate-950/75 border border-white/10 space-y-[1.5px] -mt-1 shadow">
+                    <div className="relative w-full h-1.5 bg-slate-900/90 rounded-full overflow-hidden">
+                      <div className="h-full bg-gradient-to-r from-emerald-500 to-lime-300 transition-all duration-100" style={{ width: `${Math.max(0, (st.hp / st.maxHp) * 100)}%` }} />
+                      {(st.shield || 0) > 0 && (
+                        <div
+                          className="absolute inset-y-0 left-0 bg-gradient-to-r from-cyan-200/90 to-white/95 transition-all duration-100"
+                          style={{ width: `${Math.min(100, (st.shield / Math.max(1, st.maxHp)) * 100)}%` }}
+                        />
+                      )}
+                    </div>
+                    <div className="w-full h-[0.1875rem] bg-slate-900/90 rounded-full overflow-hidden">
                       <div
-                        className="absolute inset-y-0 left-0 bg-gradient-to-r from-cyan-200/90 to-white/95 transition-all duration-100"
-                        style={{ width: `${Math.min(100, (st.shield / Math.max(1, st.maxHp)) * 100)}%` }}
+                        className={`h-full transition-all duration-100 ${st.energy >= 95 ? 'bg-yellow-300' : 'bg-amber-400'}`}
+                        style={{ width: `${Math.min(100, st.energy)}%` }}
                       />
-                    )}
-                  </div>
-                  <div className="w-14 h-1 bg-slate-950/90 rounded-full mt-0.5 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-100 ${st.energy >= 95 ? 'bg-yellow-300' : 'bg-amber-400'}`}
-                      style={{ width: `${Math.min(100, st.energy)}%` }}
-                    />
-                  </div>
-                  {/* 行动条（ATB 出手进度） */}
-                  <div className="w-14 h-[0.1875rem] bg-slate-950/90 rounded-full mt-[1.5px] overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-100 ${(st.atb || 0) >= 90 ? 'bg-cyan-200' : 'bg-sky-400'}`}
-                      style={{ width: `${Math.min(100, Math.max(0, st.atb || 0))}%` }}
-                    />
+                    </div>
+                    <div className="w-full h-[0.1875rem] bg-slate-900/90 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-100 ${(st.atb || 0) >= 90 ? 'bg-cyan-200' : 'bg-sky-400'}`}
+                        style={{ width: `${Math.min(100, Math.max(0, st.atb || 0))}%` }}
+                      />
+                    </div>
                   </div>
                   {/* 角色简称 + 等级 + 彩色星阶微标 */}
                   <div className="flex items-center justify-center gap-0.5 mt-0.5 whitespace-nowrap">
-                    <span className="text-[0.5rem] font-black text-slate-100/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+                    <span className="text-[0.5625rem] font-extrabold text-slate-100 comic-text-stroke fk-num">
                       {cfg.shortName || cfg.name} <span className="text-amber-300">Lv.{hSave?.level || 1}</span>
                     </span>
                     {(hSave?.stars || 1) >= 6 && (() => {
@@ -1208,16 +1248,17 @@ const BattleArena = forwardRef(function BattleArena(
                   />
                 </div>
 
-                {/* 单体加宽血条 */}
+                {/* 单体血条 */}
                 {battleMode !== 'dailyBoss' && (
-                  <div className={`${enemy.isBoss ? 'w-18 h-2' : 'w-14 h-1.5'} bg-slate-950/90 rounded-full -mt-0.5 overflow-hidden border border-slate-800 shadow`}>
+                  <div className={`${enemy.isBoss ? 'w-18 h-2' : 'w-14 h-1.5'} bg-slate-950/85 rounded-full -mt-0.5 overflow-hidden border border-white/15 shadow`}>
                     <div className="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-100" style={{ width: `${eHpPct}%` }} />
                   </div>
                 )}
 
                 {/* 怪物简称 */}
-                <span className="text-[0.53125rem] font-black text-slate-100/95 max-w-[4.875rem] truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] mt-0.5">
-                  {enemy.isBoss ? `👑${enemy.monster?.name || ''}` : (enemy.monster?.name || '')}
+                <span className="text-[0.5625rem] font-extrabold text-slate-100 max-w-[5rem] truncate comic-text-stroke mt-0.5 inline-flex items-center gap-0.5">
+                  {enemy.isBoss && <Crown className="w-2.5 h-2.5 text-amber-400 shrink-0" />}
+                  <span className="truncate">{enemy.monster?.name || ''}</span>
                 </span>
               </div>
             </div>
@@ -1282,12 +1323,12 @@ const BattleArena = forwardRef(function BattleArena(
             </div>
           </div>
         ) : (
-          <div className="absolute bottom-2.5 inset-x-2.5 z-30 flex items-end justify-between pointer-events-none">
-            {/* 左下角：独立督战位「临期鸡蛋」+ 随时可领的「挂机箱」 */}
-            <div className="flex items-end gap-2">
+          <div className="absolute bottom-2.5 inset-x-3 z-30 flex items-end justify-between pointer-events-none">
+            {/* 左下角：主角「临期鸡蛋」+ 轻量毛玻璃「挂机箱」胶囊 */}
+            <div className="flex items-end gap-1.5">
               <div className="relative flex flex-col items-center pointer-events-none">
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-3.5 w-14 h-3 rounded-full bg-slate-950/80 blur-[2px]" />
-                <div className="absolute left-1/2 -translate-x-1/2 bottom-3 w-15 h-3.5 rounded-full bg-amber-400/28 border border-amber-300/50 shadow-[0_0_12px_rgba(251,191,36,0.42)]" />
+                <div className="absolute left-1/2 -translate-x-1/2 bottom-3.5 w-14 h-3 rounded-full bg-slate-950/75 blur-[2px]" />
+                <div className="absolute left-1/2 -translate-x-1/2 bottom-3 w-15 h-3.5 rounded-full bg-amber-400/24 border border-amber-300/45 shadow-[0_0_12px_rgba(251,191,36,0.35)]" />
                 <div
                   ref={eggRef}
                   onAnimationEnd={() => eggRef.current?.classList.remove('animate-egg-bounce')}
@@ -1296,12 +1337,12 @@ const BattleArena = forwardRef(function BattleArena(
                   <div className="animate-egg-idle">
                     <HeroAvatar id="egg" size={BATTLE_STAGE_LAYOUT.eggSpriteSize} />
                   </div>
-                  <span className="absolute -top-0.5 -right-1 text-[0.53125rem] font-black tabular-nums px-1.5 py-[1px] rounded-full bg-amber-400 border-2 border-[#080d18] text-[#080d18] shadow-[0_1.5px_0_#080d18]">
+                  <span className="absolute -top-0.5 -right-1 text-[0.5625rem] font-black fk-num px-1.5 py-[1px] rounded-full bg-amber-400 border border-[#080d18] text-[#080d18] shadow-sm">
                     Lv.{save.eggLevel}
                   </span>
                 </div>
-                <span className="text-[0.5625rem] font-black text-amber-100 tracking-tight comic-text-stroke -mt-0.5 whitespace-nowrap">
-                  点屏 / 点怪砸蛋
+                <span className="text-[0.5625rem] font-extrabold text-amber-100 tracking-tight comic-text-stroke -mt-0.5 whitespace-nowrap">
+                  点屏砸蛋
                 </span>
               </div>
 
@@ -1309,7 +1350,7 @@ const BattleArena = forwardRef(function BattleArena(
                 const isFull = idleElapsedSec >= 8 * 3600;
                 const isReady = idleElapsedSec >= 60;
                 const label = isFull
-                  ? '已满!'
+                  ? '已满'
                   : idleElapsedSec >= 3600
                   ? `${(idleElapsedSec / 3600).toFixed(1)}h`
                   : isReady
@@ -1317,92 +1358,122 @@ const BattleArena = forwardRef(function BattleArena(
                   : quickIdleLeft > 0
                   ? `快挂×${quickIdleLeft}`
                   : '挂机';
-                const btnCls = isFull
-                  ? 'comic-btn-gold text-[#080d18] animate-bounce'
+                const ringCls = isFull
+                  ? 'ring-1 ring-amber-400/80 text-amber-300 animate-bounce'
                   : isReady
-                  ? 'comic-btn-emerald text-[#080d18]'
-                  : 'comic-btn-slate text-sky-200';
+                  ? 'ring-1 ring-emerald-400/65 text-emerald-300'
+                  : 'text-sky-200 hover:border-white/25';
 
                 return (
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onOpenIdleChest?.(); }}
                     title="打开冰箱挂机收菜箱（随时领食盐与保鲜盒 / 每日快速挂机）"
-                    className={`pointer-events-auto relative w-12 h-12 rounded-2xl comic-btn flex flex-col items-center justify-center whitespace-nowrap ${btnCls}`}
+                    className={`pointer-events-auto relative h-8 px-2.5 mb-0.5 rounded-full fk-hud-glass inline-flex items-center gap-1 text-[0.625rem] font-black fk-num whitespace-nowrap active:scale-95 transition ${ringCls}`}
                   >
                     {(!isReady && quickIdleLeft > 0) ? (
-                      <Zap className="w-4 h-4" strokeWidth={2.5} />
+                      <Zap className="w-3 h-3 shrink-0" strokeWidth={2.4} />
                     ) : (
-                      <PackageOpen className="w-4 h-4" strokeWidth={2.5} />
+                      <PackageOpen className="w-3 h-3 shrink-0" strokeWidth={2.4} />
                     )}
-                    <span className="text-[0.5625rem] font-black mt-0.5 leading-none tabular-nums">
-                      {label}
-                    </span>
+                    <span>{label}</span>
                     {(isReady || quickIdleLeft > 0) && (
-                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border-[1.5px] border-[#080d18] shadow-[0_1px_0_#080d18]" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)] shrink-0" />
                     )}
                   </button>
                 );
               })()}
             </div>
 
-            {/* 右下角：二倍速 + 3D 立体快捷布阵按钮 + 微波炉加热爆发按钮 */}
-            <div className="flex items-end gap-1.5 pointer-events-auto">
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onToggleBattleSpeed?.(); }}
-                title={speedUnlocked ? '切换战斗倍速 (×1 / ×2)' : '通关第 30 关解锁二倍速'}
-                className={`w-11 h-12 rounded-2xl comic-btn flex flex-col items-center justify-center whitespace-nowrap ${
-                  speedUnlocked && battleSpeed === 2
-                    ? 'comic-btn-gold text-[#080d18]'
-                    : speedUnlocked
-                    ? 'comic-btn-slate text-slate-200'
-                    : 'comic-btn-slate text-slate-400 opacity-85'
-                }`}
-              >
-                {speedUnlocked ? (
-                  <FastForward className="w-4 h-4" strokeWidth={2.5} />
-                ) : (
-                  <Lock className="w-3.5 h-3.5" strokeWidth={2.5} />
-                )}
-                <span className="text-[0.59375rem] font-black mt-0.5 leading-none tabular-nums">
-                  {speedUnlocked ? `×${battleSpeed === 2 ? 2 : 1}` : '×2锁'}
-                </span>
-              </button>
+            {/* 右下角：纵向双层战术胶囊（倍速 + 布阵）+ 圆形立体「微波炉」能量核心 */}
+            <div className="flex items-center gap-2 pointer-events-auto">
+              <div className="flex flex-col items-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onToggleBattleSpeed?.(); }}
+                  title={speedUnlocked ? '切换战斗倍速 (×1 / ×2)' : '通关第 30 关解锁二倍速'}
+                  className={`h-[1.6875rem] px-2.5 rounded-full fk-hud-glass inline-flex items-center gap-1 text-[0.625rem] font-black fk-num whitespace-nowrap active:scale-95 transition ${
+                    speedUnlocked && battleSpeed === 2
+                      ? 'border-amber-400/60 text-amber-300'
+                      : speedUnlocked
+                      ? 'text-slate-100 hover:border-white/25'
+                      : 'text-slate-400 opacity-80'
+                  }`}
+                >
+                  {speedUnlocked ? (
+                    <FastForward className="w-3 h-3 shrink-0" strokeWidth={2.4} />
+                  ) : (
+                    <Lock className="w-3 h-3 shrink-0" strokeWidth={2.4} />
+                  )}
+                  <span>{speedUnlocked ? `×${battleSpeed === 2 ? 2 : 1}` : '×2'}</span>
+                </button>
 
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onToggleFormationMode(true); }}
-                className="relative w-12 h-12 rounded-2xl comic-btn comic-btn-sky flex flex-col items-center justify-center whitespace-nowrap"
-              >
-                <LayoutGrid className="w-4 h-4" strokeWidth={2.5} />
-                <span className="text-[0.59375rem] font-black mt-0.5 leading-none">布阵</span>
-                {hasEmptyFormationSlot && (
-                  <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#080d18] animate-pulse" />
-                )}
-              </button>
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onToggleFormationMode(true); }}
+                  className="relative h-[1.6875rem] px-2.5 rounded-full fk-hud-glass text-sky-200 hover:border-sky-400/50 inline-flex items-center gap-1 text-[0.625rem] font-black whitespace-nowrap active:scale-95 transition"
+                >
+                  <LayoutGrid className="w-3 h-3 shrink-0" strokeWidth={2.4} />
+                  <span>布阵</span>
+                  {hasEmptyFormationSlot && (
+                    <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 border border-[#080e1a] animate-pulse shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
+                  )}
+                </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); onActivateMicrowave(); }}
-                disabled={battleUI.microwaveEnergy < 100 && battleUI.microwaveActive <= 0}
-                className={`w-14 h-14 rounded-2xl comic-btn flex flex-col items-center justify-center whitespace-nowrap ${
-                  battleUI.microwaveActive > 0
-                    ? 'comic-btn-gold animate-pulse'
-                    : battleUI.microwaveEnergy >= 100
-                    ? 'comic-btn-crimson animate-bounce'
-                    : 'comic-btn-slate text-slate-300'
-                }`}
-              >
-                <Flame className="w-5 h-5" strokeWidth={2.5} />
-                <span className="text-[0.625rem] font-black tabular-nums leading-tight mt-0.5">
-                  {battleUI.microwaveActive > 0
-                    ? `${battleUI.microwaveActive.toFixed(0)}s`
-                    : battleUI.microwaveEnergy >= 100
-                    ? '微波炉!'
-                    : `${Math.floor(battleUI.microwaveEnergy)}%`}
-                </span>
-              </button>
+              {(() => {
+                const isMwActive = battleUI.microwaveActive > 0;
+                const isMwReady = !isMwActive && battleUI.microwaveEnergy >= 100;
+                const mwFrac = isMwActive
+                  ? Math.max(0, Math.min(1, battleUI.microwaveActive / 10))
+                  : Math.max(0, Math.min(1, (battleUI.microwaveEnergy || 0) / 100));
+                const circ = 150.8;
+                return (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); onActivateMicrowave(); }}
+                    disabled={!isMwReady && !isMwActive}
+                    className={`relative w-[3.45rem] h-[3.45rem] rounded-full flex flex-col items-center justify-center whitespace-nowrap shrink-0 active:scale-95 transition ${
+                      isMwActive
+                        ? 'comic-btn comic-btn-gold animate-pulse'
+                        : isMwReady
+                        ? 'comic-btn comic-btn-crimson animate-bounce shadow-[0_0_22px_rgba(244,63,94,0.55)]'
+                        : 'fk-hud-glass text-slate-200 disabled:opacity-90'
+                    }`}
+                  >
+                    <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 56 56">
+                      <circle
+                        cx="28"
+                        cy="28"
+                        r="24"
+                        fill="none"
+                        stroke={isMwActive ? 'rgba(8,13,24,0.18)' : 'rgba(255,255,255,0.12)'}
+                        strokeWidth="3"
+                      />
+                      <circle
+                        cx="28"
+                        cy="28"
+                        r="24"
+                        fill="none"
+                        stroke={isMwActive ? '#080d18' : isMwReady ? '#fde047' : '#fb923c'}
+                        strokeWidth="3.2"
+                        strokeLinecap="round"
+                        strokeDasharray={circ}
+                        strokeDashoffset={circ * (1 - mwFrac)}
+                        className="transition-[stroke-dashoffset] duration-150"
+                      />
+                    </svg>
+                    <Flame className="w-4 h-4 relative z-10" strokeWidth={2.5} />
+                    <span className="relative z-10 text-[0.5625rem] font-black fk-num leading-none mt-0.5">
+                      {isMwActive
+                        ? `${battleUI.microwaveActive.toFixed(0)}s`
+                        : isMwReady
+                        ? '微波炉'
+                        : `${Math.floor(battleUI.microwaveEnergy)}%`}
+                    </span>
+                  </button>
+                );
+              })()}
             </div>
           </div>
         )
